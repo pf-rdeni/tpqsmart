@@ -450,6 +450,10 @@ class NilaiModel extends Model
 
     public function getAllNilaiPerKelas($IdTahunAjaran, $semester, $IdTpq, $IdKelas)
     {
+        if ((is_array($IdTahunAjaran) && empty($IdTahunAjaran)) || (is_array($IdKelas) && empty($IdKelas)) || empty($IdKelas)) {
+            return [];
+        }
+
         $builder = $this->db->table('tbl_nilai n');
         $builder->select('n.IdSantri, n.Nilai');
         $builder->where('n.IdTpq', $IdTpq);

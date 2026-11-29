@@ -123,6 +123,13 @@
                 </div>
                 <br>
                 <div class="card-body">
+                    <?php if (empty($dataSantri)) : ?>
+                        <div class="alert alert-warning mb-3">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            <strong>Status: Tidak ada data.</strong>
+                            Belum ada data santri yang dapat ditampilkan pada tahun ajaran dan semester ini. Jika Anda login sebagai Guru, pastikan akun Anda sudah di-mapping ke kelas pada tahun ajaran aktif.
+                        </div>
+                    <?php endif; ?>
                     <div class="tab-content" id="kelasTabContent">
                         <?php foreach ($dataKelas as $kelasId => $kelas): ?>
                             <div class="tab-pane fade <?= $kelasId === array_key_first($dataKelas) ? 'show active' : '' ?>"
