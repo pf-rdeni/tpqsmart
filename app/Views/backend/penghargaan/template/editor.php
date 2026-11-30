@@ -38,16 +38,19 @@ $sampleData = [
         </div>
     <?php endif; ?>
 
-    <form action="<?= base_url('backend/penghargaan/template/save-fields/' . $template['Id']) ?>" method="post" enctype="multipart/form-data">
+    <form id="editorTemplateForm" action="<?= base_url('backend/penghargaan/template/save-fields/' . $template['Id']) ?>" method="post" enctype="multipart/form-data">
         <?= csrf_field() ?>
         <div class="card shadow-sm mb-3">
             <div class="card-header bg-white d-flex align-items-center justify-content-between flex-wrap">
-                <h3 class="card-title font-weight-bold"><i class="fas fa-sliders-h text-primary mr-2"></i>Editor Desain: <?= esc($template['NamaTemplate']) ?></h3>
+                <div class="d-flex align-items-center">
+                    <h3 class="card-title font-weight-bold mb-0"><i class="fas fa-sliders-h text-primary mr-2"></i>Editor Desain: <?= esc($template['NamaTemplate']) ?></h3>
+                    <span id="unsavedBadge" class="badge badge-warning ml-2 d-none">Belum disimpan</span>
+                </div>
                 <div class="ml-auto">
                     <a href="<?= base_url('backend/penghargaan/template/preview/' . $template['Id']) ?>" class="btn btn-info btn-sm mr-1" target="_blank">
                         <i class="fas fa-eye mr-1"></i> Preview Penuh
                     </a>
-                    <a href="<?= base_url('backend/penghargaan/template') ?>" class="btn btn-secondary btn-sm mr-1">Kembali</a>
+                    <a href="<?= base_url('backend/penghargaan/template') ?>" id="btnBackTemplate" class="btn btn-secondary btn-sm mr-1">Kembali</a>
                     <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-save mr-1"></i> Simpan Template</button>
                 </div>
             </div>
@@ -90,7 +93,7 @@ $sampleData = [
                     </div>
                     <div class="col-md-3 form-group mb-1">
                         <label class="mb-0">Ganti Background (Opsional)</label>
-                        <input type="file" name="BackgroundFile" class="form-control-file form-control-sm" accept="image/png,image/jpeg,image/svg+xml,image/webp">
+                        <input type="file" name="BackgroundFile" id="inputBackgroundFile" class="form-control-file form-control-sm" accept="image/png,image/jpeg,image/svg+xml,image/webp">
                         <?php if (!empty($isAdmin)): ?>
                             <div class="custom-control custom-checkbox mt-1">
                                 <input type="checkbox" class="custom-control-input" id="editAllowDuplicate" name="AllowDuplicate" value="1" <?= !empty($template['AllowDuplicate']) ? 'checked' : '' ?>>
@@ -152,7 +155,7 @@ $sampleData = [
                     </div>
                     <div class="card-body bg-dark p-2 text-center" style="overflow: auto;">
                         <div id="certCanvasWrap" style="display: inline-block; transform-origin: top left;">
-                            <div id="certCanvas" style="position: relative; width: <?= $canvasW ?>px; height: <?= $canvasH ?>px; background: #fff url('<?= base_url($template['BackgroundFile']) ?>') center/cover no-repeat; box-shadow: 0 4px 16px rgba(0,0,0,0.4); user-select: none;">
+                            <div id="certCanvas" style="position: relative; width: <?= $canvasW ?>px; height: <?= $canvasH ?>px; background: #fff url('<?= base_url($template['BackgroundFile']) ?>?v=<?= time() ?>') center/cover no-repeat; box-shadow: 0 4px 16px rgba(0,0,0,0.4); user-select: none;">
                                 <?php foreach ($fields as $f): ?>
                                     <div class="draggable-field <?= empty($f['IsAktif']) ? 'd-none' : '' ?>"
                                         id="canvasField_<?= $f['Id'] ?>"
@@ -292,8 +295,113 @@ document.addEventListener('DOMContentLoaded', function () {
     const canvas = document.getElementById('certCanvas');
     const wrap = document.getElementById('certCanvasWrap');
     const selectedBadge = document.getElementById('selectedCountBadge');
+    const form = document.getElementById('editorTemplateForm');
+    const unsavedBadge = document.getElementById('unsavedBadge');
+    const btnBack = document.getElementById('btnBackTemplate');
+    const inputBgFile = document.getElementById('inputBackgroundFile');
     const baseW = <?= $canvasW ?>;
     const baseH = <?= $canvasH ?>;
+
+    // Deteksi perubahan yang belum disimpan (unsaved changes)
+    let isDirty = false;
+    let isSubmitting = false;
+    let currentBgObjectUrl = null;
+
+    function markDirty() {
+        if (isDirty) return;
+        isDirty = true;
+        if (unsavedBadge) unsavedBadge.classList.remove('d-none');
+    }
+
+    if (form) {
+        form.addEventListener('input', markDirty);
+        form.addEventListener('change', markDirty);
+        form.addEventListener('submit', function () {
+            isSubmitting = true;
+            isDirty = false;
+        });
+    }
+
+    if (inputBgFile) {
+        inputBgFile.addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) return;
+            if (currentBgObjectUrl) {
+                URL.revokeObjectURL(currentBgObjectUrl);
+            }
+            currentBgObjectUrl = URL.createObjectURL(file);
+            canvas.style.backgroundImage = "url('" + currentBgObjectUrl + "')";
+            canvas.style.backgroundPosition = 'center';
+            canvas.style.backgroundSize = 'cover';
+            canvas.style.backgroundRepeat = 'no-repeat';
+            markDirty();
+        });
+    }
+
+    window.addEventListener('beforeunload', function (e) {
+        if (isDirty && !isSubmitting) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    if (btnBack) {
+        btnBack.addEventListener('click', function (e) {
+            if (!isDirty) return;
+            e.preventDefault();
+            const backUrl = this.href;
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Perubahan Belum Disimpan',
+                    text: 'Ada perubahan pada template yang belum disimpan. Apakah Anda ingin menyimpannya sebelum kembali?',
+                    showDenyButton: true,
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-save mr-1"></i> Simpan & Kembali',
+                    denyButtonText: 'Keluar Tanpa Simpan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#28a745',
+                    denyButtonColor: '#dc3545',
+                }).then(function (result) {
+                    if (result.isConfirmed && form) {
+                        Swal.fire({
+                            title: 'Menyimpan...',
+                            allowOutsideClick: false,
+                            didOpen: function () { Swal.showLoading(); }
+                        });
+                        isSubmitting = true;
+                        fetch(form.action, {
+                            method: 'POST',
+                            body: new FormData(form),
+                            credentials: 'same-origin'
+                        }).then(function (res) {
+                            if (res.ok) {
+                                isDirty = false;
+                                window.location.href = backUrl;
+                            } else {
+                                isSubmitting = false;
+                                Swal.fire('Gagal', 'Gagal menyimpan perubahan. Silakan coba klik Simpan Template.', 'error');
+                            }
+                        }).catch(function () {
+                            isSubmitting = false;
+                            Swal.fire('Error', 'Terjadi kesalahan koneksi saat menyimpan.', 'error');
+                        });
+                    } else if (result.isDenied) {
+                        isDirty = false;
+                        isSubmitting = true;
+                        window.location.href = backUrl;
+                    }
+                });
+            } else {
+                if (confirm('Ada perubahan yang belum disimpan. Tetap kembali tanpa menyimpan?')) {
+                    isDirty = false;
+                    isSubmitting = true;
+                    window.location.href = backUrl;
+                }
+            }
+        });
+    }
 
     // Elemen kotak seleksi (marquee / rubber-band)
     const marquee = document.createElement('div');
@@ -348,6 +456,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const inpY = document.getElementById('inputY_' + id);
         if (inpX) inpX.value = newL;
         if (inpY) inpY.value = newT;
+        markDirty();
     }
 
     document.querySelectorAll('.align-btn').forEach(function (btn) {
@@ -587,6 +696,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.addEventListener('mouseup', function () {
+        if (isDraggingFields && hasMoved) {
+            markDirty();
+        }
         if (isDraggingFields && !hasMoved && pendingSingleClickId !== null) {
             setSelection([pendingSingleClickId]);
         }
@@ -644,6 +756,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (inpX) inpX.value = newL;
             if (inpY) inpY.value = newT;
         });
+        if (items.length > 0 && (effDx !== 0 || effDy !== 0)) {
+            markDirty();
+        }
     });
 
     // Sorot field di kanvas saat panel properti di sebelah kanan diklik/diedit
