@@ -58,6 +58,12 @@
                             </tr>
                         <?php else: ?>
                             <?php foreach ($list as $row): ?>
+                                <?php
+                                $canManageRow = !empty($roleCtx['isOperatorOrAdmin'])
+                                    && empty($roleCtx['isGuruOnly'])
+                                    && (!empty($isAdmin) || (string) ($row['IdTpq'] ?? '') === (string) ($currentIdTpq ?? ''));
+                                $batchLabel = '[' . ($row['Kode'] ?? '') . '] ' . ($row['NamaPenghargaan'] ?? '') . ' (' . ($row['Semester'] ?? '') . ' · TA ' . ($row['IdTahunAjaran'] ?? '') . ')';
+                                ?>
                                 <tr>
                                     <td class="text-center align-middle">
                                         <div class="btn-group">
@@ -74,12 +80,37 @@
                                                 <a class="dropdown-item" href="<?= base_url('backend/penghargaan/sertifikat/cetak-zip/' . $row['Id']) ?>">
                                                     <i class="fas fa-file-archive text-secondary mr-2"></i> Download ZIP
                                                 </a>
-                                                <?php if ($row['Status'] === 'draft' && !empty($roleCtx['isOperatorOrAdmin'])): ?>
+                                                <?php if ($canManageRow): ?>
                                                     <div class="dropdown-divider"></div>
-                                                    <form action="<?= base_url('backend/penghargaan/sertifikat/release/' . $row['Id']) ?>" method="post" onsubmit="return confirm('Release sertifikat ini agar terlihat di portal santri?')">
+                                                    <?php if ($row['Status'] === 'draft'): ?>
+                                                        <form action="<?= base_url('backend/penghargaan/sertifikat/release/' . $row['Id']) ?>" method="post" onsubmit="return confirm('Release sertifikat ini agar terlihat di portal santri?')">
+                                                            <?= csrf_field() ?>
+                                                            <button type="submit" class="dropdown-item text-success font-weight-bold">
+                                                                <i class="fas fa-check mr-2"></i> Release Final
+                                                            </button>
+                                                        </form>
+                                                    <?php endif; ?>
+                                                    <?php if ($row['Status'] !== 'dibatal'): ?>
+                                                        <form action="<?= base_url('backend/penghargaan/sertifikat/cancel/' . $row['Id']) ?>" method="post" class="form-cancel-batch">
+                                                            <?= csrf_field() ?>
+                                                            <button type="button" class="dropdown-item text-warning font-weight-bold btn-cancel-batch" data-label="<?= esc($batchLabel) ?>">
+                                                                <i class="fas fa-ban mr-2"></i> Batalkan Batch
+                                                            </button>
+                                                        </form>
+                                                    <?php else: ?>
+                                                        <form action="<?= base_url('backend/penghargaan/sertifikat/reactivate/' . $row['Id']) ?>" method="post" class="form-reactivate-batch">
+                                                            <?= csrf_field() ?>
+                                                            <button type="button" class="dropdown-item text-primary font-weight-bold btn-reactivate-batch" data-label="<?= esc($batchLabel) ?>">
+                                                                <i class="fas fa-redo mr-2"></i> Aktifkan Kembali
+                                                            </button>
+                                                        </form>
+                                                    <?php endif; ?>
+                                                    <form action="<?= base_url('backend/penghargaan/sertifikat/delete/' . $row['Id']) ?>" method="post" class="form-delete-batch">
                                                         <?= csrf_field() ?>
-                                                        <button type="submit" class="dropdown-item text-success font-weight-bold">
-                                                            <i class="fas fa-check mr-2"></i> Release Final
+                                                        <button type="button" class="dropdown-item text-danger font-weight-bold btn-delete-batch"
+                                                            data-label="<?= esc($batchLabel) ?>"
+                                                            data-total="<?= (int) $row['TotalPenerima'] ?>">
+                                                            <i class="fas fa-trash-alt mr-2"></i> Hapus Permanen
                                                         </button>
                                                     </form>
                                                 <?php endif; ?>
@@ -112,5 +143,128 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    // Konfirmasi Batalkan Batch
+    document.querySelectorAll('.btn-cancel-batch').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const form = this.closest('form');
+            const label = this.dataset.label || '';
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Batalkan Batch Sertifikat?',
+                    html: '<div class="text-left text-sm">' +
+                        '<p class="mb-2">Anda akan membatalkan batch: <strong>' + escapeHtml(label) + '</strong></p>' +
+                        '<div class="alert alert-warning py-2 px-3 mb-0">' +
+                        '<strong>Dampak Pembatalan:</strong>' +
+                        '<ul class="pl-3 mb-0 mt-1">' +
+                        '<li>Status berubah menjadi <strong>Dibatalkan</strong> dan sertifikat tidak lagi tampil di portal santri.</li>' +
+                        '<li>Data penerima &amp; nomor seri tetap tersimpan dan masih bisa <strong>diaktifkan kembali</strong> kapan saja.</li>' +
+                        '<li>Jenis penghargaan ini dapat di-generate ulang pada Tahun Ajaran &amp; Semester yang sama.</li>' +
+                        '</ul></div></div>',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-ban mr-1"></i> Ya, Batalkan',
+                    cancelButtonText: 'Tutup',
+                    confirmButtonColor: '#f39c12'
+                }).then(function (res) {
+                    if (res.isConfirmed && form) form.submit();
+                });
+            } else if (confirm('Batalkan batch "' + label + '"? Sertifikat akan disembunyikan dari portal santri namun masih bisa diaktifkan kembali.')) {
+                form.submit();
+            }
+        });
+    });
+
+    // Konfirmasi Aktifkan Kembali
+    document.querySelectorAll('.btn-reactivate-batch').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const form = this.closest('form');
+            const label = this.dataset.label || '';
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'question',
+                    title: 'Aktifkan Kembali Batch?',
+                    html: '<div class="text-left text-sm">' +
+                        '<p class="mb-2">Batch <strong>' + escapeHtml(label) + '</strong> akan diaktifkan kembali ke status <strong>Draft</strong>.</p>' +
+                        '<p class="text-muted mb-0">Setelah aktif, Anda dapat meninjau ulang dan melakukan <em>Release Final</em> agar tampil di portal santri.</p>' +
+                        '</div>',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-redo mr-1"></i> Aktifkan Kembali',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#007bff'
+                }).then(function (res) {
+                    if (res.isConfirmed && form) form.submit();
+                });
+            } else if (confirm('Aktifkan kembali batch "' + label + '" ke status Draft?')) {
+                form.submit();
+            }
+        });
+    });
+
+    // Konfirmasi Hapus Permanen dengan Checklist Wajib
+    document.querySelectorAll('.btn-delete-batch').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const form = this.closest('form');
+            const label = this.dataset.label || '';
+            const total = this.dataset.total || '0';
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Hapus Permanen Batch Sertifikat?',
+                    html: '<div class="text-left text-sm">' +
+                        '<p class="mb-2">Batch: <strong>' + escapeHtml(label) + '</strong></p>' +
+                        '<div class="alert alert-danger py-2 px-3 mb-3">' +
+                        '<strong><i class="fas fa-exclamation-triangle mr-1"></i> Dampak Penghapusan Permanen:</strong>' +
+                        '<ul class="pl-3 mb-0 mt-1">' +
+                        '<li>Seluruh <strong>' + escapeHtml(total) + ' data penerima</strong>, nomor seri, dan token verifikasi QR akan <strong>dihapus permanen</strong>.</li>' +
+                        '<li>Data <strong>tidak dapat dikembalikan</strong> (jika hanya ingin menonaktifkan sementara, gunakan <em>Batalkan Batch</em>).</li>' +
+                        '<li>QR verifikasi pada sertifikat yang terlanjur dicetak tidak akan valid lagi.</li>' +
+                        '</ul></div>' +
+                        '<div class="custom-control custom-checkbox">' +
+                        '<input type="checkbox" class="custom-control-input" id="swalDeleteConfirmCb">' +
+                        '<label class="custom-control-label font-weight-bold text-danger" for="swalDeleteConfirmCb">Saya memahami dampak di atas dan yakin ingin menghapus permanen.</label>' +
+                        '</div></div>',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-trash-alt mr-1"></i> Hapus Permanen',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#dc3545',
+                    didOpen: function () {
+                        const confirmBtn = Swal.getConfirmButton();
+                        const cb = document.getElementById('swalDeleteConfirmCb');
+                        if (confirmBtn && cb) {
+                            confirmBtn.disabled = true;
+                            cb.addEventListener('change', function () {
+                                confirmBtn.disabled = !this.checked;
+                            });
+                        }
+                    },
+                    preConfirm: function () {
+                        const cb = document.getElementById('swalDeleteConfirmCb');
+                        if (!cb || !cb.checked) {
+                            Swal.showValidationMessage('Silakan centang kotak konfirmasi terlebih dahulu.');
+                            return false;
+                        }
+                        return true;
+                    }
+                }).then(function (res) {
+                    if (res.isConfirmed && form) form.submit();
+                });
+            } else if (confirm('PERINGATAN: Hapus permanen batch "' + label + '" beserta ' + total + ' data penerima? Tindakan ini tidak dapat dikembalikan!')) {
+                form.submit();
+            }
+        });
+    });
+});
+</script>
 
 <?= $this->endSection(); ?>

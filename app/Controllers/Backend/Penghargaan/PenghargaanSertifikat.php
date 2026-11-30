@@ -65,7 +65,27 @@ class PenghargaanSertifikat extends BaseController
             'list'          => $list,
             'idTahunAjaran' => $idTahunAjaran,
             'status'        => $status,
+            'isAdmin'       => $this->isAdminUser(),
+            'currentIdTpq'  => $idTpq,
         ]);
+    }
+
+    private function isAdminUser(): bool
+    {
+        $idTpq = (string) (session()->get('IdTpq') ?? '0');
+        return (function_exists('in_groups') && in_groups('Admin')) || $idTpq === '0' || $idTpq === '';
+    }
+
+    private function canManageBatch(array $sertifikat, ?array $roleCtx = null): bool
+    {
+        $roleCtx = $roleCtx ?? PenghargaanHelper::getRoleContext((string) ($sertifikat['IdTahunAjaran'] ?? ''));
+        if (!empty($roleCtx['isGuruOnly']) || empty($roleCtx['isOperatorOrAdmin'])) {
+            return false;
+        }
+        if ($this->isAdminUser()) {
+            return true;
+        }
+        return (string) ($sertifikat['IdTpq'] ?? '') === (string) (session()->get('IdTpq') ?? '');
     }
 
     /**
@@ -160,17 +180,77 @@ class PenghargaanSertifikat extends BaseController
      */
     public function cancel(int $idSertifikat)
     {
-        if (PenghargaanHelper::getRoleContext()['isGuruOnly']) {
-            return redirect()->back()->with('error', 'Akses ditolak: Peran Guru bersifat read-only.');
-        }
         $sertifikat = $this->sertifikatModel->find($idSertifikat);
         if (!$sertifikat) {
             return redirect()->back()->with('error', 'Batch sertifikat tidak ditemukan.');
         }
+        if (!$this->canManageBatch($sertifikat)) {
+            return redirect()->back()->with('error', 'Akses ditolak: Hanya Admin atau Operator lembaga pemilik yang dapat membatalkan batch ini.');
+        }
 
         $this->sertifikatModel->update($idSertifikat, ['Status' => 'dibatal']);
 
-        return redirect()->back()->with('success', 'Sertifikat berhasil dibatalkan.');
+        return redirect()->back()->with('success', 'Batch sertifikat berhasil dibatalkan (dapat diaktifkan kembali sewaktu-waktu).');
+    }
+
+    /**
+     * Aktifkan kembali batch sertifikat yang berstatus dibatal menjadi draft.
+     */
+    public function reactivate(int $idSertifikat)
+    {
+        $sertifikat = $this->sertifikatModel->find($idSertifikat);
+        if (!$sertifikat) {
+            return redirect()->back()->with('error', 'Batch sertifikat tidak ditemukan.');
+        }
+        if (!$this->canManageBatch($sertifikat)) {
+            return redirect()->back()->with('error', 'Akses ditolak: Hanya Admin atau Operator lembaga pemilik yang dapat mengaktifkan kembali batch ini.');
+        }
+        if (($sertifikat['Status'] ?? '') !== 'dibatal') {
+            return redirect()->back()->with('error', 'Hanya batch dengan status Dibatalkan yang dapat diaktifkan kembali.');
+        }
+
+        $duplicate = $this->sertifikatModel
+            ->where('IdTpq', $sertifikat['IdTpq'])
+            ->where('IdJenis', $sertifikat['IdJenis'])
+            ->where('IdTahunAjaran', $sertifikat['IdTahunAjaran'])
+            ->where('Semester', $sertifikat['Semester'])
+            ->where('Status !=', 'dibatal')
+            ->where('Id !=', $idSertifikat)
+            ->countAllResults();
+
+        if ($duplicate > 0) {
+            return redirect()->back()->with('error', 'Tidak dapat mengaktifkan kembali karena sudah ada batch aktif untuk jenis penghargaan, tahun ajaran, dan semester yang sama.');
+        }
+
+        $this->sertifikatModel->update($idSertifikat, ['Status' => 'draft']);
+
+        return redirect()->back()->with('success', 'Batch sertifikat berhasil diaktifkan kembali sebagai Draft.');
+    }
+
+    /**
+     * Hapus permanen batch sertifikat beserta seluruh data penerimanya.
+     */
+    public function delete(int $idSertifikat)
+    {
+        $sertifikat = $this->sertifikatModel->find($idSertifikat);
+        if (!$sertifikat) {
+            return redirect()->back()->with('error', 'Batch sertifikat tidak ditemukan.');
+        }
+        if (!$this->canManageBatch($sertifikat)) {
+            return redirect()->back()->with('error', 'Akses ditolak: Anda hanya dapat menghapus batch sertifikat milik lembaga Anda sendiri.');
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+        $this->penerimaModel->where('IdSertifikat', $idSertifikat)->delete();
+        $this->sertifikatModel->delete($idSertifikat);
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menghapus batch sertifikat.');
+        }
+
+        return redirect()->back()->with('success', 'Batch sertifikat dan seluruh data penerimanya berhasil dihapus permanen.');
     }
 
     /**

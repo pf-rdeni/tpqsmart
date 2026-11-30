@@ -1169,6 +1169,8 @@ $routes->post('backend/penghargaan/sertifikat/set-template/(:num)', 'Backend\Pen
 $routes->post('backend/penghargaan/sertifikat/set-tanggal/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::setTanggal/$1');
 $routes->post('backend/penghargaan/sertifikat/release/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::release/$1');
 $routes->post('backend/penghargaan/sertifikat/cancel/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::cancel/$1');
+$routes->post('backend/penghargaan/sertifikat/reactivate/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::reactivate/$1');
+$routes->post('backend/penghargaan/sertifikat/delete/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::delete/$1');
 $routes->get('backend/penghargaan/sertifikat/cetak/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::cetakIndividual/$1');
 $routes->get('backend/penghargaan/sertifikat/cetak-bulk/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::cetakBulk/$1');
 $routes->get('backend/penghargaan/sertifikat/cetak-zip/(:num)', 'Backend\Penghargaan\PenghargaanSertifikat::cetakZip/$1');
