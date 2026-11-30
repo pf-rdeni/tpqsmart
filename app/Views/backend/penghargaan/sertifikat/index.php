@@ -15,12 +15,57 @@
         </div>
     <?php endif; ?>
 
+    <!-- Informasi Proses & Hak Akses (Default Collapse) -->
+    <div class="card border-info shadow-sm mb-3">
+        <div class="card-header bg-light py-2 px-3 d-flex align-items-center justify-content-between" style="cursor: pointer;" data-toggle="collapse" data-target="#guideSertifikatCollapse" aria-expanded="false" aria-controls="guideSertifikatCollapse">
+            <span class="text-sm font-weight-bold text-info">
+                <i class="fas fa-info-circle mr-1"></i> Panduan Proses, Hak Akses &amp; Aturan Halaman Daftar Sertifikat
+            </span>
+            <button type="button" class="btn btn-xs btn-outline-info ml-auto">
+                <i class="fas fa-chevron-down mr-1"></i> Detail
+            </button>
+        </div>
+        <div id="guideSertifikatCollapse" class="collapse">
+            <div class="card-body py-2 px-3 text-sm bg-white">
+                <p class="mb-1"><strong>Proses yang Dapat Dilakukan:</strong></p>
+                <ul class="pl-3 mb-2">
+                    <li><strong>Filter Tahun Ajaran, Semester &amp; Status:</strong> Secara default menampilkan periode tahun ajaran dan semester berjalan. Pilih <em>Semua TA</em> atau <em>Semua Semester</em> untuk melihat arsip periode lainnya.</li>
+                    <li><strong>Detail &amp; Penerima:</strong> Melihat daftar penerima, mengganti template sertifikat, serta mengubah tanggal penetapan.</li>
+                    <li><strong>Cetak PDF (Semua) &amp; Download ZIP:</strong> Mencetak gabungan semua penerima dalam 1 PDF atau 1 PDF per santri dalam ZIP. Nilai &amp; kehadiran otomatis disinkronkan dari data sumber terbaru sebelum dicetak.</li>
+                    <li><strong>Release Final:</strong> Merilis batch berstatus <em>Draft</em> menjadi <em>Final</em> agar sertifikat muncul di Portal Santri.</li>
+                    <li><strong>Batalkan Batch &amp; Aktifkan Kembali:</strong> Membatalkan batch sementara (sembunyi dari Portal Santri, jenis penghargaan bisa di-generate ulang) dan mengaktifkannya kembali ke status <em>Draft</em> jika belum ada batch aktif lain pada jenis &amp; periode yang sama.</li>
+                    <li><strong>Hapus Permanen:</strong> Menghapus batch beserta seluruh data penerima, nomor seri, dan token QR secara permanen (wajib konfirmasi checklist).</li>
+                </ul>
+                <p class="mb-1"><strong>Hak Akses &amp; Aturan Role:</strong></p>
+                <ul class="pl-3 mb-0">
+                    <li><strong>Admin:</strong> Memiliki akses penuh terhadap seluruh proses termasuk <em>Release</em>, <em>Batalkan</em>, <em>Aktifkan Kembali</em>, dan <em>Hapus Permanen</em>.</li>
+                    <li><strong>Operator Lembaga / Kepala TPQ:</strong> Dapat melakukan <em>Generate Baru</em>, <em>Release</em>, <em>Batalkan</em>, <em>Aktifkan Kembali</em>, dan <em>Hapus Permanen</em> khusus untuk batch <strong>milik lembaganya sendiri</strong>.</li>
+                    <li><strong>Wali Kelas / Guru:</strong> Hanya dapat melihat detail dan mencetak PDF/ZIP untuk penerima dari <strong>kelas yang diampu</strong> (<em>read-only</em>, tidak dapat me-release, membatalkan, atau menghapus batch).</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
     <div class="card shadow-sm">
         <div class="card-header bg-white d-flex align-items-center justify-content-between flex-wrap">
             <h3 class="card-title font-weight-bold"><i class="fas fa-certificate text-success mr-2"></i>Daftar Batch Sertifikat Penghargaan</h3>
-            <div class="ml-auto d-flex align-items-center">
+            <div class="ml-auto d-flex align-items-center flex-wrap">
                 <form method="get" class="form-inline mr-2">
-                    <select name="status" class="form-control form-control-sm mr-1" onchange="this.form.submit()">
+                    <select name="tahun_ajaran" class="form-control form-control-sm mr-1" onchange="this.form.submit()" title="Filter Tahun Ajaran">
+                        <option value="">Semua TA</option>
+                        <?php foreach (($tahunAjaranList ?? []) as $ta): ?>
+                            <option value="<?= esc($ta) ?>" <?= ($idTahunAjaran ?? '') === (string) $ta ? 'selected' : '' ?>>
+                                TA <?= esc($ta) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <select name="semester" class="form-control form-control-sm mr-1" onchange="this.form.submit()" title="Filter Semester">
+                        <option value="">Semua Semester</option>
+                        <option value="Ganjil" <?= ($semester ?? '') === 'Ganjil' ? 'selected' : '' ?>>Ganjil</option>
+                        <option value="Genap" <?= ($semester ?? '') === 'Genap' ? 'selected' : '' ?>>Genap</option>
+                        <option value="Tahunan" <?= ($semester ?? '') === 'Tahunan' ? 'selected' : '' ?>>Tahunan</option>
+                    </select>
+                    <select name="status" class="form-control form-control-sm mr-1" onchange="this.form.submit()" title="Filter Status">
                         <option value="">Semua Status</option>
                         <option value="draft" <?= $status === 'draft' ? 'selected' : '' ?>>Draft</option>
                         <option value="final" <?= $status === 'final' ? 'selected' : '' ?>>Final (Dirilis)</option>

@@ -44,13 +44,20 @@ class PenghargaanSertifikat extends BaseController
      */
     public function index()
     {
-        $idTpq         = (string) (session()->get('IdTpq') ?? '0');
-        $idTahunAjaran = $this->request->getGet('tahun_ajaran') ?: '';
-        $status        = $this->request->getGet('status') ?: '';
+        $idTpq      = (string) (session()->get('IdTpq') ?? '0');
+        $defaultTA  = (string) (session()->get('IdTahunAjaran') ?: $this->helpFunction->getTahunAjaranSaatIni());
+        $defaultSem = $this->helpFunction->getSemesterSaatIni();
+
+        $reqTA         = $this->request->getGet('tahun_ajaran');
+        $reqSem        = $this->request->getGet('semester');
+        $idTahunAjaran = $reqTA === null ? $defaultTA : trim((string) $reqTA);
+        $semester      = $reqSem === null ? $defaultSem : trim((string) $reqSem);
+        $status        = trim((string) ($this->request->getGet('status') ?? ''));
         $roleCtx       = PenghargaanHelper::getRoleContext($idTahunAjaran ?: null);
 
         $filters = [
             'IdTahunAjaran' => $idTahunAjaran,
+            'Semester'      => $semester,
             'Status'        => $status,
         ];
         if ($roleCtx['isGuruOnly']) {
@@ -59,14 +66,23 @@ class PenghargaanSertifikat extends BaseController
 
         $list = $this->sertifikatModel->getListByTpq($idTpq, $filters);
 
+        // Kumpulkan opsi Tahun Ajaran dari data kelas santri & sertifikat + tahun berjalan
+        $db       = \Config\Database::connect();
+        $taKelas  = array_column($db->table('tbl_kelas_santri')->select('IdTahunAjaran')->distinct()->get()->getResultArray(), 'IdTahunAjaran');
+        $taSert   = array_column($db->table('tbl_penghargaan_sertifikat')->select('IdTahunAjaran')->distinct()->get()->getResultArray(), 'IdTahunAjaran');
+        $taMerged = array_values(array_unique(array_filter(array_merge([$defaultTA, $idTahunAjaran], $taKelas, $taSert))));
+        rsort($taMerged);
+
         return view('backend/penghargaan/sertifikat/index', [
-            'page_title'    => 'Daftar & Cetak Sertifikat',
-            'roleCtx'       => $roleCtx,
-            'list'          => $list,
-            'idTahunAjaran' => $idTahunAjaran,
-            'status'        => $status,
-            'isAdmin'       => $this->isAdminUser(),
-            'currentIdTpq'  => $idTpq,
+            'page_title'      => 'Daftar & Cetak Sertifikat',
+            'roleCtx'         => $roleCtx,
+            'list'            => $list,
+            'idTahunAjaran'   => $idTahunAjaran,
+            'semester'        => $semester,
+            'tahunAjaranList' => $taMerged,
+            'status'          => $status,
+            'isAdmin'         => $this->isAdminUser(),
+            'currentIdTpq'    => $idTpq,
         ]);
     }
 
@@ -668,11 +684,13 @@ class PenghargaanSertifikat extends BaseController
             : date('d F Y', strtotime($rawTanggal));
         $tempatTgl    = ($wilayah !== '' ? $wilayah . ', ' : '') . $tglIndo;
 
+        $nomorSeriTampil = preg_replace('/-[0-9a-f]{4}$/i', '', (string) ($penerima['NomorSeri'] ?? '-'));
+
         $values = [
             'LOGO_LEMBAGA'      => $logoHtml,
             'NAMA_LEMBAGA'      => $tpq['NamaTpq'] ?? 'Lembaga TPQ',
             'JUDUL_SERTIFIKAT'  => 'SERTIFIKAT PENGHARGAAN',
-            'NOMOR_SERTIFIKAT'  => 'No: ' . ($penerima['NomorSeri'] ?? '-'),
+            'NOMOR_SERTIFIKAT'  => 'No: ' . $nomorSeriTampil,
             'NAMA_SANTRI'       => $penerima['NamaSantri'] ?? '-',
             'KELAS'             => !empty($penerima['NamaKelas']) ? 'Kelas ' . $penerima['NamaKelas'] : '',
             'JENIS_PENGHARGAAN' => $jenis['NamaPenghargaan'] ?? '-',
