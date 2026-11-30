@@ -106,9 +106,49 @@ $sampleData = [
             <!-- Kanvas Drag & Drop -->
             <div class="col-lg-8 mb-3">
                 <div class="card shadow-sm">
-                    <div class="card-header bg-light py-2 text-sm">
-                        <strong><i class="fas fa-mouse-pointer mr-1"></i> Kanvas Visual</strong>
-                        <span class="text-muted ml-2">Geser (drag) elemen di atas background untuk mengatur posisi.</span>
+                    <div class="card-header bg-light py-2 text-sm d-flex align-items-center justify-content-between flex-wrap">
+                        <div>
+                            <strong><i class="fas fa-mouse-pointer mr-1"></i> Kanvas Visual</strong>
+                            <span class="text-muted ml-2">Klik / <code>Ctrl+Klik</code> atau drag area kosong untuk pilih banyak (multiple blok), lalu geser bersamaan.</span>
+                        </div>
+                        <span id="selectedCountBadge" class="badge badge-danger d-none mt-1 mt-sm-0">0 field dipilih</span>
+                    </div>
+                    <!-- Toolbar Perataan (Alignment) -->
+                    <div class="bg-white border-bottom px-2 py-1 d-flex align-items-center justify-content-between flex-wrap" id="alignToolbar">
+                        <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                            <span class="text-xs font-weight-bold text-muted mr-1">Perataan:</span>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Perataan Horizontal">
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="left" title="Rata Kiri (Horizontal)" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="1.5" height="14"/><rect x="4" y="3" width="10" height="4" rx="0.5"/><rect x="4" y="9" width="6" height="4" rx="0.5"/></svg>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="center-h" title="Rata Tengah Horizontal" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="7.25" y="1" width="1.5" height="14"/><rect x="2" y="3" width="12" height="4" rx="0.5"/><rect x="4" y="9" width="8" height="4" rx="0.5"/></svg>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="right" title="Rata Kanan (Horizontal)" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="13.5" y="1" width="1.5" height="14"/><rect x="2" y="3" width="10" height="4" rx="0.5"/><rect x="6" y="9" width="6" height="4" rx="0.5"/></svg>
+                                </button>
+                            </div>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Perataan Vertikal">
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="top" title="Rata Atas (Vertikal)" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="1.5"/><rect x="3" y="4" width="4" height="10" rx="0.5"/><rect x="9" y="4" width="4" height="6" rx="0.5"/></svg>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="center-v" title="Rata Tengah Vertikal" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="7.25" width="14" height="1.5"/><rect x="3" y="2" width="4" height="12" rx="0.5"/><rect x="9" y="4" width="4" height="8" rx="0.5"/></svg>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="bottom" title="Rata Bawah (Vertikal)" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="13.5" width="14" height="1.5"/><rect x="3" y="2" width="4" height="10" rx="0.5"/><rect x="9" y="6" width="4" height="6" rx="0.5"/></svg>
+                                </button>
+                            </div>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Distribusi Jarak">
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="dist-h" title="Samakan Jarak Horizontal (min. 3 field)" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="1.5" height="12"/><rect x="13.5" y="2" width="1.5" height="12"/><rect x="4" y="4" width="3" height="8" rx="0.5"/><rect x="9" y="4" width="3" height="8" rx="0.5"/></svg>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary align-btn" data-align="dist-v" title="Samakan Jarak Vertikal (min. 3 field)" disabled>
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="1.5"/><rect x="2" y="13.5" width="12" height="1.5"/><rect x="4" y="4" width="8" height="3" rx="0.5"/><rect x="4" y="9" width="8" height="3" rx="0.5"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <span class="text-xs text-muted mt-1 mt-sm-0">1 field: rata kanvas &middot; 2+ field: rata grup</span>
                     </div>
                     <div class="card-body bg-dark p-2 text-center" style="overflow: auto;">
                         <div id="certCanvasWrap" style="display: inline-block; transform-origin: top left;">
@@ -222,11 +262,47 @@ $sampleData = [
     </form>
 </div>
 
+<style>
+    .draggable-field {
+        transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .draggable-field.is-selected {
+        border: 2px solid #ef4444 !important;
+        background: rgba(239, 68, 68, 0.12) !important;
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+        z-index: 20;
+    }
+    .field-panel.is-selected {
+        border-color: #ef4444 !important;
+        background-color: #fff5f5;
+        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25);
+    }
+    #selectionMarquee {
+        position: absolute;
+        border: 1.5px dashed #f97316;
+        background: rgba(249, 115, 22, 0.14);
+        pointer-events: none;
+        z-index: 9999;
+        display: none;
+    }
+</style>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const canvas = document.getElementById('certCanvas');
     const wrap = document.getElementById('certCanvasWrap');
+    const selectedBadge = document.getElementById('selectedCountBadge');
     const baseW = <?= $canvasW ?>;
+    const baseH = <?= $canvasH ?>;
+
+    // Elemen kotak seleksi (marquee / rubber-band)
+    const marquee = document.createElement('div');
+    marquee.id = 'selectionMarquee';
+    canvas.appendChild(marquee);
+
+    function getScale() {
+        return parseFloat((wrap.style.transform.match(/scale\(([^)]+)\)/) || [1, 1])[1]) || 1;
+    }
 
     function fitCanvas() {
         const parentW = wrap.parentElement.clientWidth - 20;
@@ -238,44 +314,365 @@ document.addEventListener('DOMContentLoaded', function () {
     fitCanvas();
     window.addEventListener('resize', fitCanvas);
 
-    // Drag & Drop pada kanvas
-    let activeEl = null, startX = 0, startY = 0, origL = 0, origT = 0;
+    // State multi-seleksi
+    const selectedIds = new Set();
 
-    document.querySelectorAll('.draggable-field').forEach(function (el) {
-        el.addEventListener('mousedown', function (e) {
-            activeEl = el;
-            const scale = parseFloat((wrap.style.transform.match(/scale\(([^)]+)\)/) || [1, 1])[1]);
-            startX = e.clientX / scale;
-            startY = e.clientY / scale;
-            origL = parseInt(el.style.left, 10) || 0;
-            origT = parseInt(el.style.top, 10) || 0;
-            e.preventDefault();
+    function syncSelectionUI() {
+        document.querySelectorAll('.draggable-field').forEach(function (el) {
+            el.classList.toggle('is-selected', selectedIds.has(el.dataset.id));
+        });
+        document.querySelectorAll('.field-panel').forEach(function (panel) {
+            panel.classList.toggle('is-selected', selectedIds.has(panel.dataset.id));
+        });
+        if (selectedBadge) {
+            if (selectedIds.size > 0) {
+                selectedBadge.textContent = selectedIds.size + ' field dipilih';
+                selectedBadge.classList.remove('d-none');
+            } else {
+                selectedBadge.classList.add('d-none');
+            }
+        }
+        document.querySelectorAll('.align-btn').forEach(function (btn) {
+            const type = btn.dataset.align;
+            const isDist = (type === 'dist-h' || type === 'dist-v');
+            btn.disabled = isDist ? (selectedIds.size < 3) : (selectedIds.size < 1);
+        });
+    }
+
+    function applyFieldPosition(id, el, x, y) {
+        const newL = Math.max(0, Math.round(x));
+        const newT = Math.max(0, Math.round(y));
+        el.style.left = newL + 'px';
+        el.style.top = newT + 'px';
+        const inpX = document.getElementById('inputX_' + id);
+        const inpY = document.getElementById('inputY_' + id);
+        if (inpX) inpX.value = newL;
+        if (inpY) inpY.value = newT;
+    }
+
+    document.querySelectorAll('.align-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const items = [];
+            selectedIds.forEach(function (selId) {
+                const el = document.getElementById('canvasField_' + selId);
+                if (el && !el.classList.contains('d-none')) {
+                    items.push({
+                        id: selId,
+                        el: el,
+                        l: parseInt(el.style.left, 10) || 0,
+                        t: parseInt(el.style.top, 10) || 0,
+                        w: el.offsetWidth,
+                        h: el.offsetHeight,
+                    });
+                }
+            });
+            if (items.length === 0) return;
+
+            const type = btn.dataset.align;
+
+            if (items.length === 1) {
+                const item = items[0];
+                let x = item.l, y = item.t;
+                if (type === 'left') x = 0;
+                else if (type === 'center-h') x = (baseW - item.w) / 2;
+                else if (type === 'right') x = baseW - item.w;
+                else if (type === 'top') y = 0;
+                else if (type === 'center-v') y = (baseH - item.h) / 2;
+                else if (type === 'bottom') y = baseH - item.h;
+                applyFieldPosition(item.id, item.el, x, y);
+                return;
+            }
+
+            if (type === 'dist-h' && items.length >= 3) {
+                items.sort(function (a, b) { return a.l - b.l; });
+                const firstL = items[0].l;
+                const lastR = items[items.length - 1].l + items[items.length - 1].w;
+                const totalW = items.reduce(function (sum, it) { return sum + it.w; }, 0);
+                const gap = (lastR - firstL - totalW) / (items.length - 1);
+                let curX = firstL;
+                items.forEach(function (item) {
+                    applyFieldPosition(item.id, item.el, curX, item.t);
+                    curX += item.w + gap;
+                });
+                return;
+            }
+
+            if (type === 'dist-v' && items.length >= 3) {
+                items.sort(function (a, b) { return a.t - b.t; });
+                const firstT = items[0].t;
+                const lastB = items[items.length - 1].t + items[items.length - 1].h;
+                const totalH = items.reduce(function (sum, it) { return sum + it.h; }, 0);
+                const gap = (lastB - firstT - totalH) / (items.length - 1);
+                let curY = firstT;
+                items.forEach(function (item) {
+                    applyFieldPosition(item.id, item.el, item.l, curY);
+                    curY += item.h + gap;
+                });
+                return;
+            }
+
+            const minL = Math.min.apply(null, items.map(function (i) { return i.l; }));
+            const maxR = Math.max.apply(null, items.map(function (i) { return i.l + i.w; }));
+            const minT = Math.min.apply(null, items.map(function (i) { return i.t; }));
+            const maxB = Math.max.apply(null, items.map(function (i) { return i.t + i.h; }));
+            const midX = (minL + maxR) / 2;
+            const midY = (minT + maxB) / 2;
+
+            items.forEach(function (item) {
+                let x = item.l, y = item.t;
+                if (type === 'left') x = minL;
+                else if (type === 'center-h') x = midX - (item.w / 2);
+                else if (type === 'right') x = maxR - item.w;
+                else if (type === 'top') y = minT;
+                else if (type === 'center-v') y = midY - (item.h / 2);
+                else if (type === 'bottom') y = maxB - item.h;
+                applyFieldPosition(item.id, item.el, x, y);
+            });
         });
     });
 
+    function setSelection(ids) {
+        selectedIds.clear();
+        ids.forEach(function (id) {
+            selectedIds.add(String(id));
+        });
+        syncSelectionUI();
+    }
+
+    // Drag & Drop multi-field + Marquee selection
+    let isDraggingFields = false;
+    let isMarquee = false;
+    let dragStartX = 0, dragStartY = 0;
+    let dragItems = [];
+    let hasMoved = false;
+    let pendingSingleClickId = null;
+
+    let marqueeStartX = 0, marqueeStartY = 0;
+    let marqueeBaseSelection = new Set();
+
+    document.querySelectorAll('.draggable-field').forEach(function (el) {
+        el.addEventListener('mousedown', function (e) {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            e.preventDefault();
+
+            const id = String(el.dataset.id);
+            const isModifier = e.ctrlKey || e.metaKey || e.shiftKey;
+            pendingSingleClickId = null;
+
+            if (isModifier) {
+                if (selectedIds.has(id)) {
+                    selectedIds.delete(id);
+                    syncSelectionUI();
+                    return;
+                }
+                selectedIds.add(id);
+                syncSelectionUI();
+            } else {
+                if (!selectedIds.has(id)) {
+                    setSelection([id]);
+                } else if (selectedIds.size > 1) {
+                    // Jika klik tanpa modifier pada item yang sudah termasuk multi-select,
+                    // pertahankan grup untuk drag, atau perkecil ke item ini bila hanya klik tanpa geser.
+                    pendingSingleClickId = id;
+                }
+            }
+
+            const scale = getScale();
+            dragStartX = e.clientX / scale;
+            dragStartY = e.clientY / scale;
+            hasMoved = false;
+            isDraggingFields = true;
+
+            dragItems = [];
+            selectedIds.forEach(function (selId) {
+                const target = document.getElementById('canvasField_' + selId);
+                if (target && !target.classList.contains('d-none')) {
+                    dragItems.push({
+                        id: selId,
+                        el: target,
+                        origL: parseInt(target.style.left, 10) || 0,
+                        origT: parseInt(target.style.top, 10) || 0,
+                    });
+                }
+            });
+        });
+    });
+
+    canvas.addEventListener('mousedown', function (e) {
+        if (e.button !== 0 || e.target !== canvas) return;
+        e.preventDefault();
+
+        const rect = canvas.getBoundingClientRect();
+        const scale = getScale();
+        marqueeStartX = (e.clientX - rect.left) / scale;
+        marqueeStartY = (e.clientY - rect.top) / scale;
+
+        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+            marqueeBaseSelection = new Set(selectedIds);
+        } else {
+            marqueeBaseSelection = new Set();
+            setSelection([]);
+        }
+
+        isMarquee = true;
+        marquee.style.left = marqueeStartX + 'px';
+        marquee.style.top = marqueeStartY + 'px';
+        marquee.style.width = '0px';
+        marquee.style.height = '0px';
+        marquee.style.display = 'block';
+    });
+
     document.addEventListener('mousemove', function (e) {
-        if (!activeEl) return;
-        const scale = parseFloat((wrap.style.transform.match(/scale\(([^)]+)\)/) || [1, 1])[1]);
-        const dx = (e.clientX / scale) - startX;
-        const dy = (e.clientY / scale) - startY;
-        const newL = Math.max(0, Math.round(origL + dx));
-        const newT = Math.max(0, Math.round(origT + dy));
-        activeEl.style.left = newL + 'px';
-        activeEl.style.top = newT + 'px';
-        const id = activeEl.dataset.id;
-        document.getElementById('inputX_' + id).value = newL;
-        document.getElementById('inputY_' + id).value = newT;
+        if (isDraggingFields && dragItems.length > 0) {
+            const scale = getScale();
+            const dx = (e.clientX / scale) - dragStartX;
+            const dy = (e.clientY / scale) - dragStartY;
+
+            if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+                hasMoved = true;
+            }
+
+            // Jaga jarak relatif antar field saat menyentuh tepi kiri/atas kanvas
+            let minOrigL = Infinity, minOrigT = Infinity;
+            dragItems.forEach(function (item) {
+                if (item.origL < minOrigL) minOrigL = item.origL;
+                if (item.origT < minOrigT) minOrigT = item.origT;
+            });
+            const effDx = Math.max(-minOrigL, dx);
+            const effDy = Math.max(-minOrigT, dy);
+
+            dragItems.forEach(function (item) {
+                const newL = Math.round(item.origL + effDx);
+                const newT = Math.round(item.origT + effDy);
+                item.el.style.left = newL + 'px';
+                item.el.style.top = newT + 'px';
+                const inpX = document.getElementById('inputX_' + item.id);
+                const inpY = document.getElementById('inputY_' + item.id);
+                if (inpX) inpX.value = newL;
+                if (inpY) inpY.value = newT;
+            });
+        } else if (isMarquee) {
+            const rect = canvas.getBoundingClientRect();
+            const scale = getScale();
+            const curX = (e.clientX - rect.left) / scale;
+            const curY = (e.clientY - rect.top) / scale;
+
+            const boxLeft = Math.min(marqueeStartX, curX);
+            const boxTop = Math.min(marqueeStartY, curY);
+            const boxW = Math.abs(curX - marqueeStartX);
+            const boxH = Math.abs(curY - marqueeStartY);
+
+            marquee.style.left = boxLeft + 'px';
+            marquee.style.top = boxTop + 'px';
+            marquee.style.width = boxW + 'px';
+            marquee.style.height = boxH + 'px';
+
+            const nextSel = new Set(marqueeBaseSelection);
+            if (boxW > 3 || boxH > 3) {
+                document.querySelectorAll('.draggable-field').forEach(function (el) {
+                    if (el.classList.contains('d-none')) return;
+                    const elL = parseInt(el.style.left, 10) || 0;
+                    const elT = parseInt(el.style.top, 10) || 0;
+                    const elR = elL + el.offsetWidth;
+                    const elB = elT + el.offsetHeight;
+                    const intersects = !(elR < boxLeft || elL > boxLeft + boxW || elB < boxTop || elT > boxTop + boxH);
+                    if (intersects) {
+                        nextSel.add(String(el.dataset.id));
+                    }
+                });
+            }
+            setSelection(Array.from(nextSel));
+        }
     });
 
     document.addEventListener('mouseup', function () {
-        activeEl = null;
+        if (isDraggingFields && !hasMoved && pendingSingleClickId !== null) {
+            setSelection([pendingSingleClickId]);
+        }
+        isDraggingFields = false;
+        dragItems = [];
+        pendingSingleClickId = null;
+
+        if (isMarquee) {
+            isMarquee = false;
+            marquee.style.display = 'none';
+        }
+    });
+
+    // Geser field terpilih dengan tombol panah keyboard (Shift+Panah = 10px)
+    document.addEventListener('keydown', function (e) {
+        if (selectedIds.size === 0) return;
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        if (['input', 'select', 'textarea'].includes(tag)) return;
+
+        if (e.key === 'Escape') {
+            setSelection([]);
+            return;
+        }
+
+        const step = e.shiftKey ? 10 : 1;
+        let dx = 0, dy = 0;
+        if (e.key === 'ArrowLeft') dx = -step;
+        else if (e.key === 'ArrowRight') dx = step;
+        else if (e.key === 'ArrowUp') dy = -step;
+        else if (e.key === 'ArrowDown') dy = step;
+        else return;
+
+        e.preventDefault();
+        const items = [];
+        let minL = Infinity, minT = Infinity;
+        selectedIds.forEach(function (selId) {
+            const el = document.getElementById('canvasField_' + selId);
+            if (el && !el.classList.contains('d-none')) {
+                const l = parseInt(el.style.left, 10) || 0;
+                const t = parseInt(el.style.top, 10) || 0;
+                if (l < minL) minL = l;
+                if (t < minT) minT = t;
+                items.push({ id: selId, el: el, l: l, t: t });
+            }
+        });
+        const effDx = Math.max(-minL, dx);
+        const effDy = Math.max(-minT, dy);
+        items.forEach(function (item) {
+            const newL = item.l + effDx;
+            const newT = item.t + effDy;
+            item.el.style.left = newL + 'px';
+            item.el.style.top = newT + 'px';
+            const inpX = document.getElementById('inputX_' + item.id);
+            const inpY = document.getElementById('inputY_' + item.id);
+            if (inpX) inpX.value = newL;
+            if (inpY) inpY.value = newT;
+        });
+    });
+
+    // Sorot field di kanvas saat panel properti di sebelah kanan diklik/diedit
+    document.querySelectorAll('.field-panel').forEach(function (panel) {
+        panel.addEventListener('click', function (e) {
+            if (e.target.classList.contains('field-active-cb')) return;
+            const id = String(panel.dataset.id);
+            const canvasEl = document.getElementById('canvasField_' + id);
+            if (!canvasEl || canvasEl.classList.contains('d-none')) return;
+            if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                if (selectedIds.has(id)) selectedIds.delete(id);
+                else selectedIds.add(id);
+                syncSelectionUI();
+            } else {
+                setSelection([id]);
+            }
+        });
     });
 
     // Toggle aktif field
     document.querySelectorAll('.field-active-cb').forEach(function (cb) {
         cb.addEventListener('change', function () {
-            const el = document.getElementById('canvasField_' + this.dataset.id);
+            const id = String(this.dataset.id);
+            const el = document.getElementById('canvasField_' + id);
             el.classList.toggle('d-none', !this.checked);
+            if (!this.checked && selectedIds.has(id)) {
+                selectedIds.delete(id);
+                syncSelectionUI();
+            }
         });
     });
 
@@ -288,6 +685,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 el.style[prop] = this.value + 'px';
             } else {
                 el.style[prop] = this.value;
+                if (prop === 'textAlign') {
+                    el.style.justifyContent = this.value === 'left' ? 'flex-start' : (this.value === 'right' ? 'flex-end' : 'center');
+                }
             }
         });
     });
