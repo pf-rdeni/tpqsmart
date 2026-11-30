@@ -60,7 +60,7 @@
                 <div class="row">
                     <div class="col-md-4 form-group">
                         <label>Tahun Ajaran</label>
-                        <select name="IdTahunAjaran" class="form-control" required>
+                        <select name="IdTahunAjaran" id="selectTahunAjaran" class="form-control" required>
                             <?php if (!empty($tahunAjaranList)): ?>
                                 <?php foreach ($tahunAjaranList as $ta): ?>
                                     <option value="<?= esc($ta['IdTahunAjaran']) ?>" <?= $idTahunAjaran == $ta['IdTahunAjaran'] ? 'selected' : '' ?>>
@@ -75,7 +75,7 @@
 
                     <div class="col-md-4 form-group">
                         <label>Semester</label>
-                        <select name="Semester" class="form-control" required>
+                        <select name="Semester" id="selectSemester" class="form-control" required>
                             <option value="Ganjil">Semester Ganjil</option>
                             <option value="Genap">Semester Genap</option>
                             <option value="Tahunan">Tahunan (Ganjil + Genap)</option>
@@ -97,14 +97,18 @@
                 <div class="row">
                     <div class="col-md-6 form-group">
                         <label>Jenis Penghargaan</label>
-                        <select name="IdJenis" class="form-control" required>
+                        <select name="IdJenis" id="selectJenis" class="form-control" required>
                             <option value="">-- Pilih Jenis Penghargaan --</option>
                             <?php foreach ($listJenis as $j): ?>
-                                <option value="<?= $j['Id'] ?>">
-                                    [<?= esc($j['Kode']) ?>] <?= esc($j['NamaPenghargaan']) ?> (<?= esc(ucfirst($j['Kategori'])) ?>)
+                                <?php $optLabel = '[' . $j['Kode'] . '] ' . $j['NamaPenghargaan'] . ' (' . ucfirst($j['Kategori']) . ')'; ?>
+                                <option value="<?= $j['Id'] ?>" data-label="<?= esc($optLabel) ?>">
+                                    <?= esc($optLabel) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
+                        <small id="jenisUsedHint" class="text-warning d-none mt-1">
+                            <i class="fas fa-ban mr-1"></i> Jenis yang bertanda <strong>(Sudah Digenerate)</strong> dinonaktifkan agar tidak ganda pada Tahun Ajaran &amp; Semester yang sama.
+                        </small>
                     </div>
 
                     <div class="col-md-6 form-group">
@@ -183,6 +187,42 @@ document.addEventListener('DOMContentLoaded', function () {
 
     scopeSelect.addEventListener('change', toggleScope);
     toggleScope();
+
+    // Nonaktifkan Jenis Penghargaan yang sudah pernah digenerate pada TA & Semester terpilih
+    const usedJenisMap = <?= json_encode($usedJenisMap ?? []) ?>;
+    const selectTA = document.getElementById('selectTahunAjaran');
+    const selectSem = document.getElementById('selectSemester');
+    const selectJenis = document.getElementById('selectJenis');
+    const jenisUsedHint = document.getElementById('jenisUsedHint');
+
+    function syncUsedJenisOptions() {
+        if (!selectTA || !selectSem || !selectJenis) return;
+        const key = selectTA.value + '|' + selectSem.value;
+        const usedIds = (usedJenisMap[key] || []).map(Number);
+        let hasDisabled = false;
+
+        Array.from(selectJenis.options).forEach(function (opt) {
+            if (!opt.value) return;
+            const baseLabel = opt.dataset.label || opt.textContent;
+            const isUsed = usedIds.indexOf(Number(opt.value)) !== -1;
+            opt.disabled = isUsed;
+            opt.textContent = isUsed ? (baseLabel + ' (Sudah Digenerate)') : baseLabel;
+            if (isUsed) {
+                hasDisabled = true;
+                if (selectJenis.value === opt.value) {
+                    selectJenis.value = '';
+                }
+            }
+        });
+
+        if (jenisUsedHint) {
+            jenisUsedHint.classList.toggle('d-none', !hasDisabled);
+        }
+    }
+
+    if (selectTA) selectTA.addEventListener('change', syncUsedJenisOptions);
+    if (selectSem) selectSem.addEventListener('change', syncUsedJenisOptions);
+    syncUsedJenisOptions();
 });
 
 window.addEventListener('load', function () {

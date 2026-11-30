@@ -36,6 +36,23 @@ class PenghargaanGenerate extends BaseController
         $this->helpFunction    = new HelpFunctionModel();
     }
 
+    private function isAdminUser(): bool
+    {
+        $idTpq = (string) (session()->get('IdTpq') ?? '0');
+        return (function_exists('in_groups') && in_groups('Admin')) || $idTpq === '0' || $idTpq === '';
+    }
+
+    private function isJenisAlreadyGenerated(string $idTpq, int $idJenis, string $idTahunAjaran, string $semester): bool
+    {
+        return $this->sertifikatModel
+            ->where('IdTpq', $idTpq)
+            ->where('IdJenis', $idJenis)
+            ->where('IdTahunAjaran', $idTahunAjaran)
+            ->where('Semester', $semester)
+            ->where('Status !=', 'dibatal')
+            ->countAllResults() > 0;
+    }
+
     /**
      * Form pilih parameter Generate Penghargaan.
      */
@@ -44,6 +61,7 @@ class PenghargaanGenerate extends BaseController
         $idTpq         = (string) (session()->get('IdTpq') ?? '0');
         $idTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
         $roleCtx       = PenghargaanHelper::getRoleContext($idTahunAjaran);
+        $isAdmin       = $this->isAdminUser();
 
         if ($roleCtx['isGuruOnly'] && !$roleCtx['isWaliKelas']) {
             return redirect()->to(base_url('backend/penghargaan/dashboard'))
@@ -51,7 +69,7 @@ class PenghargaanGenerate extends BaseController
         }
 
         $setting       = $this->settingModel->getOrCreateByTpq($idTpq);
-        $listJenis     = $this->jenisModel->getAvailableByTpq($idTpq, true);
+        $listJenis     = $this->jenisModel->getAvailableByTpq($idTpq, true, $isAdmin);
         $listKelas     = array_values(array_filter($this->helpFunction->getDataKelas(), static function ($k) {
             return stripos((string) ($k['NamaKelas'] ?? ''), 'alumni') === false;
         }));
@@ -81,6 +99,20 @@ class PenghargaanGenerate extends BaseController
             ->get()
             ->getResultArray();
 
+        // Peta jenis penghargaan yang sudah digenerate (non-dibatal) per Tahun Ajaran & Semester
+        $usedRows = $db->table('tbl_penghargaan_sertifikat')
+            ->select('IdJenis, IdTahunAjaran, Semester')
+            ->where('IdTpq', $idTpq)
+            ->where('Status !=', 'dibatal')
+            ->get()
+            ->getResultArray();
+
+        $usedJenisMap = [];
+        foreach ($usedRows as $ur) {
+            $key = $ur['IdTahunAjaran'] . '|' . $ur['Semester'];
+            $usedJenisMap[$key][] = (int) $ur['IdJenis'];
+        }
+
         return view('backend/penghargaan/generate/form', [
             'page_title'      => 'Generate Penghargaan Otomatis',
             'roleCtx'         => $roleCtx,
@@ -90,6 +122,7 @@ class PenghargaanGenerate extends BaseController
             'listKelas'       => $listKelas,
             'listJenjang'     => array_values($listJenjang),
             'tahunAjaranList' => $tahunAjaranList,
+            'usedJenisMap'    => $usedJenisMap,
         ]);
     }
 
@@ -149,6 +182,15 @@ class PenghargaanGenerate extends BaseController
         $jenis = $this->jenisModel->find($idJenis);
         if (!$jenis) {
             return redirect()->back()->with('error', 'Jenis penghargaan tidak ditemukan.');
+        }
+
+        $isAdmin = $this->isAdminUser();
+        if (!$isAdmin && !empty($jenis['IsAdminOnly'])) {
+            return redirect()->back()->with('error', 'Jenis penghargaan ini hanya dapat dibuat oleh Admin.');
+        }
+
+        if ($this->isJenisAlreadyGenerated($idTpq, $idJenis, $idTahunAjaran, $semester)) {
+            return redirect()->back()->with('error', "Jenis penghargaan \"{$jenis['NamaPenghargaan']}\" sudah pernah di-generate pada Tahun Ajaran {$idTahunAjaran} Semester {$semester}.");
         }
 
         if ($scope === 'kelas' && empty($selectedKelas)) {
@@ -239,6 +281,17 @@ class PenghargaanGenerate extends BaseController
         if (!$idJenis || empty($selected) || !is_array($selected) || empty($rows)) {
             return redirect()->to(base_url('backend/penghargaan/generate'))
                 ->with('error', 'Minimal 1 santri penerima harus dipilih untuk disimpan.');
+        }
+
+        $jenis = $this->jenisModel->find($idJenis);
+        if (!$jenis || (!$this->isAdminUser() && !empty($jenis['IsAdminOnly']))) {
+            return redirect()->to(base_url('backend/penghargaan/generate'))
+                ->with('error', 'Jenis penghargaan tidak valid atau hanya dapat dibuat oleh Admin.');
+        }
+
+        if ($this->isJenisAlreadyGenerated($idTpq, $idJenis, $idTahunAjaran, $semester)) {
+            return redirect()->to(base_url('backend/penghargaan/generate'))
+                ->with('error', "Gagal menyimpan: Jenis penghargaan ini sudah pernah di-generate pada Tahun Ajaran {$idTahunAjaran} Semester {$semester}.");
         }
 
         $setting = $this->settingModel->getOrCreateByTpq($idTpq);

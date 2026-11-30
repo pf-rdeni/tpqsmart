@@ -15,6 +15,34 @@
         </div>
     <?php endif; ?>
 
+    <!-- Informasi Fungsi & Cara Penggunaan Jenjang Kelas (Default Collapse) -->
+    <div class="card border-info shadow-sm mb-3">
+        <div class="card-header bg-light py-2 px-3 d-flex align-items-center justify-content-between" style="cursor: pointer;" data-toggle="collapse" data-target="#guideJenjangCollapse" aria-expanded="false" aria-controls="guideJenjangCollapse">
+            <span class="text-sm font-weight-bold text-info">
+                <i class="fas fa-info-circle mr-1"></i> Untuk Apa Halaman Jenjang Kelas Ini? (Panduan &amp; Contoh)
+            </span>
+            <button type="button" class="btn btn-xs btn-outline-info ml-auto">
+                <i class="fas fa-chevron-down mr-1"></i> Detail
+            </button>
+        </div>
+        <div id="guideJenjangCollapse" class="collapse">
+            <div class="card-body py-2 px-3 text-sm bg-white">
+                <p class="mb-2">
+                    <strong>Fungsi Utama:</strong> Halaman ini digunakan untuk <strong>mengelompokkan beberapa kelas ke dalam satu Jenjang (tingkatan)</strong>. Pengelompokan ini dipakai saat Anda memilih <strong>Scope: Per Jenjang</strong> pada menu <em>Generate Penghargaan</em> (misalnya untuk menentukan Juara Umum Jenjang lintas kelas).
+                </p>
+                <p class="mb-1"><strong>Cara Penggunaan:</strong></p>
+                <ol class="pl-3 mb-2">
+                    <li>Isi <strong>Nama Jenjang</strong> (contoh: <code>Jenjang Dasar / Ula</code>, <code>Jenjang Menengah / Wustha</code>).</li>
+                    <li>Tentukan <strong>Urutan Tampil</strong> (<code>1</code>, <code>2</code>, <code>3</code>, dst) untuk mengatur urutan jenjang.</li>
+                    <li>Centang seluruh <strong>Kelas</strong> yang termasuk dalam jenjang tersebut, lalu klik <strong>Simpan Mapping</strong>.</li>
+                </ol>
+                <p class="mb-0 text-muted">
+                    <strong>Contoh:</strong> Jika TPQ memiliki kelas <code>1A</code>, <code>1B</code>, dan <code>1C</code> di tingkat yang sama, buat jenjang <code>Ula</code> lalu centang ketiganya. Saat generate dengan scope <em>Per Jenjang</em>, sistem akan menggabungkan nilai seluruh santri di <code>1A</code>, <code>1B</code>, dan <code>1C</code> untuk mencari juara terbaik tingkat Jenjang <code>Ula</code>.
+                </p>
+            </div>
+        </div>
+    </div>
+
     <div class="row">
         <!-- Form Tambah Mapping Jenjang -->
         <div class="col-md-5">

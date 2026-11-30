@@ -62,6 +62,9 @@
                                 <td><?= esc(ucfirst($j['Momen'])) ?></td>
                                 <td class="text-center">
                                     <?= !empty($j['IsDefault']) ? '<span class="badge badge-secondary">Sistem</span>' : '<span class="badge badge-info">Lembaga</span>' ?>
+                                    <?php if (!empty($j['IsAdminOnly'])): ?>
+                                        <span class="badge badge-dark d-block mt-1">Khusus Admin</span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="text-center">
                                     <span class="badge badge-<?= $j['IsActive'] ? 'success' : 'secondary' ?> status-badge-<?= $j['Id'] ?>">
@@ -76,6 +79,7 @@
                                         data-deskripsi="<?= esc($j['Deskripsi']) ?>"
                                         data-kategori="<?= esc($j['Kategori']) ?>"
                                         data-momen="<?= esc($j['Momen']) ?>"
+                                        data-admin-only="<?= !empty($j['IsAdminOnly']) ? '1' : '0' ?>"
                                         title="Edit">
                                         <i class="fas fa-edit"></i>
                                     </button>
@@ -143,6 +147,12 @@
                     <label>Deskripsi</label>
                     <textarea name="Deskripsi" class="form-control" rows="2"></textarea>
                 </div>
+                <?php if (!empty($isAdmin)): ?>
+                    <div class="custom-control custom-checkbox">
+                        <input type="checkbox" class="custom-control-input" id="addIsAdminOnly" name="IsAdminOnly" value="1">
+                        <label class="custom-control-label text-sm" for="addIsAdminOnly">Khusus Admin (sembunyikan dari Operator Lembaga)</label>
+                    </div>
+                <?php endif; ?>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
@@ -195,6 +205,12 @@
                     <label>Deskripsi</label>
                     <textarea name="Deskripsi" id="editDeskripsi" class="form-control" rows="2"></textarea>
                 </div>
+                <?php if (!empty($isAdmin)): ?>
+                    <div class="custom-control custom-checkbox">
+                        <input type="checkbox" class="custom-control-input" id="editIsAdminOnly" name="IsAdminOnly" value="1">
+                        <label class="custom-control-label text-sm" for="editIsAdminOnly">Khusus Admin (sembunyikan dari Operator Lembaga)</label>
+                    </div>
+                <?php endif; ?>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
@@ -214,6 +230,8 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('editDeskripsi').value = this.dataset.deskripsi || '';
             document.getElementById('editKategori').value = this.dataset.kategori;
             document.getElementById('editMomen').value = this.dataset.momen;
+            const cbAdmin = document.getElementById('editIsAdminOnly');
+            if (cbAdmin) cbAdmin.checked = (this.dataset.adminOnly === '1');
             $('#modalEditJenis').modal('show');
         });
     });

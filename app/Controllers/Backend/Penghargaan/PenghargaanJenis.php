@@ -17,10 +17,17 @@ class PenghargaanJenis extends BaseController
         $this->jenisModel = new PenghargaanJenisModel();
     }
 
+    private function isAdminUser(): bool
+    {
+        $idTpq = (string) (session()->get('IdTpq') ?? '0');
+        return (function_exists('in_groups') && in_groups('Admin')) || $idTpq === '0' || $idTpq === '';
+    }
+
     public function index()
     {
         $idTpq     = (string) (session()->get('IdTpq') ?? '0');
-        $listJenis = $this->jenisModel->getAvailableByTpq($idTpq, false);
+        $isAdmin   = $this->isAdminUser();
+        $listJenis = $this->jenisModel->getAvailableByTpq($idTpq, false, $isAdmin);
 
         return view('backend/penghargaan/jenis/index', [
             'page_title'  => 'Kelola Jenis Penghargaan',
@@ -28,6 +35,7 @@ class PenghargaanJenis extends BaseController
             'menu_active' => 'penghargaan-jenis',
             'listJenis'   => $listJenis,
             'idTpq'       => $idTpq,
+            'isAdmin'     => $isAdmin,
         ]);
     }
 
@@ -45,6 +53,8 @@ class PenghargaanJenis extends BaseController
             return redirect()->back()->withInput()->with('error', implode(' ', $this->validator->getErrors()));
         }
 
+        $isAdmin = $this->isAdminUser();
+        $this->jenisModel->ensureAdminOnlyColumn();
         $this->jenisModel->insert([
             'IdTpq'           => $idTpq,
             'Kode'            => strtoupper(trim((string) $this->request->getPost('Kode'))),
@@ -53,6 +63,7 @@ class PenghargaanJenis extends BaseController
             'Kategori'        => $this->request->getPost('Kategori'),
             'Momen'           => $this->request->getPost('Momen'),
             'IsDefault'       => 0,
+            'IsAdminOnly'     => $isAdmin ? ($this->request->getPost('IsAdminOnly') ? 1 : 0) : 0,
             'IsActive'        => 1,
         ]);
 
@@ -78,13 +89,19 @@ class PenghargaanJenis extends BaseController
             return redirect()->back()->withInput()->with('error', implode(' ', $this->validator->getErrors()));
         }
 
-        $this->jenisModel->update($id, [
+        $isAdmin = $this->isAdminUser();
+        $this->jenisModel->ensureAdminOnlyColumn();
+        $updateData = [
             'Kode'            => strtoupper(trim((string) $this->request->getPost('Kode'))),
             'NamaPenghargaan' => trim((string) $this->request->getPost('NamaPenghargaan')),
             'Deskripsi'       => trim((string) $this->request->getPost('Deskripsi')),
             'Kategori'        => $this->request->getPost('Kategori'),
             'Momen'           => $this->request->getPost('Momen'),
-        ]);
+        ];
+        if ($isAdmin) {
+            $updateData['IsAdminOnly'] = $this->request->getPost('IsAdminOnly') ? 1 : 0;
+        }
+        $this->jenisModel->update($id, $updateData);
 
         return redirect()->to(base_url('backend/penghargaan/jenis'))
             ->with('success', 'Jenis penghargaan berhasil diperbarui.');
