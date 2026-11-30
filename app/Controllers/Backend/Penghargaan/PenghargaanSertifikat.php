@@ -6,8 +6,10 @@ use App\Controllers\BaseController;
 use App\Helpers\PenghargaanHelper;
 use App\Models\HelpFunctionModel;
 use App\Models\Backend\Penghargaan\PenghargaanJenisModel;
+use App\Models\Backend\Penghargaan\PenghargaanKriteriaModel;
 use App\Models\Backend\Penghargaan\PenghargaanPenerimaModel;
 use App\Models\Backend\Penghargaan\PenghargaanSertifikatModel;
+use App\Models\Backend\Penghargaan\PenghargaanSettingModel;
 use App\Models\Backend\Penghargaan\PenghargaanTemplateFieldModel;
 use App\Models\Backend\Penghargaan\PenghargaanTemplateModel;
 use App\Models\SantriBaruModel;
@@ -84,6 +86,7 @@ class PenghargaanSertifikat extends BaseController
             $idSertifikat,
             $roleCtx['isGuruOnly'] ? $roleCtx['guruKelasIds'] : null
         );
+        $this->refreshPenerimaMetricsFromSource($sertifikat, $penerima);
         $templates = $this->templateModel->getAvailableByTpq($idTpq, (int) $sertifikat['IdJenis'], 'aktif');
 
         return view('backend/penghargaan/sertifikat/detail', [
@@ -222,6 +225,7 @@ class PenghargaanSertifikat extends BaseController
             return redirect()->back()->with('error', 'Tidak ada penerima untuk dicetak.');
         }
 
+        $this->refreshPenerimaMetricsFromSource($sertifikat, $penerimaList);
         $template = $this->resolveTemplate($sertifikat);
         $fields   = $this->fieldModel->getByTemplate((int) $template['Id'], true);
         $mpdf     = $this->createMpdfInstance($template);
@@ -260,6 +264,7 @@ class PenghargaanSertifikat extends BaseController
             return redirect()->back()->with('error', 'Tidak ada penerima untuk dicetak.');
         }
 
+        $this->refreshPenerimaMetricsFromSource($sertifikat, $penerimaList);
         $template = $this->resolveTemplate($sertifikat);
         $fields   = $this->fieldModel->getByTemplate((int) $template['Id'], true);
 
@@ -416,10 +421,84 @@ class PenghargaanSertifikat extends BaseController
             return null;
         }
 
+        $tmpList = [$penerima];
+        $this->refreshPenerimaMetricsFromSource($sertifikat, $tmpList);
+        $penerima = $tmpList[0];
+
         $template = $this->resolveTemplate($sertifikat);
         $fields   = $this->fieldModel->getByTemplate((int) $template['Id'], true);
 
         return [$penerima, $sertifikat, $template, $fields];
+    }
+
+    /**
+     * Sinkronkan ulang nilai rata-rata, persentase kehadiran, dan skor gabungan dari data sumber terbaru
+     * sebelum PDF dicetak atau detail ditampilkan.
+     */
+    private function refreshPenerimaMetricsFromSource(array $sertifikat, array &$penerimaList): void
+    {
+        if (empty($penerimaList)) {
+            return;
+        }
+
+        $idTpq         = (string) ($sertifikat['IdTpq'] ?? '0');
+        $idTahunAjaran = (string) ($sertifikat['IdTahunAjaran'] ?? '');
+        $semester      = (string) ($sertifikat['Semester'] ?? '');
+        $idJenis       = (int) ($sertifikat['IdJenis'] ?? 0);
+
+        if ($idTahunAjaran === '' || $semester === '') {
+            return;
+        }
+
+        $santriIds = array_values(array_unique(array_filter(array_column($penerimaList, 'IdSantri'))));
+        if (empty($santriIds)) {
+            return;
+        }
+
+        $jenis          = $idJenis > 0 ? $this->jenisModel->find($idJenis) : null;
+        $kode           = strtoupper((string) ($jenis['Kode'] ?? ''));
+        $kategoriMateri = ($kode === 'AKD-05') ? 'Qur' : null;
+
+        $setting  = (new PenghargaanSettingModel())->getOrCreateByTpq($idTpq);
+        $kriteria = $idJenis > 0
+            ? (new PenghargaanKriteriaModel())->getByJenisAndTpq($idJenis, $idTpq, $idTahunAjaran)
+            : null;
+
+        $bobotNilai = (int) ($kriteria['BobotNilai'] ?? $setting['BobotNilaiDefault'] ?? 70);
+        $bobotHadir = (int) ($kriteria['BobotHadir'] ?? $setting['BobotHadirDefault'] ?? 30);
+
+        $nilaiStats   = PenghargaanHelper::hitungStatistikNilaiSantri($santriIds, $semester, $idTahunAjaran, $idTpq, $kategoriMateri);
+        $absensiStats = PenghargaanHelper::hitungStatistikAbsensiSantri($santriIds, $semester, $idTahunAjaran, $idTpq);
+
+        foreach ($penerimaList as &$p) {
+            $idSantri = (string) ($p['IdSantri'] ?? '');
+            if ($idSantri === '') {
+                continue;
+            }
+
+            $nilaiBaru = (float) ($nilaiStats[$idSantri]['rata_rata'] ?? 0.0);
+            $hadirBaru = (float) ($absensiStats[$idSantri]['persen_hadir'] ?? 0.0);
+            $skorBaru  = PenghargaanHelper::hitungSkorGabungan($nilaiBaru, $hadirBaru, $bobotNilai, $bobotHadir);
+
+            $nilaiLama = (float) ($p['NilaiRataRata'] ?? 0.0);
+            $hadirLama = (float) ($p['PersenKehadiran'] ?? 0.0);
+            $skorLama  = (float) ($p['SkorGabungan'] ?? 0.0);
+
+            if (abs($nilaiBaru - $nilaiLama) > 0.001 || abs($hadirBaru - $hadirLama) > 0.001 || abs($skorBaru - $skorLama) > 0.001) {
+                $p['NilaiRataRata']   = $nilaiBaru;
+                $p['PersenKehadiran'] = $hadirBaru;
+                $p['SkorGabungan']    = $skorBaru;
+
+                if (!empty($p['Id'])) {
+                    $this->penerimaModel->update((int) $p['Id'], [
+                        'NilaiRataRata'   => $nilaiBaru,
+                        'PersenKehadiran' => $hadirBaru,
+                        'SkorGabungan'    => $skorBaru,
+                    ]);
+                }
+            }
+        }
+        unset($p);
     }
 
     /**

@@ -39,13 +39,13 @@
                 <table class="table table-bordered table-hover mb-0 text-sm">
                     <thead class="thead-light">
                         <tr>
+                            <th class="text-center" style="width: 100px;">Aksi</th>
                             <th>Jenis Penghargaan</th>
                             <th>Periode</th>
                             <th>Template</th>
                             <th class="text-center">Penerima</th>
                             <th class="text-center">Status</th>
                             <th>Tgl Generate</th>
-                            <th class="text-center" style="width: 260px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -59,6 +59,33 @@
                         <?php else: ?>
                             <?php foreach ($list as $row): ?>
                                 <tr>
+                                    <td class="text-center align-middle">
+                                        <div class="btn-group">
+                                            <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown" data-boundary="window" aria-haspopup="true" aria-expanded="false">
+                                                <i class="fas fa-cog mr-1"></i> Aksi
+                                            </button>
+                                            <div class="dropdown-menu dropdown-menu-left shadow-sm">
+                                                <a class="dropdown-item" href="<?= base_url('backend/penghargaan/sertifikat/detail/' . $row['Id']) ?>">
+                                                    <i class="fas fa-list text-info mr-2"></i> Detail &amp; Penerima
+                                                </a>
+                                                <a class="dropdown-item" href="<?= base_url('backend/penghargaan/sertifikat/cetak-bulk/' . $row['Id']) ?>" target="_blank">
+                                                    <i class="fas fa-file-pdf text-danger mr-2"></i> Cetak PDF (Semua)
+                                                </a>
+                                                <a class="dropdown-item" href="<?= base_url('backend/penghargaan/sertifikat/cetak-zip/' . $row['Id']) ?>">
+                                                    <i class="fas fa-file-archive text-secondary mr-2"></i> Download ZIP
+                                                </a>
+                                                <?php if ($row['Status'] === 'draft' && !empty($roleCtx['isOperatorOrAdmin'])): ?>
+                                                    <div class="dropdown-divider"></div>
+                                                    <form action="<?= base_url('backend/penghargaan/sertifikat/release/' . $row['Id']) ?>" method="post" onsubmit="return confirm('Release sertifikat ini agar terlihat di portal santri?')">
+                                                        <?= csrf_field() ?>
+                                                        <button type="submit" class="dropdown-item text-success font-weight-bold">
+                                                            <i class="fas fa-check mr-2"></i> Release Final
+                                                        </button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                    </td>
                                     <td>
                                         <span class="badge badge-light border mr-1"><?= esc($row['Kode']) ?></span>
                                         <strong><?= esc($row['NamaPenghargaan']) ?></strong>
@@ -76,23 +103,6 @@
                                         <?php endif; ?>
                                     </td>
                                     <td><?= esc(date('d/m/Y H:i', strtotime($row['TanggalGenerate']))) ?></td>
-                                    <td class="text-center">
-                                        <a href="<?= base_url('backend/penghargaan/sertifikat/detail/' . $row['Id']) ?>" class="btn btn-info btn-xs" title="Detail & Penerima">
-                                            <i class="fas fa-list"></i> Detail
-                                        </a>
-                                        <a href="<?= base_url('backend/penghargaan/sertifikat/cetak-bulk/' . $row['Id']) ?>" class="btn btn-danger btn-xs" target="_blank" title="Cetak Semua (1 PDF)">
-                                            <i class="fas fa-file-pdf"></i> PDF
-                                        </a>
-                                        <a href="<?= base_url('backend/penghargaan/sertifikat/cetak-zip/' . $row['Id']) ?>" class="btn btn-secondary btn-xs" title="Download ZIP">
-                                            <i class="fas fa-file-archive"></i> ZIP
-                                        </a>
-                                        <?php if ($row['Status'] === 'draft' && !empty($roleCtx['isOperatorOrAdmin'])): ?>
-                                            <form action="<?= base_url('backend/penghargaan/sertifikat/release/' . $row['Id']) ?>" method="post" class="d-inline" onsubmit="return confirm('Release sertifikat ini agar terlihat di portal santri?')">
-                                                <?= csrf_field() ?>
-                                                <button type="submit" class="btn btn-success btn-xs" title="Release Final"><i class="fas fa-check"></i> Release</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>

@@ -52,7 +52,9 @@ class PenghargaanGenerate extends BaseController
 
         $setting       = $this->settingModel->getOrCreateByTpq($idTpq);
         $listJenis     = $this->jenisModel->getAvailableByTpq($idTpq, true);
-        $listKelas     = $this->helpFunction->getDataKelas();
+        $listKelas     = array_values(array_filter($this->helpFunction->getDataKelas(), static function ($k) {
+            return stripos((string) ($k['NamaKelas'] ?? ''), 'alumni') === false;
+        }));
         $jenjangRows   = $this->jenjangModel->getWithKelasByTpq($idTpq, true);
 
         if ($roleCtx['isGuruOnly']) {
@@ -102,7 +104,6 @@ class PenghargaanGenerate extends BaseController
         $semester      = trim((string) $this->request->getPost('Semester'));
         $momen         = trim((string) $this->request->getPost('Momen'));
         $scope         = trim((string) $this->request->getPost('Scope')); // 'kelas' | 'jenjang' | 'semua'
-        $idKelas       = $scope === 'kelas' ? trim((string) $this->request->getPost('IdKelas')) : null;
         $namaJenjang   = $scope === 'jenjang' ? trim((string) $this->request->getPost('NamaJenjang')) : null;
 
         $roleCtx = PenghargaanHelper::getRoleContext($idTahunAjaran);
@@ -113,9 +114,35 @@ class PenghargaanGenerate extends BaseController
             }
             $scope       = 'kelas';
             $namaJenjang = null;
-            $idKelas     = trim((string) $this->request->getPost('IdKelas'));
-            if (!in_array((string) $idKelas, $roleCtx['waliKelasIds'], true)) {
-                return redirect()->back()->with('error', 'Anda hanya diizinkan men-generate penghargaan untuk kelas wali Anda sendiri.');
+        }
+
+        $selectedKelas = [];
+        if ($scope === 'kelas') {
+            $rawKelas = $this->request->getPost('IdKelas');
+            $rawArr   = is_array($rawKelas) ? $rawKelas : (trim((string) $rawKelas) !== '' ? [trim((string) $rawKelas)] : []);
+            $rawArr   = array_values(array_filter(array_map('strval', $rawArr), static fn($v) => $v !== ''));
+
+            $allKelas = array_values(array_filter($this->helpFunction->getDataKelas(), static function ($k) {
+                return stripos((string) ($k['NamaKelas'] ?? ''), 'alumni') === false;
+            }));
+            $allKelasIds = array_map(static fn($k) => (string) $k['IdKelas'], $allKelas);
+
+            if ($roleCtx['isGuruOnly']) {
+                $allowedIds = array_values(array_intersect($allKelasIds, array_map('strval', $roleCtx['waliKelasIds'])));
+                if (in_array('__ALL__', $rawArr, true)) {
+                    $selectedKelas = $allowedIds;
+                } else {
+                    foreach ($rawArr as $klsId) {
+                        if (!in_array($klsId, $allowedIds, true)) {
+                            return redirect()->back()->with('error', 'Anda hanya diizinkan men-generate penghargaan untuk kelas wali Anda sendiri.');
+                        }
+                    }
+                    $selectedKelas = $rawArr;
+                }
+            } else {
+                $selectedKelas = in_array('__ALL__', $rawArr, true)
+                    ? $allKelasIds
+                    : array_values(array_intersect($rawArr, $allKelasIds));
             }
         }
 
@@ -124,8 +151,8 @@ class PenghargaanGenerate extends BaseController
             return redirect()->back()->with('error', 'Jenis penghargaan tidak ditemukan.');
         }
 
-        if ($scope === 'kelas' && empty($idKelas)) {
-            return redirect()->back()->with('error', 'Silakan pilih kelas terlebih dahulu.');
+        if ($scope === 'kelas' && empty($selectedKelas)) {
+            return redirect()->back()->with('error', 'Silakan pilih minimal satu kelas terlebih dahulu.');
         }
         if ($scope === 'jenjang' && empty($namaJenjang)) {
             return redirect()->back()->with('error', 'Silakan pilih jenjang terlebih dahulu.');
@@ -134,16 +161,35 @@ class PenghargaanGenerate extends BaseController
         $setting  = $this->settingModel->getOrCreateByTpq($idTpq);
         $kriteria = $this->kriteriaModel->getByJenisAndTpq($idJenis, $idTpq, $idTahunAjaran);
 
-        $kandidat = PenghargaanHelper::kalkulasiKandidat(
-            $jenis,
-            $kriteria,
-            $setting,
-            $idTpq,
-            $idTahunAjaran,
-            $semester,
-            $idKelas,
-            $namaJenjang
-        );
+        if ($scope === 'kelas') {
+            $kandidat = [];
+            foreach ($selectedKelas as $klsId) {
+                $perKelas = PenghargaanHelper::kalkulasiKandidat(
+                    $jenis,
+                    $kriteria,
+                    $setting,
+                    $idTpq,
+                    $idTahunAjaran,
+                    $semester,
+                    (string) $klsId,
+                    null
+                );
+                if (!empty($perKelas)) {
+                    $kandidat = array_merge($kandidat, $perKelas);
+                }
+            }
+        } else {
+            $kandidat = PenghargaanHelper::kalkulasiKandidat(
+                $jenis,
+                $kriteria,
+                $setting,
+                $idTpq,
+                $idTahunAjaran,
+                $semester,
+                null,
+                $namaJenjang
+            );
+        }
 
         return view('backend/penghargaan/generate/preview_penerima', [
             'page_title'    => 'Preview Kandidat Penerima Penghargaan',
@@ -153,7 +199,7 @@ class PenghargaanGenerate extends BaseController
             'semester'      => $semester,
             'momen'         => $momen,
             'scope'         => $scope,
-            'idKelas'       => $idKelas,
+            'idKelas'       => count($selectedKelas) === 1 ? $selectedKelas[0] : implode(',', $selectedKelas),
             'namaJenjang'   => $namaJenjang,
             'kandidat'      => $kandidat,
         ]);
