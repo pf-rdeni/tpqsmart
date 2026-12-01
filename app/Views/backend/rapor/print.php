@@ -276,7 +276,7 @@ helper('nilai');
                     <td><?= htmlspecialchars(toTitleCase($n->NamaMateri)) ?></td>
                     <td><?= htmlspecialchars(toTitleCase($n->Kategori)) ?></td>
                     <td><?= konversiNilaiAngkaArabic(number_format($n->Nilai, 0)) ?></td>
-                    <td><?= konversiHurufArabic(konversiNilaiHuruf($n->Nilai)) ?></td>
+                    <td><?= konversiHurufArabic(konversiNilaiHuruf($n->Nilai, $settingNilai ?? null)) ?></td>
                     <td><?= konversiNilaiAngkaArabic(number_format($n->RataKelas, 0)) ?></td>
                     <td class="terbilang-arabic"><?= konversiTerbilangArabic(number_format($n->Nilai, 0)) ?></td>
                 </tr>
@@ -304,7 +304,7 @@ helper('nilai');
             <tr style="font-weight: bold;">
                 <td colspan="3" style="text-align: right;">Rata-Rata:</td>
                 <td><?= konversiNilaiAngkaArabic($rata_rata) ?></td>
-                <td><?= konversiHurufArabic(konversiNilaiHuruf($rata_rata)) ?></td>
+                <td><?= konversiHurufArabic(konversiNilaiHuruf($rata_rata, $settingNilai ?? null)) ?></td>
                 <td><?= konversiNilaiAngkaArabic($rata_rata_kelas) ?></td>
                 <td class="terbilang-arabic"><?= konversiTerbilangArabic($rata_rata) ?></td>
             </tr>

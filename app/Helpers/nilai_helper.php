@@ -25,8 +25,15 @@ if (!function_exists('parseAlphabeticNilai')) {
 if (!function_exists('isValidNilaiAlphabet')) {
     function isValidNilaiAlphabet($settingNilai)
     {
-        $nilaiAlphabetEnabled = session()->get('SettingNilaiAlphabet') ?? false;
-        return $nilaiAlphabetEnabled;
+        if (empty($settingNilai) || empty($settingNilai->NilaiAlphabet) || !is_object($settingNilai->NilaiAlphabet)) {
+            return false;
+        }
+
+        if (isset($settingNilai->NilaiAlphabet->Nilai_Alphabet)) {
+            return (bool)$settingNilai->NilaiAlphabet->Nilai_Alphabet;
+        }
+
+        return (bool)(session()->get('SettingNilaiAlphabet') ?? false);
     }
 }
 
@@ -35,7 +42,7 @@ if (!function_exists('konversiNilaiHuruf')) {
     {
         if ($nilai === ' ') return ' ';
 
-        if ($settingNilai && isValidNilaiAlphabet($settingNilai)) {
+        if ($settingNilai && isValidNilaiAlphabet($settingNilai) && !empty($settingNilai->NilaiAlphabet->Nilai_Alphabet_Persamaan)) {
             // Handle both string and array types for Nilai_Alphabet_Persamaan
             $persamaanData = $settingNilai->NilaiAlphabet->Nilai_Alphabet_Persamaan;
             $nilaiArray = parseAlphabeticNilai($persamaanData);

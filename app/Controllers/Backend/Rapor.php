@@ -32,6 +32,7 @@ class Rapor extends BaseController
     protected $absensiModel;
     protected $rombelWalikelasModel;
     protected $serahTerimaRaporModel;
+    protected $nilaiAlphabetCache = [];
 
     public function __construct()
     {
@@ -618,6 +619,14 @@ class Rapor extends BaseController
             );
         }
 
+        // Ambil setting nilai alphabet dari pengaturan umum (tbl_tools) per TPQ
+        if (!array_key_exists($IdTpq, $this->nilaiAlphabetCache)) {
+            $this->nilaiAlphabetCache[$IdTpq] = $this->helpFunctionModel->getNilaiAlphabetSettings($IdTpq) ?: false;
+        }
+        $settingNilai = (object)[
+            'NilaiAlphabet' => $this->nilaiAlphabetCache[$IdTpq],
+        ];
+
         return [
             'santri' => $santriData['santri'],
             'nilai' => $nilaiGrouped, // Gunakan nilai yang sudah di-group
@@ -630,7 +639,8 @@ class Rapor extends BaseController
             'nilaiRataRata' => $nilaiRataRata,
             'catatanRaport' => $catatanRaport,
             'raportSetting' => $raportSetting,
-            'peringkatData' => $peringkatData
+            'peringkatData' => $peringkatData,
+            'settingNilai' => $settingNilai
         ];
     }
 
