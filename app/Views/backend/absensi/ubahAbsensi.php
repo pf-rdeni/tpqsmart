@@ -6,13 +6,16 @@
             <h3 class="card-title mb-0">
                 <i class="fas fa-edit"></i> Ubah Absensi Santri
             </h3>
-            <?php if (!empty($isOperator)): ?>
-                <div class="card-tools ml-auto">
+            <div class="card-tools ml-auto d-flex flex-wrap align-items-center" style="gap: 6px;">
+                <button type="button" class="btn btn-info btn-sm shadow-sm font-weight-bold" data-toggle="collapse" data-target="#panelDeteksiSantriKosong">
+                    <i class="fas fa-user-clock mr-1"></i> Deteksi Santri Belum Terabsen
+                </button>
+                <?php if (!empty($isOperator)): ?>
                     <button type="button" class="btn btn-outline-dark btn-sm shadow-sm font-weight-bold" data-toggle="collapse" data-target="#panelDeteksiLibur">
                         <i class="fas fa-search-location mr-1 text-danger"></i> Deteksi & Cek Absensi Hari Libur
                     </button>
-                </div>
-            <?php endif; ?>
+                <?php endif; ?>
+            </div>
         </div>
         <!-- /.card-header -->
         <div class="card-body">
@@ -98,6 +101,71 @@
                     </div>
                 </div>
             <?php endif; ?>
+
+            <!-- Panel Deteksi Santri Belum Terabsen / Anomali Per Kelas (Admin, Operator, Wali Kelas) -->
+            <div class="collapse mb-4" id="panelDeteksiSantriKosong">
+                <div class="card card-outline card-info shadow-sm">
+                    <div class="card-header bg-light">
+                        <h5 class="card-title font-weight-bold text-info mb-0">
+                            <i class="fas fa-user-clock mr-1"></i> Deteksi Santri Belum Terabsen (Perbandingan Per Kelas)
+                        </h5>
+                        <div class="card-tools">
+                            <button type="button" class="btn btn-tool" data-toggle="collapse" data-target="#panelDeteksiSantriKosong"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row align-items-end">
+                            <div class="col-md-3 mb-2">
+                                <label class="font-weight-600 text-sm"><i class="fas fa-clock mr-1"></i> Periode Pengecekan:</label>
+                                <div class="btn-group btn-group-toggle d-flex" data-toggle="buttons">
+                                    <label class="btn btn-outline-info btn-sm active w-50">
+                                        <input type="radio" name="optPeriodeKosong" value="bulan" checked autocomplete="off"> Per Bulan
+                                    </label>
+                                    <label class="btn btn-outline-info btn-sm w-50">
+                                        <input type="radio" name="optPeriodeKosong" value="semester" autocomplete="off"> Per Semester
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-5 mb-2">
+                                <label for="filterKelasDeteksiKosong" class="font-weight-600 text-sm"><i class="fas fa-chalkboard-teacher mr-1"></i> Filter Kelas:</label>
+                                <select id="filterKelasDeteksiKosong" class="form-control form-control-sm">
+                                    <option value="">-- Semua Kelas <?= !empty($isOperator) ? '(TPQ)' : '(Ampuan Anda)' ?> --</option>
+                                    <?php if (!empty($kelasList)): ?>
+                                        <?php foreach ($kelasList as $kls): ?>
+                                            <option value="<?= (int)$kls['IdKelas'] ?>"><?= esc($kls['NamaKelas']) ?></option>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <button type="button" class="btn btn-info btn-sm btn-block font-weight-bold shadow-sm" id="btnJalankanDeteksiKosong" onclick="jalankanDeteksiSantriKosong()">
+                                    <i class="fas fa-search mr-1"></i> Jalankan Deteksi
+                                </button>
+                            </div>
+                        </div>
+                        <small class="text-muted d-block mt-1">
+                            <i class="fas fa-info-circle mr-1"></i> Membandingkan riwayat absensi tiap santri dengan hari aktif kelasnya berdasarkan tanggal terpilih di bawah.
+                        </small>
+
+                        <div id="hasilScanKosong" class="mt-3" style="display: none;">
+                            <hr>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 8px;">
+                                <span class="font-weight-bold text-sm" id="scanKosongInfoTitle"></span>
+                                <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                                    <span class="badge badge-secondary px-2 py-1" id="badgeKelasDiperiksa">0 Kelas</span>
+                                    <span class="badge badge-warning px-2 py-1" id="badgeSantriBermasalah">0 Santri</span>
+                                    <span class="badge badge-info px-2 py-1" id="badgeTotalPraMasuk">0 Pra-Masuk</span>
+                                    <span class="badge badge-danger px-2 py-1" id="badgeTotalAnomali">0 Anomali</span>
+                                    <button type="button" class="btn btn-xs btn-info font-weight-bold shadow-sm" id="btnSetSemuaPraMasuk" style="display: none;" onclick="setSemuaPraMasuk()">
+                                        <i class="fas fa-magic mr-1"></i> Set Semua Pra-Masuk
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="scanKosongContainer"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <!-- Step 1: Pilih Tanggal -->
             <div class="row mb-4">
@@ -1302,6 +1370,304 @@
             loadAbsensiData(selectedSantri.IdSantri, tanggal);
         }
     });
+
+    // State hasil deteksi santri belum terabsen
+    let lastDeteksiKosongData = [];
+
+    function escapeHtmlKosong(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function jalankanDeteksiSantriKosong() {
+        const periode = $('input[name="optPeriodeKosong"]:checked').val() || 'bulan';
+        const tanggal = $('#tanggal').val() || '<?= date('Y-m-d') ?>';
+        const idKelas = $('#filterKelasDeteksiKosong').val() || '';
+
+        const btn = $('#btnJalankanDeteksiKosong');
+        btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memindai...');
+
+        $.ajax({
+            url: '<?= base_url("backend/absensi/deteksiAbsensiSantriKosong") ?>',
+            type: 'GET',
+            data: {
+                periode: periode,
+                tanggal: tanggal,
+                id_kelas: idKelas
+            },
+            dataType: 'json',
+            success: function(response) {
+                btn.prop('disabled', false).html('<i class="fas fa-search mr-1"></i> Jalankan Deteksi');
+                if (response.success) {
+                    renderHasilDeteksiKosong(response);
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: response.message || 'Gagal mendeteksi absensi santri kosong.'
+                    });
+                }
+            },
+            error: function() {
+                btn.prop('disabled', false).html('<i class="fas fa-search mr-1"></i> Jalankan Deteksi');
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Terjadi kesalahan saat memindai data absensi.'
+                });
+            }
+        });
+    }
+
+    function renderHasilDeteksiKosong(res) {
+        const summary = res.summary || {};
+        lastDeteksiKosongData = res.data || [];
+
+        $('#hasilScanKosong').show();
+        $('#scanKosongInfoTitle').html(`<i class="fas fa-calendar-alt text-info mr-1"></i> Hasil Scan Periode: <strong>${escapeHtmlKosong(res.periode_label)}</strong>`);
+        $('#badgeKelasDiperiksa').text(`${summary.total_kelas_diperiksa || 0} Kelas`);
+        $('#badgeSantriBermasalah').text(`${summary.total_santri_bermasalah || 0} Santri`);
+        $('#badgeTotalPraMasuk').text(`${summary.total_pra_masuk || 0} Pra-Masuk`);
+        $('#badgeTotalAnomali').text(`${summary.total_anomali || 0} Anomali`);
+
+        if ((summary.total_pra_masuk || 0) > 0) {
+            $('#btnSetSemuaPraMasuk').show();
+        } else {
+            $('#btnSetSemuaPraMasuk').hide();
+        }
+
+        const container = $('#scanKosongContainer');
+        container.empty();
+
+        if (!lastDeteksiKosongData.length) {
+            container.html(`
+                <div class="alert alert-success mb-0 text-center py-3">
+                    <i class="fas fa-check-circle fa-2x mb-2 text-success d-block"></i>
+                    <strong>Sinkron! Tidak Ditemukan Santri Kosong pada Hari Aktif Kelas</strong>
+                    <div class="text-xs text-muted mt-1">Seluruh santri aktif memiliki record absensi sesuai hari aktif kelasnya pada periode ini.</div>
+                </div>
+            `);
+            return;
+        }
+
+        let html = '<div class="accordion" id="accordionDeteksiKosong">';
+        lastDeteksiKosongData.forEach(function(item, idx) {
+            const collapseId = `collapseKosong_${idx}`;
+            const badgePra = item.jumlah_pra_masuk > 0
+                ? `<span class="badge badge-info mr-1">${item.jumlah_pra_masuk} Pra-Masuk</span>`
+                : '';
+            const badgeAnomali = item.jumlah_anomali > 0
+                ? `<span class="badge badge-danger mr-1">${item.jumlah_anomali} Anomali</span>`
+                : '';
+            const btnPraSantri = item.jumlah_pra_masuk > 0
+                ? `<button type="button" class="btn btn-xs btn-info mr-1" onclick="event.stopPropagation(); setPraMasukSantri(${idx})"><i class="fas fa-magic mr-1"></i> Set Pra-Masuk (${item.jumlah_pra_masuk})</button>`
+                : '';
+
+            let rowsHtml = '';
+            (item.tanggal_kosong || []).forEach(function(tglItem, tIdx) {
+                const katBadge = tglItem.kategori === 'pra_masuk'
+                    ? '<span class="badge badge-info">Masuk Tengah Semester (Pra-Masuk)</span>'
+                    : '<span class="badge badge-danger">Terlewat / Gagal Kirim (Anomali)</span>';
+
+                let aksiHtml = '';
+                if (tglItem.kategori === 'pra_masuk') {
+                    aksiHtml = `
+                        <button type="button" class="btn btn-xs btn-info" onclick="simpanPerbaikanTunggal(${idx}, ${tIdx}, 'Pra-Masuk')">
+                            <i class="fas fa-check mr-1"></i> Set Pra-Masuk
+                        </button>
+                    `;
+                } else {
+                    const selectId = `selStatus_${idx}_${tIdx}`;
+                    aksiHtml = `
+                        <div class="input-group input-group-sm" style="max-width: 260px;">
+                            <select id="${selectId}" class="form-control form-control-sm">
+                                <option value="Hadir">Hadir</option>
+                                <option value="Sakit">Sakit</option>
+                                <option value="Izin">Izin</option>
+                                <option value="Alfa">Alfa</option>
+                            </select>
+                            <div class="input-group-append">
+                                <button type="button" class="btn btn-success btn-sm" onclick="simpanPerbaikanTunggal(${idx}, ${tIdx}, $('#${selectId}').val())">
+                                    <i class="fas fa-save"></i> Simpan
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="bukaTanggalDiForm('${escapeHtmlKosong(tglItem.tanggal)}')" title="Buka tanggal ini di form utama">
+                                    <i class="fas fa-external-link-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                rowsHtml += `
+                    <tr>
+                        <td>${escapeHtmlKosong(tglItem.hari)}, ${escapeHtmlKosong(tglItem.tanggal_formatted)}</td>
+                        <td>${katBadge}</td>
+                        <td>${aksiHtml}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                <div class="card mb-2 border">
+                    <div class="card-header py-2 px-3 bg-light d-flex flex-wrap justify-content-between align-items-center" style="cursor: pointer; gap: 6px;" data-toggle="collapse" data-target="#${collapseId}">
+                        <div>
+                            <strong>${escapeHtmlKosong(item.NamaSantri)}</strong>
+                            <small class="text-muted">(${escapeHtmlKosong(item.IdSantri)})</small>
+                            <span class="badge badge-secondary ml-1">${escapeHtmlKosong(item.NamaKelas)}</span>
+                            <small class="text-muted ml-2">Terabsen: <strong>${item.total_terabsen}/${item.total_hari_aktif_kelas}</strong> hari</small>
+                        </div>
+                        <div class="d-flex align-items-center">
+                            ${badgePra}${badgeAnomali}${btnPraSantri}
+                            <button type="button" class="btn btn-xs btn-outline-secondary ml-1">
+                                <i class="fas fa-chevron-down"></i> Detail (${item.total_kosong})
+                            </button>
+                        </div>
+                    </div>
+                    <div id="${collapseId}" class="collapse">
+                        <div class="card-body p-2">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered mb-0">
+                                    <thead class="thead-light">
+                                        <tr>
+                                            <th width="30%">Tanggal</th>
+                                            <th width="32%">Kategori Deteksi</th>
+                                            <th width="38%">Tindak Lanjut</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${rowsHtml}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div>';
+        container.html(html);
+    }
+
+    function kirimPerbaikanAbsensi(items, confirmTitle, confirmText) {
+        if (!items.length) return;
+        const doPost = function() {
+            Swal.fire({
+                title: 'Memproses...',
+                text: 'Menyimpan perbaikan absensi...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.ajax({
+                url: '<?= base_url("backend/absensi/perbaikiAbsensiKosong") ?>',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ items: items }),
+                dataType: 'json',
+                success: function(res) {
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: res.message,
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            jalankanDeteksiSantriKosong();
+                        });
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal menyimpan.' });
+                    }
+                },
+                error: function() {
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Terjadi kesalahan saat menyimpan perbaikan.' });
+                }
+            });
+        };
+
+        if (confirmTitle) {
+            Swal.fire({
+                icon: 'question',
+                title: confirmTitle,
+                text: confirmText,
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Proses',
+                cancelButtonText: 'Batal'
+            }).then((r) => {
+                if (r.isConfirmed) doPost();
+            });
+        } else {
+            doPost();
+        }
+    }
+
+    function simpanPerbaikanTunggal(santriIdx, tglIdx, kehadiran) {
+        const santri = lastDeteksiKosongData[santriIdx];
+        if (!santri) return;
+        const tglItem = (santri.tanggal_kosong || [])[tglIdx];
+        if (!tglItem) return;
+
+        kirimPerbaikanAbsensi([{
+            IdSantri: santri.IdSantri,
+            IdKelas: santri.IdKelas,
+            Tanggal: tglItem.tanggal,
+            Kehadiran: kehadiran,
+            IdGuru: tglItem.id_guru || null
+        }]);
+    }
+
+    function setPraMasukSantri(santriIdx) {
+        const santri = lastDeteksiKosongData[santriIdx];
+        if (!santri) return;
+        const items = (santri.tanggal_kosong || [])
+            .filter(t => t.kategori === 'pra_masuk')
+            .map(t => ({
+                IdSantri: santri.IdSantri,
+                IdKelas: santri.IdKelas,
+                Tanggal: t.tanggal,
+                Kehadiran: 'Pra-Masuk',
+                IdGuru: t.id_guru || null
+            }));
+
+        kirimPerbaikanAbsensi(
+            items,
+            'Set Pra-Masuk?',
+            `Tandai ${items.length} tanggal sebelum masuk sebagai Pra-Masuk untuk ${santri.NamaSantri}?`
+        );
+    }
+
+    function setSemuaPraMasuk() {
+        const items = [];
+        lastDeteksiKosongData.forEach(function(santri) {
+            (santri.tanggal_kosong || []).forEach(function(t) {
+                if (t.kategori === 'pra_masuk') {
+                    items.push({
+                        IdSantri: santri.IdSantri,
+                        IdKelas: santri.IdKelas,
+                        Tanggal: t.tanggal,
+                        Kehadiran: 'Pra-Masuk',
+                        IdGuru: t.id_guru || null
+                    });
+                }
+            });
+        });
+
+        kirimPerbaikanAbsensi(
+            items,
+            'Set Semua Pra-Masuk?',
+            `Tandai seluruh ${items.length} tanggal Pra-Masuk yang terdeteksi secara massal?`
+        );
+    }
+
+    function bukaTanggalDiForm(tanggal) {
+        $('#tanggal').val(tanggal).trigger('change');
+        $('html, body').animate({
+            scrollTop: $('#tanggal').offset().top - 80
+        }, 400);
+    }
 </script>
 <?= $this->endSection(); ?>
 

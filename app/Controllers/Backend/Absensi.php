@@ -957,10 +957,28 @@ class Absensi extends BaseController
     public function ubahAbsensi()
     {
         $isOperator = $this->checkIsOperatorOrAdmin();
+        $IdTpq = session()->get('IdTpq');
+        $IdGuru = session()->get('IdGuru');
+        $IdTahunAjaran = session()->get('IdTahunAjaran');
+
+        $helpFunction = new HelpFunctionModel();
+        $rawKelasList = $helpFunction->getListKelas($IdTpq, $IdTahunAjaran, null, $IdGuru, $isOperator);
+        $kelasList = [];
+        foreach ($rawKelasList as $kelas) {
+            $idK = is_array($kelas) ? ($kelas['IdKelas'] ?? null) : ($kelas->IdKelas ?? null);
+            $namaK = is_array($kelas) ? ($kelas['NamaKelas'] ?? null) : ($kelas->NamaKelas ?? null);
+            if ($idK && $namaK && (int)$idK !== 10 && stripos($namaK, 'alumni') === false) {
+                $kelasList[] = [
+                    'IdKelas' => (int)$idK,
+                    'NamaKelas' => $namaK,
+                ];
+            }
+        }
 
         $data = [
             'page_title' => 'Ubah Absensi Santri',
-            'isOperator' => $isOperator
+            'isOperator' => $isOperator,
+            'kelasList' => $kelasList,
         ];
 
         return view('backend/absensi/ubahAbsensi', $data);
@@ -1341,6 +1359,180 @@ class Absensi extends BaseController
             return $this->response->setJSON([
                 'success' => false,
                 'message' => 'Gagal mendeteksi absensi hari libur: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Hitung rentang tanggal dan label periode (bulan / semester) berdasarkan tanggal referensi.
+     */
+    private function resolvePeriodeRange(string $periode, string $tanggalRef): array
+    {
+        $tsRef = strtotime($tanggalRef);
+        $mRef = date('m', $tsRef);
+        $yRef = date('Y', $tsRef);
+
+        if ($periode === 'semester') {
+            if ((int)$mRef >= 7) {
+                return [
+                    'startDate' => $yRef . '-07-01',
+                    'endDate' => $yRef . '-12-31',
+                    'periodeLabel' => 'Semester Ganjil ' . $yRef . ' (Juli - Des ' . $yRef . ')',
+                ];
+            }
+            return [
+                'startDate' => $yRef . '-01-01',
+                'endDate' => $yRef . '-06-30',
+                'periodeLabel' => 'Semester Genap ' . $yRef . ' (Jan - Jun ' . $yRef . ')',
+            ];
+        }
+
+        $bulanIndo = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+            '04' => 'April', '05' => 'Mei', '06' => 'Juni',
+            '07' => 'Juli', '08' => 'Agustus', '09' => 'September',
+            '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+        ];
+
+        return [
+            'startDate' => date('Y-m-01', $tsRef),
+            'endDate' => date('Y-m-t', $tsRef),
+            'periodeLabel' => 'Bulan ' . ($bulanIndo[$mRef] ?? '') . ' ' . $yRef,
+        ];
+    }
+
+    /**
+     * Ambil daftar IdKelas yang diizinkan untuk user saat ini (null = semua kelas untuk Admin/Operator).
+     */
+    private function getAllowedKelasIdsForCurrentUser(): ?array
+    {
+        if ($this->checkIsOperatorOrAdmin()) {
+            return null;
+        }
+
+        $IdTpq = session()->get('IdTpq');
+        $IdGuru = session()->get('IdGuru');
+        $IdTahunAjaran = session()->get('IdTahunAjaran');
+        $helpFunction = new HelpFunctionModel();
+        $rawKelas = $helpFunction->getListKelas($IdTpq, $IdTahunAjaran, null, $IdGuru, false);
+
+        $allowed = [];
+        foreach ($rawKelas as $kelas) {
+            $idK = is_array($kelas) ? ($kelas['IdKelas'] ?? null) : ($kelas->IdKelas ?? null);
+            if ($idK && (int)$idK !== 10) {
+                $allowed[] = (int)$idK;
+            }
+        }
+
+        return array_values(array_unique($allowed));
+    }
+
+    /**
+     * AJAX endpoint untuk mendeteksi santri yang tidak terabsen pada hari aktif kelasnya.
+     * Dapat diakses oleh Admin, Operator, dan Wali Kelas (terbatas pada kelas ampuannya).
+     */
+    public function deteksiAbsensiSantriKosong()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Akses ditolak.'
+            ]);
+        }
+
+        $IdTpq = session()->get('IdTpq');
+        $IdTahunAjaran = session()->get('IdTahunAjaran');
+        $periode = $this->request->getGet('periode') ?: 'bulan';
+        $tanggalRef = $this->request->getGet('tanggal') ?: date('Y-m-d');
+        $filterIdKelas = $this->request->getGet('id_kelas') ?: null;
+
+        $range = $this->resolvePeriodeRange($periode, $tanggalRef);
+        $allowedKelasIds = $this->getAllowedKelasIdsForCurrentUser();
+
+        try {
+            $absensiModel = new AbsensiModel();
+            $hasil = $absensiModel->getDeteksiAbsensiKosongPerKelas(
+                $IdTpq,
+                $allowedKelasIds,
+                $range['startDate'],
+                $range['endDate'],
+                $IdTahunAjaran,
+                $filterIdKelas
+            );
+
+            return $this->response->setJSON([
+                'success' => true,
+                'periode' => $periode,
+                'periode_label' => $range['periodeLabel'],
+                'start_date' => $range['startDate'],
+                'end_date' => $range['endDate'],
+                'summary' => $hasil['summary'],
+                'data' => $hasil['data'],
+            ]);
+        } catch (\Exception $e) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal mendeteksi absensi santri kosong: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * AJAX endpoint untuk menyimpan perbaikan absensi kosong (Pra-Masuk / input susulan).
+     */
+    public function perbaikiAbsensiKosong()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Akses ditolak.'
+            ]);
+        }
+
+        $payload = $this->request->getJSON(true);
+        if (!is_array($payload)) {
+            $payload = $this->request->getPost();
+        }
+
+        $items = $payload['items'] ?? [];
+        if (empty($items) || !is_array($items)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Tidak ada data absensi yang dikirim untuk diperbaiki.'
+            ]);
+        }
+
+        $allowedKelasIds = $this->getAllowedKelasIdsForCurrentUser();
+        if ($allowedKelasIds !== null) {
+            foreach ($items as $item) {
+                $kId = isset($item['IdKelas']) ? (int)$item['IdKelas'] : 0;
+                if (!in_array($kId, $allowedKelasIds, true)) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Anda tidak memiliki akses untuk mengubah absensi kelas tersebut.'
+                    ]);
+                }
+            }
+        }
+
+        $IdTpq = session()->get('IdTpq');
+        $IdTahunAjaran = session()->get('IdTahunAjaran');
+        $IdGuru = session()->get('IdGuru');
+
+        try {
+            $absensiModel = new AbsensiModel();
+            $result = $absensiModel->simpanPerbaikanAbsensiKosong($items, $IdTpq, $IdTahunAjaran, $IdGuru);
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => "Berhasil menyimpan {$result['inserted']} data absensi" . ($result['skipped'] > 0 ? " ({$result['skipped']} dilewati karena sudah ada/tidak valid)." : '.'),
+                'inserted' => $result['inserted'],
+                'skipped' => $result['skipped'],
+            ]);
+        } catch (\Exception $e) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal menyimpan perbaikan absensi: ' . $e->getMessage()
             ]);
         }
     }

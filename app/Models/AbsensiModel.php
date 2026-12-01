@@ -1395,4 +1395,359 @@ class AbsensiModel extends Model
 
         return 0;
     }
+
+    /**
+     * Deteksi santri yang belum memiliki record absensi pada tanggal aktif kelasnya
+     * dalam rentang periode tertentu (perbandingan perilaku absensi per kelas).
+     *
+     * Mengklasifikasikan temuan menjadi:
+     * - 'pra_masuk': tanggal kosong berada sebelum tanggal absensi nyata pertama santri di kelas tersebut
+     * - 'anomali': tanggal kosong berada setelah santri pernah terabsen (kemungkinan gagal sending/terlewat)
+     */
+    public function getDeteksiAbsensiKosongPerKelas($IdTpq = null, $allowedKelasIds = null, $startDate = null, $endDate = null, $IdTahunAjaran = null, $filterIdKelas = null)
+    {
+        if (empty($IdTahunAjaran)) {
+            $helpFunction = new \App\Models\HelpFunctionModel();
+            $IdTahunAjaran = $helpFunction->getTahunAjaranSaatIni();
+        }
+
+        // Tentukan kelas yang diperiksa (gabungkan batasan role dan filter user)
+        $targetKelasIds = null;
+        if (!empty($filterIdKelas)) {
+            $filterArr = is_array($filterIdKelas) ? array_map('intval', $filterIdKelas) : [(int)$filterIdKelas];
+            if ($allowedKelasIds !== null) {
+                $allowedArr = array_map('intval', (array)$allowedKelasIds);
+                $targetKelasIds = array_values(array_intersect($filterArr, $allowedArr));
+                if (empty($targetKelasIds)) {
+                    return [
+                        'summary' => [
+                            'total_kelas_diperiksa' => 0,
+                            'total_santri_bermasalah' => 0,
+                            'total_slot_kosong' => 0,
+                            'total_pra_masuk' => 0,
+                            'total_anomali' => 0,
+                        ],
+                        'data' => []
+                    ];
+                }
+            } else {
+                $targetKelasIds = $filterArr;
+            }
+        } elseif ($allowedKelasIds !== null) {
+            $targetKelasIds = array_map('intval', (array)$allowedKelasIds);
+            if (empty($targetKelasIds)) {
+                return [
+                    'summary' => [
+                        'total_kelas_diperiksa' => 0,
+                        'total_santri_bermasalah' => 0,
+                        'total_slot_kosong' => 0,
+                        'total_pra_masuk' => 0,
+                        'total_anomali' => 0,
+                    ],
+                    'data' => []
+                ];
+            }
+        }
+
+        // 1. Ambil tanggal aktif absensi per kelas dalam periode terpilih
+        $builderTgl = $this->db->table('tbl_absensi_santri a')
+            ->select('a.IdKelas, MAX(k.NamaKelas) as NamaKelas, a.Tanggal, MIN(a.IdGuru) as IdGuru')
+            ->join('tbl_kelas k', 'a.IdKelas = k.IdKelas', 'left')
+            ->where('a.IdKelas !=', 10)
+            ->where('a.Kehadiran !=', 'Pra-Masuk');
+
+        if (!empty($IdTpq) && $IdTpq != 0) {
+            $builderTgl->where('a.IdTpq', $IdTpq);
+        }
+        if (!empty($IdTahunAjaran)) {
+            $builderTgl->where('a.IdTahunAjaran', $IdTahunAjaran);
+        }
+        if (!empty($startDate)) {
+            $builderTgl->where('a.Tanggal >=', $startDate);
+        }
+        if (!empty($endDate)) {
+            $builderTgl->where('a.Tanggal <=', $endDate);
+        }
+        if ($targetKelasIds !== null) {
+            $builderTgl->whereIn('a.IdKelas', $targetKelasIds);
+        }
+
+        $tglRows = $builderTgl->groupBy('a.IdKelas, a.Tanggal')
+            ->orderBy('a.IdKelas', 'ASC')
+            ->orderBy('a.Tanggal', 'ASC')
+            ->get()->getResultArray();
+
+        if (empty($tglRows)) {
+            return [
+                'summary' => [
+                    'total_kelas_diperiksa' => 0,
+                    'total_santri_bermasalah' => 0,
+                    'total_slot_kosong' => 0,
+                    'total_pra_masuk' => 0,
+                    'total_anomali' => 0,
+                ],
+                'data' => []
+            ];
+        }
+
+        $tglPerKelas = [];
+        $namaKelasMap = [];
+        $guruPerKelasTgl = [];
+        foreach ($tglRows as $row) {
+            $kId = (int)$row['IdKelas'];
+            $tgl = $row['Tanggal'];
+            $tglPerKelas[$kId][] = $tgl;
+            $namaKelasMap[$kId] = $row['NamaKelas'] ?: ('Kelas ' . $kId);
+            $guruPerKelasTgl[$kId . '_' . $tgl] = $row['IdGuru'] ?? null;
+        }
+
+        $kelasDiperiksaIds = array_keys($tglPerKelas);
+
+        // 2. Ambil daftar santri aktif di kelas-kelas tersebut
+        $builderSantri = $this->db->table('tbl_kelas_santri ks')
+            ->select('ks.IdSantri, ks.IdKelas, ks.IdTpq, ks.created_at as tgl_registrasi_kelas, s.NamaSantri, s.created_at as tgl_daftar_santri')
+            ->join('tbl_santri_baru s', 's.IdSantri = ks.IdSantri', 'inner')
+            ->where('ks.Status', 1)
+            ->where('s.Active', 1)
+            ->whereIn('ks.IdKelas', $kelasDiperiksaIds);
+
+        if (!empty($IdTpq) && $IdTpq != 0) {
+            $builderSantri->where('ks.IdTpq', $IdTpq);
+        }
+        if (!empty($IdTahunAjaran)) {
+            $builderSantri->where('ks.IdTahunAjaran', $IdTahunAjaran);
+        }
+
+        $santriList = $builderSantri->orderBy('ks.IdKelas', 'ASC')
+            ->orderBy('s.NamaSantri', 'ASC')
+            ->get()->getResultArray();
+
+        if (empty($santriList)) {
+            return [
+                'summary' => [
+                    'total_kelas_diperiksa' => count($kelasDiperiksaIds),
+                    'total_santri_bermasalah' => 0,
+                    'total_slot_kosong' => 0,
+                    'total_pra_masuk' => 0,
+                    'total_anomali' => 0,
+                ],
+                'data' => []
+            ];
+        }
+
+        // 3. Ambil seluruh absensi santri di tahun ajaran ini (termasuk sebelum periode untuk deteksi tanggal masuk pertama)
+        $santriIds = array_values(array_unique(array_column($santriList, 'IdSantri')));
+        $builderExisting = $this->db->table('tbl_absensi_santri')
+            ->select('IdSantri, IdKelas, Tanggal, Kehadiran')
+            ->whereIn('IdSantri', $santriIds)
+            ->whereIn('IdKelas', $kelasDiperiksaIds);
+
+        if (!empty($IdTahunAjaran)) {
+            $builderExisting->where('IdTahunAjaran', $IdTahunAjaran);
+        }
+
+        $existingRows = $builderExisting->get()->getResultArray();
+
+        $existingMap = [];
+        $firstRealDateMap = [];
+        foreach ($existingRows as $er) {
+            $key = $er['IdSantri'] . '_' . (int)$er['IdKelas'] . '_' . $er['Tanggal'];
+            $existingMap[$key] = $er['Kehadiran'];
+
+            if ($er['Kehadiran'] !== 'Pra-Masuk') {
+                $sKey = $er['IdSantri'] . '_' . (int)$er['IdKelas'];
+                if (!isset($firstRealDateMap[$sKey]) || $er['Tanggal'] < $firstRealDateMap[$sKey]) {
+                    $firstRealDateMap[$sKey] = $er['Tanggal'];
+                }
+            }
+        }
+
+        $hariIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $temuan = [];
+        $totalSlotKosong = 0;
+        $totalPraMasuk = 0;
+        $totalAnomali = 0;
+
+        foreach ($santriList as $santri) {
+            $sId = $santri['IdSantri'];
+            $kId = (int)$santri['IdKelas'];
+            $sKey = $sId . '_' . $kId;
+            $daftarTglKelas = $tglPerKelas[$kId] ?? [];
+
+            // Tentukan batas tanggal masuk santri
+            $tglRegistrasi = !empty($santri['tgl_registrasi_kelas'])
+                ? date('Y-m-d', strtotime($santri['tgl_registrasi_kelas']))
+                : (!empty($santri['tgl_daftar_santri']) ? date('Y-m-d', strtotime($santri['tgl_daftar_santri'])) : null);
+            $firstRealDate = $firstRealDateMap[$sKey] ?? null;
+
+            $tanggalKosong = [];
+            $jmlPraMasuk = 0;
+            $jmlAnomali = 0;
+            $jmlTerabsen = 0;
+
+            foreach ($daftarTglKelas as $tglK) {
+                $keyCheck = $sId . '_' . $kId . '_' . $tglK;
+                if (isset($existingMap[$keyCheck])) {
+                    $jmlTerabsen++;
+                    continue;
+                }
+
+                // Klasifikasi: jika sebelum tanggal absensi nyata pertama (atau sebelum registrasi), kategorikan pra_masuk
+                $isPraMasuk = false;
+                if ($firstRealDate !== null) {
+                    if ($tglK < $firstRealDate) {
+                        $isPraMasuk = true;
+                    }
+                } elseif ($tglRegistrasi !== null && $tglK < $tglRegistrasi) {
+                    $isPraMasuk = true;
+                }
+
+                $kategori = $isPraMasuk ? 'pra_masuk' : 'anomali';
+                if ($isPraMasuk) {
+                    $jmlPraMasuk++;
+                    $totalPraMasuk++;
+                } else {
+                    $jmlAnomali++;
+                    $totalAnomali++;
+                }
+
+                $ts = strtotime($tglK);
+                $tanggalKosong[] = [
+                    'tanggal' => $tglK,
+                    'tanggal_formatted' => date('d/m/Y', $ts),
+                    'hari' => $hariIndo[(int)date('w', $ts)],
+                    'kategori' => $kategori,
+                    'id_guru' => $guruPerKelasTgl[$kId . '_' . $tglK] ?? null,
+                ];
+            }
+
+            if (!empty($tanggalKosong)) {
+                $totalSlotKosong += count($tanggalKosong);
+                if ($jmlPraMasuk > 0 && $jmlAnomali > 0) {
+                    $kategoriUtama = 'campuran';
+                } elseif ($jmlPraMasuk > 0) {
+                    $kategoriUtama = 'pra_masuk';
+                } else {
+                    $kategoriUtama = 'anomali';
+                }
+
+                $temuan[] = [
+                    'IdSantri' => $sId,
+                    'NamaSantri' => $santri['NamaSantri'],
+                    'IdKelas' => $kId,
+                    'NamaKelas' => $namaKelasMap[$kId] ?? ('Kelas ' . $kId),
+                    'IdTpq' => $santri['IdTpq'] ?? $IdTpq,
+                    'total_hari_aktif_kelas' => count($daftarTglKelas),
+                    'total_terabsen' => $jmlTerabsen,
+                    'total_kosong' => count($tanggalKosong),
+                    'jumlah_pra_masuk' => $jmlPraMasuk,
+                    'jumlah_anomali' => $jmlAnomali,
+                    'kategori_utama' => $kategoriUtama,
+                    'tanggal_kosong' => $tanggalKosong,
+                ];
+            }
+        }
+
+        // Urutkan agar anomali tampil lebih dulu, lalu berdasarkan jumlah kosong terbanyak
+        usort($temuan, function ($a, $b) {
+            if ($b['jumlah_anomali'] !== $a['jumlah_anomali']) {
+                return $b['jumlah_anomali'] <=> $a['jumlah_anomali'];
+            }
+            return $b['total_kosong'] <=> $a['total_kosong'];
+        });
+
+        return [
+            'summary' => [
+                'total_kelas_diperiksa' => count($kelasDiperiksaIds),
+                'total_santri_bermasalah' => count($temuan),
+                'total_slot_kosong' => $totalSlotKosong,
+                'total_pra_masuk' => $totalPraMasuk,
+                'total_anomali' => $totalAnomali,
+            ],
+            'data' => $temuan,
+        ];
+    }
+
+    /**
+     * Menyimpan perbaikan absensi kosong (Pra-Masuk atau input susulan Hadir/Izin/Sakit/Alfa)
+     * dengan pengecekan anti-duplikat dan transaksi database.
+     */
+    public function simpanPerbaikanAbsensiKosong(array $items, $IdTpq, $IdTahunAjaran, $defaultIdGuru = null)
+    {
+        $validStatuses = ['Hadir', 'Izin', 'Sakit', 'Alfa', 'Pra-Masuk'];
+        $inserted = 0;
+        $skipped = 0;
+
+        $this->db->transStart();
+
+        foreach ($items as $item) {
+            $idSantri = $item['IdSantri'] ?? null;
+            $idKelas = isset($item['IdKelas']) ? (int)$item['IdKelas'] : null;
+            $tanggal = $item['Tanggal'] ?? null;
+            $kehadiran = $item['Kehadiran'] ?? null;
+            $keterangan = trim((string)($item['Keterangan'] ?? ''));
+
+            if (empty($idSantri) || empty($idKelas) || empty($tanggal) || !in_array($kehadiran, $validStatuses, true)) {
+                $skipped++;
+                continue;
+            }
+
+            // Cek apakah record sudah ada untuk santri + kelas + tanggal + tahun ajaran
+            $exists = $this->db->table('tbl_absensi_santri')
+                ->select('Id')
+                ->where('IdSantri', $idSantri)
+                ->where('IdKelas', $idKelas)
+                ->where('Tanggal', $tanggal)
+                ->where('IdTahunAjaran', $IdTahunAjaran)
+                ->get()->getRowArray();
+
+            if ($exists) {
+                $skipped++;
+                continue;
+            }
+
+            // Cari IdGuru dari absensi kelas pada tanggal yang sama jika tidak tersedia
+            $idGuru = !empty($item['IdGuru']) ? $item['IdGuru'] : null;
+            if (empty($idGuru)) {
+                $sampleGuru = $this->db->table('tbl_absensi_santri')
+                    ->select('IdGuru')
+                    ->where('IdKelas', $idKelas)
+                    ->where('Tanggal', $tanggal)
+                    ->where('IdTahunAjaran', $IdTahunAjaran)
+                    ->where('IdTpq', $IdTpq)
+                    ->get()->getRowArray();
+                $idGuru = $sampleGuru['IdGuru'] ?? $defaultIdGuru;
+            }
+
+            if ($keterangan === '') {
+                $keterangan = ($kehadiran === 'Pra-Masuk')
+                    ? 'Pra-Masuk (Belum Terdaftar)'
+                    : 'Input Susulan (Deteksi Anomali)';
+            }
+
+            $this->db->table('tbl_absensi_santri')->insert([
+                'IdSantri' => $idSantri,
+                'Tanggal' => $tanggal,
+                'Kehadiran' => $kehadiran,
+                'Keterangan' => $keterangan,
+                'IdKelas' => $idKelas,
+                'IdTahunAjaran' => $IdTahunAjaran,
+                'IdGuru' => $idGuru,
+                'IdTpq' => $IdTpq,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+            $inserted++;
+        }
+
+        $this->db->transComplete();
+
+        if ($this->db->transStatus() === false) {
+            throw new \RuntimeException('Gagal menyimpan perbaikan absensi ke database.');
+        }
+
+        return [
+            'inserted' => $inserted,
+            'skipped' => $skipped,
+        ];
+    }
 }

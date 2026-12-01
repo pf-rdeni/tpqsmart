@@ -396,6 +396,8 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->get('absensi/getStatistikPerSemester', 'Absensi::getStatistikPerSemester');
     $routes->get('absensi/getListSantriStatistik', 'Absensi::getListSantriStatistik');
     $routes->get('absensi/getKehadiranPerKelasPerHari', 'Absensi::getKehadiranPerKelasPerHari');
+    $routes->get('absensi/deteksiAbsensiSantriKosong', 'Absensi::deteksiAbsensiSantriKosong');
+    $routes->post('absensi/perbaikiAbsensiKosong', 'Absensi::perbaikiAbsensiKosong');
 
     // QR Routes
     $routes->get('qr', 'Qr::index');
