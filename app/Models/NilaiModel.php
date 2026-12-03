@@ -1122,6 +1122,7 @@ class NilaiModel extends Model
 
             // Ubah kondisi: cukup kelas ada, nilai dan ranking bisa null
             if ($kelas) {
+                $att = $attendanceMap[$idSantri . '_' . $kelas->IdKelas] ?? ['hadir' => 0, 'alfa' => 0];
                 $result[] = (object) [
                     'IdSantri' => $idSantri,
                     'NamaSantri' => $santri->NamaSantri,
@@ -1132,6 +1133,8 @@ class NilaiModel extends Model
                     'IdKelas' => $kelas->IdKelas,
                     'TotalNilai' => $nilai ? $nilai->TotalNilai : 0,
                     'NilaiRataRata' => $nilai ? $nilai->NilaiRataRata : 0,
+                    'JumlahHadir' => $att['hadir'],
+                    'JumlahAlfa' => $att['alfa'],
                     'Rangking' => $ranking ? $ranking->Rangking : null
                 ];
             }

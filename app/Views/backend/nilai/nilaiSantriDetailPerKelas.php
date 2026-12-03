@@ -183,6 +183,7 @@ foreach ($dataNilai as $santri) {
                                                     <th class="vertical-header">Total Nilai</th>
                                                     <th class="vertical-header">Nilai Rata-Rata</th>
                                                 <?php endif; ?>
+                                                <th class="vertical-header">Absensi (H/A)</th>
                                                 <th class="vertical-header">Rangking</th>
                                             <?php endif; ?>
                                         </tr>
@@ -285,7 +286,13 @@ foreach ($dataNilai as $santri) {
                                                         <td><?= $totalNilai >= 0 ? konversiNilaiAngkaArabic($totalNilai) : ' ' ?></td>
                                                         <td><?= $jumlahKolomNilai > 0 ? konversiNilaiAngkaArabic(round($totalNilai / $jumlahKolomNilai, 1)) : ' ' ?></td>
                                                     <?php endif; ?>
-                                                    <?php $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null; ?>
+                                                    <?php
+                                                    $attSantri = $absensiMap[$santri['IdSantri'] . '_' . $kelasId] ?? ['hadir' => 0, 'alfa' => 0];
+                                                    $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null;
+                                                    ?>
+                                                    <td class="text-center text-nowrap" title="Hadir: <?= $attSantri['hadir'] ?>, Alfa: <?= $attSantri['alfa'] ?>">
+                                                        <span class="text-success font-weight-bold"><?= $attSantri['hadir'] ?>H</span> / <span class="<?= $attSantri['alfa'] > 0 ? 'text-danger font-weight-bold' : 'text-muted' ?>"><?= $attSantri['alfa'] ?>A</span>
+                                                    </td>
                                                     <td class="text-center font-weight-bold"><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></td>
                                                 </tr>
                                             <?php endif; ?>
@@ -324,6 +331,7 @@ foreach ($dataNilai as $santri) {
                                                 <th><?= $rowCount > 0 ? konversiNilaiAngkaArabic(round($grandTotal / $rowCount, 1)) : ' ' ?></th>
                                                 <th><?= $nilaiKolomCount > 0 ? konversiNilaiAngkaArabic(round(($grandTotal / $nilaiKolomCount) / $rowCount, 1)) : ' ' ?></th>
                                             <?php endif; ?>
+                                            <th></th>
                                             <th></th>
                                         </tr>
                                     </tbody>

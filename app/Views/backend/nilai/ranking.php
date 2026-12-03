@@ -149,6 +149,7 @@
                                         <tr>
                                             <th>Rangking</th>
                                             <th>Nama Santri</th>
+                                            <th>Absensi (H/A)</th>
                                             <th>Jenis Kelamin</th>
                                             <th>Kelas</th>
                                             <th>Tahun Ajaran</th>
@@ -188,7 +189,7 @@
                                         
                                         if (empty($filteredData)): ?>
                                             <tr>
-                                                <td colspan="5" class="text-center">Tidak ada data rangking untuk kelas ini</td>
+                                                <td colspan="6" class="text-center">Tidak ada data rangking untuk kelas ini</td>
                                             </tr>
                                         <?php else:
                                             foreach ($filteredData as $data) : 
@@ -201,6 +202,8 @@
                                                 $tahunAjaran = is_object($data) ? ($data->IdTahunAjaran ?? '-') : (isset($data['IdTahunAjaran']) ? $data['IdTahunAjaran'] : '-');
                                                 $totalNilai = is_object($data) ? $data->TotalNilai : (isset($data['TotalNilai']) ? $data['TotalNilai'] : 0);
                                                 $nilaiRataRata = is_object($data) ? $data->NilaiRataRata : (isset($data['NilaiRataRata']) ? $data['NilaiRataRata'] : 0);
+                                                $jumlahHadir = is_object($data) ? (int)($data->JumlahHadir ?? 0) : (int)($data['JumlahHadir'] ?? 0);
+                                                $jumlahAlfa = is_object($data) ? (int)($data->JumlahAlfa ?? 0) : (int)($data['JumlahAlfa'] ?? 0);
                                                 
                                                 // Format tahun ajaran (contoh: 20242025 menjadi 2024/2025)
                                                 $tahunAjaranFormatted = $tahunAjaran;
@@ -231,6 +234,10 @@
                                                     <td>
                                                         <div><?= $namaSantri ?></div>
                                                         <small class="text-muted">Id Santri: <?= $idSantri ?></small>
+                                                    </td>
+                                                    <td class="text-nowrap">
+                                                        <span class="badge badge-success"><?= $jumlahHadir ?> Hadir</span>
+                                                        <span class="badge <?= $jumlahAlfa > 0 ? 'badge-danger' : 'badge-secondary' ?>"><?= $jumlahAlfa ?> Alfa</span>
                                                     </td>
                                                     <td><?= $jenisKelamin ?></td>
                                                     <td><?= $namaKelas ?></td>

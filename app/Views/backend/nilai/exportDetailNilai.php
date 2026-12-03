@@ -113,6 +113,10 @@ if (!function_exists('renderVerticalHeader')) {
             width: 24px;
             white-space: nowrap;
         }
+        .col-absensi {
+            width: 36px;
+            white-space: nowrap;
+        }
         table.nilai-table th {
             background-color: #e9ecef;
             font-weight: bold;
@@ -209,8 +213,8 @@ if (!function_exists('renderVerticalHeader')) {
         }
 
         if ($model === 'a') {
-            // +1 untuk kolom Rangking yang selalu tampil di chunk terakhir
-            $summaryColCount = ($showSummary ? ($isAlphabet ? 1 : 2) : 0) + 1;
+            // +2 untuk kolom Absensi (H/A) dan Rangking yang selalu tampil di chunk terakhir
+            $summaryColCount = ($showSummary ? ($isAlphabet ? 1 : 2) : 0) + 2;
             $itemsToChunk = $materiSorted;
         } else {
             $summaryColCount = $showSummary ? 1 : 0;
@@ -287,6 +291,7 @@ if (!function_exists('renderVerticalHeader')) {
                                 <?php endif; ?>
                             <?php endif; ?>
                             <?php if ($isLastChunk): ?>
+                                <?= renderVerticalHeader('Absensi (H/A)', $isExcel) ?>
                                 <?= renderVerticalHeader('Rangking', $isExcel) ?>
                             <?php endif; ?>
                         </tr>
@@ -322,8 +327,10 @@ if (!function_exists('renderVerticalHeader')) {
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 <?php if ($isLastChunk):
+                                    $attSantri = $absensiMap[$santri['IdSantri'] . '_' . $kelasId] ?? ['hadir' => 0, 'alfa' => 0];
                                     $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null;
                                 ?>
+                                    <td class="text-center col-absensi"><?= $attSantri['hadir'] ?>H/<?= $attSantri['alfa'] ?>A</td>
                                     <td class="text-center col-score"><strong><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></strong></td>
                                 <?php endif; ?>
                             </tr>
@@ -350,6 +357,7 @@ if (!function_exists('renderVerticalHeader')) {
                                         <td class="text-center"><?= htmlspecialchars(konversiNilaiAngkaArabic(round($grandTotal / $rowCount, 1))) ?></td>
                                         <td class="text-center"><?= $materiCount > 0 ? htmlspecialchars(konversiNilaiAngkaArabic(round(($grandTotal / $materiCount) / $rowCount, 1))) : '-' ?></td>
                                     <?php endif; ?>
+                                    <td class="text-center"></td>
                                     <td class="text-center"></td>
                                 <?php endif; ?>
                             </tr>
@@ -451,6 +459,17 @@ if (!function_exists('renderVerticalHeader')) {
                             </tr>
                         <?php endif; ?>
                         <?php if ($santriCount > 0): ?>
+                            <tr class="summary-row">
+                                <td colspan="2" class="text-right">Absensi (H/A)</td>
+                                <?php foreach ($chunkSantriWithIdx as $santri):
+                                    $attSantri = $absensiMap[$santri['IdSantri'] . '_' . $kelasId] ?? ['hadir' => 0, 'alfa' => 0];
+                                ?>
+                                    <td class="text-center col-absensi"><?= $attSantri['hadir'] ?>H/<?= $attSantri['alfa'] ?>A</td>
+                                <?php endforeach; ?>
+                                <?php if ($showSummary && $isLastChunk): ?>
+                                    <td class="text-center"></td>
+                                <?php endif; ?>
+                            </tr>
                             <tr class="summary-row">
                                 <td colspan="2" class="text-right">Rangking</td>
                                 <?php foreach ($chunkSantriWithIdx as $santri):
