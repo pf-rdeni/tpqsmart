@@ -43,8 +43,10 @@ if (!function_exists('renderVerticalHeader')) {
     <?php endif; ?>
     <style>
         @page {
+            <?php if ($isExcel): ?>
             size: <?= $paperCss ?> <?= $orientationCss ?>;
-            margin: 12mm;
+            <?php endif; ?>
+            margin: 10mm 8mm;
         }
         body {
             font-family: 'Arial Unicode MS', 'DejaVu Sans', Arial, sans-serif;
@@ -55,7 +57,7 @@ if (!function_exists('renderVerticalHeader')) {
         }
         .doc-header {
             text-align: center;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
         .doc-header h2 {
             margin: 0;
@@ -66,24 +68,50 @@ if (!function_exists('renderVerticalHeader')) {
             font-size: <?= $fontSizePt ?>pt;
         }
         .kelas-block {
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
         .kelas-title {
             font-weight: bold;
             font-size: <?= $fontSizePt + 1 ?>pt;
-            margin: 6px 0 4px 0;
+            margin: 4px 0 4px 0;
         }
         table.nilai-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
+        }
+        table.nilai-table thead {
+            display: table-header-group;
+        }
+        table.nilai-table tr {
+            page-break-inside: avoid;
         }
         table.nilai-table th,
         table.nilai-table td {
             border: 1px solid #333;
-            padding: 3px 4px;
+            padding: 2px 3px;
             font-size: <?= $fontSizePt ?>pt;
             vertical-align: middle;
+        }
+        .col-no {
+            width: 20px;
+            white-space: nowrap;
+        }
+        .col-nis {
+            width: 52px;
+            white-space: nowrap;
+        }
+        .col-nama {
+            min-width: <?= $orientationCss === 'portrait' ? '125px' : '160px' ?>;
+            white-space: normal;
+        }
+        .col-materi-label {
+            min-width: <?= $orientationCss === 'portrait' ? '130px' : '170px' ?>;
+            white-space: normal;
+        }
+        .col-score {
+            width: 24px;
+            white-space: nowrap;
         }
         table.nilai-table th {
             background-color: #e9ecef;
@@ -100,8 +128,8 @@ if (!function_exists('renderVerticalHeader')) {
             font-weight: bold;
         }
         .vertical-th {
-            height: 130px;
-            width: 28px;
+            height: 120px;
+            width: 26px;
             padding: 2px 1px !important;
             vertical-align: bottom !important;
             text-align: center;
@@ -112,8 +140,8 @@ if (!function_exists('renderVerticalHeader')) {
         }
         <?php if (!$isExcel): ?>
         .vertical-box {
-            width: 26px;
-            height: 126px;
+            width: 24px;
+            height: 116px;
             margin: 0 auto;
             position: relative;
             overflow: hidden;
@@ -121,11 +149,11 @@ if (!function_exists('renderVerticalHeader')) {
         .vertical-text {
             position: absolute;
             left: 1px;
-            top: 122px;
-            width: 120px;
-            height: 24px;
-            line-height: 11px;
-            font-size: <?= max(7, $fontSizePt - 1.5) ?>pt;
+            top: 112px;
+            width: 110px;
+            height: 22px;
+            line-height: 10px;
+            font-size: <?= max(6.5, $fontSizePt - 1.5) ?>pt;
             white-space: normal;
             word-wrap: break-word;
             text-align: left;
@@ -146,12 +174,12 @@ if (!function_exists('renderVerticalHeader')) {
 
     // Tentukan batas kolom vertikal per halaman untuk PDF agar tidak terpotong ke kanan
     if ($orientationCss === 'portrait') {
-        $baseMaxCols = 15;
+        $baseMaxCols = 11;
     } elseif ($paper === 'A4') {
-        $baseMaxCols = 24;
+        $baseMaxCols = 19;
     } else {
         // F4 Landscape
-        $baseMaxCols = 28;
+        $baseMaxCols = 22;
     }
 
     foreach ($selectedKelas as $kelasId => $namaKelas):
@@ -177,11 +205,12 @@ if (!function_exists('renderVerticalHeader')) {
         // Hitung kapasitas kolom per halaman untuk model yang dipilih
         $maxCols = $baseMaxCols;
         if ($model === 'a' && $showNis) {
-            $maxCols = max(8, $baseMaxCols - 2);
+            $maxCols = max(7, $baseMaxCols - 2);
         }
 
         if ($model === 'a') {
-            $summaryColCount = $showSummary ? ($isAlphabet ? 1 : 2) : 0;
+            // +1 untuk kolom Rangking yang selalu tampil di chunk terakhir
+            $summaryColCount = ($showSummary ? ($isAlphabet ? 1 : 2) : 0) + 1;
             $itemsToChunk = $materiSorted;
         } else {
             $summaryColCount = $showSummary ? 1 : 0;
@@ -193,8 +222,9 @@ if (!function_exists('renderVerticalHeader')) {
         } else {
             $chunks = array_chunk($itemsToChunk, $maxCols);
             $lastIdx = count($chunks) - 1;
-            if ($summaryColCount > 0 && (count($chunks[$lastIdx]) + $summaryColCount) > $maxCols) {
-                $overflow = array_splice($chunks[$lastIdx], -$summaryColCount);
+            $neededOverflow = (count($chunks[$lastIdx]) + $summaryColCount) - $maxCols;
+            if ($neededOverflow > 0 && count($chunks[$lastIdx]) > $neededOverflow) {
+                $overflow = array_splice($chunks[$lastIdx], -$neededOverflow);
                 $chunks[] = $overflow;
             }
         }
@@ -240,11 +270,11 @@ if (!function_exists('renderVerticalHeader')) {
                 <table class="nilai-table">
                     <thead>
                         <tr>
-                            <th style="width: 24px;">No</th>
+                            <th class="col-no">No</th>
                             <?php if ($showNis): ?>
-                                <th>NIS</th>
+                                <th class="col-nis">NIS</th>
                             <?php endif; ?>
-                            <th>Nama Santri</th>
+                            <th class="col-nama">Nama Santri</th>
                             <?php foreach ($chunkItems as $materi): ?>
                                 <?= renderVerticalHeader(ucwords(strtolower($materi->NamaMateri)), $isExcel) ?>
                             <?php endforeach; ?>
@@ -270,31 +300,31 @@ if (!function_exists('renderVerticalHeader')) {
                             $jumlahMateri = $santriRowCounts[$sIdx] ?? 0;
                         ?>
                             <tr>
-                                <td class="text-center"><?= $no++ ?></td>
+                                <td class="text-center col-no"><?= $no++ ?></td>
                                 <?php if ($showNis): ?>
-                                    <td class="text-center"><?= htmlspecialchars($santri['IdSantri']) ?></td>
+                                    <td class="text-center col-nis"><?= htmlspecialchars($santri['IdSantri']) ?></td>
                                 <?php endif; ?>
-                                <td class="text-left"><?= htmlspecialchars($santri['Nama Santri']) ?></td>
+                                <td class="text-left col-nama"><?= htmlspecialchars($santri['Nama Santri']) ?></td>
                                 <?php foreach ($chunkItems as $materi):
                                     $val = isset($santri[$materi->NamaMateri]) ? (int)$santri[$materi->NamaMateri] : 0;
                                     $displayVal = $isAlphabet
                                         ? konversiNilaiHuruf($val, $settingNilai)
                                         : konversiNilaiAngkaArabic($val);
                                 ?>
-                                    <td class="text-center<?= $val === 0 ? ' text-danger' : '' ?>"><?= htmlspecialchars($displayVal) ?></td>
+                                    <td class="text-center col-score<?= $val === 0 ? ' text-danger' : '' ?>"><?= htmlspecialchars($displayVal) ?></td>
                                 <?php endforeach; ?>
                                 <?php if ($showSummary && $isLastChunk): ?>
                                     <?php if ($isAlphabet): ?>
-                                        <td class="text-center"><strong><?= $jumlahMateri > 0 ? htmlspecialchars(konversiNilaiHuruf(round($totalNilai / $jumlahMateri, 1), $settingNilai)) : '-' ?></strong></td>
+                                        <td class="text-center col-score"><strong><?= $jumlahMateri > 0 ? htmlspecialchars(konversiNilaiHuruf(round($totalNilai / $jumlahMateri, 1), $settingNilai)) : '-' ?></strong></td>
                                     <?php else: ?>
-                                        <td class="text-center"><strong><?= htmlspecialchars(konversiNilaiAngkaArabic($totalNilai)) ?></strong></td>
-                                        <td class="text-center"><strong><?= $jumlahMateri > 0 ? htmlspecialchars(konversiNilaiAngkaArabic(round($totalNilai / $jumlahMateri, 1))) : '-' ?></strong></td>
+                                        <td class="text-center col-score"><strong><?= htmlspecialchars(konversiNilaiAngkaArabic($totalNilai)) ?></strong></td>
+                                        <td class="text-center col-score"><strong><?= $jumlahMateri > 0 ? htmlspecialchars(konversiNilaiAngkaArabic(round($totalNilai / $jumlahMateri, 1))) : '-' ?></strong></td>
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 <?php if ($isLastChunk):
                                     $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null;
                                 ?>
-                                    <td class="text-center"><strong><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></strong></td>
+                                    <td class="text-center col-score"><strong><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></strong></td>
                                 <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
@@ -340,8 +370,8 @@ if (!function_exists('renderVerticalHeader')) {
                 <table class="nilai-table">
                     <thead>
                         <tr>
-                            <th style="width: 24px;">No</th>
-                            <th>Materi</th>
+                            <th class="col-no">No</th>
+                            <th class="col-materi-label">Materi</th>
                             <?php foreach ($chunkSantriWithIdx as $santri): ?>
                                 <?= renderVerticalHeader($santri['Nama Santri'], $isExcel) ?>
                             <?php endforeach; ?>
@@ -359,15 +389,15 @@ if (!function_exists('renderVerticalHeader')) {
                             $materiTotal = $materiRowTotals[$mIdx] ?? 0;
                         ?>
                             <tr>
-                                <td class="text-center"><?= $no++ ?></td>
-                                <td class="text-left"><?= htmlspecialchars(ucwords(strtolower($materi->NamaMateri))) ?></td>
+                                <td class="text-center col-no"><?= $no++ ?></td>
+                                <td class="text-left col-materi-label"><?= htmlspecialchars(ucwords(strtolower($materi->NamaMateri))) ?></td>
                                 <?php foreach ($chunkSantriWithIdx as $sIdx => $santri):
                                     $val = isset($santri[$materi->NamaMateri]) ? (int)$santri[$materi->NamaMateri] : 0;
                                     $displayVal = $isAlphabet
                                         ? konversiNilaiHuruf($val, $settingNilai)
                                         : konversiNilaiAngkaArabic($val);
                                 ?>
-                                    <td class="text-center<?= $val === 0 ? ' text-danger' : '' ?>"><?= htmlspecialchars($displayVal) ?></td>
+                                    <td class="text-center col-score<?= $val === 0 ? ' text-danger' : '' ?>"><?= htmlspecialchars($displayVal) ?></td>
                                 <?php endforeach; ?>
                                 <?php if ($showSummary && $isLastChunk):
                                     $avgMateri = $santriCount > 0 ? round($materiTotal / $santriCount, 1) : 0;
@@ -375,7 +405,7 @@ if (!function_exists('renderVerticalHeader')) {
                                         ? konversiNilaiHuruf($avgMateri, $settingNilai)
                                         : konversiNilaiAngkaArabic($avgMateri);
                                 ?>
-                                    <td class="text-center"><strong><?= $santriCount > 0 ? htmlspecialchars($displayAvgMateri) : '-' ?></strong></td>
+                                    <td class="text-center col-score"><strong><?= $santriCount > 0 ? htmlspecialchars($displayAvgMateri) : '-' ?></strong></td>
                                 <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
