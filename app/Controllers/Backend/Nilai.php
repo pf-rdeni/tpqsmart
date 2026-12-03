@@ -746,7 +746,10 @@ class Nilai extends BaseController
 
     private function prepareDetailNilaiData($semester)
     {
-        $IdKelas = session()->get('IdKelas');
+        $activeRole = session()->get('active_role');
+        $isOperatorOrAdmin = in_array($activeRole, ['admin', 'operator'], true)
+            || (empty($activeRole) && (in_groups('Admin') || in_groups('Operator')));
+        $IdKelas = $isOperatorOrAdmin ? null : session()->get('IdKelas');
         $IdTahunAjaran = session()->get('IdTahunAjaran');
         $IdTpq = $this->IdTpq;
 

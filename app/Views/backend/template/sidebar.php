@@ -985,6 +985,12 @@
                         </a>
                         <ul class="nav nav-treeview" style="display: none;"> <!-- none; or block -->
                             <li class="nav-item">
+                                <a href="<?= base_url('backend/nilai/showDetailNilaiSantriPerKelas') ?>" class="nav-link">
+                                    <i class="fas fa-list-ol nav-icon text-warning"></i>
+                                    <p>Detail Nilai</p>
+                                </a>
+                            </li>
+                            <li class="nav-item">
                                 <a href=<?php echo base_url('backend/rapor/index') ?> class="nav-link">
                                     <i class="fas fa-file-invoice nav-icon text-warning"></i>
                                     <p>Cetak Rapor</p>
