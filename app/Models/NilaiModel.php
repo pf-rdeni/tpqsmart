@@ -884,7 +884,53 @@ class NilaiModel extends Model
      * @param array $nilaiAggregation Array hasil dari calculateNilaiAggregationWithGrouping
      * @return array Array of objects dengan struktur: [IdSantri, IdKelas, Rangking]
      */
-    public function calculateRankingPerKelasWithGrouping($nilaiAggregation)
+    /**
+     * Ambil ringkasan kehadiran santri per kelas dalam satu semester untuk tie-breaker ranking.
+     */
+    private function getAttendanceSummaryForRanking($IdTpq, $IdKelas, $IdTahunAjaran, $semester)
+    {
+        $builder = $this->db->table('tbl_absensi_santri')
+            ->select("
+                IdSantri,
+                IdKelas,
+                SUM(CASE WHEN Kehadiran = 'Hadir' THEN 1 ELSE 0 END) as total_hadir,
+                SUM(CASE WHEN Kehadiran IN ('Alfa', 'Alpa') THEN 1 ELSE 0 END) as total_alfa
+            ")
+            ->where('IdTpq', $IdTpq)
+            ->where('IdTahunAjaran', $IdTahunAjaran)
+            ->where('Kehadiran !=', 'Pra-Masuk');
+
+        if ($semester === 'Ganjil') {
+            $builder->where('MONTH(Tanggal) >=', 7);
+        } elseif ($semester === 'Genap') {
+            $builder->where('MONTH(Tanggal) <=', 6);
+        }
+
+        if (is_array($IdKelas) && !empty($IdKelas)) {
+            $builder->whereIn('IdKelas', $IdKelas);
+        } elseif (!empty($IdKelas)) {
+            $builder->where('IdKelas', $IdKelas);
+        }
+
+        $rows = $builder->groupBy('IdSantri, IdKelas')->get()->getResultArray();
+        $map = [];
+        foreach ($rows as $row) {
+            $key = $row['IdSantri'] . '_' . $row['IdKelas'];
+            $map[$key] = [
+                'hadir' => (int)$row['total_hadir'],
+                'alfa' => (int)$row['total_alfa'],
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Method ini menerima hasil dari calculateNilaiAggregationWithGrouping
+     * @param array $nilaiAggregation Array hasil dari calculateNilaiAggregationWithGrouping
+     * @param array $attendanceMap Map kehadiran per santri_kelas ['hadir' => int, 'alfa' => int]
+     */
+    public function calculateRankingPerKelasWithGrouping($nilaiAggregation, array $attendanceMap = [])
     {
         $startTime = microtime(true);
         
@@ -902,8 +948,8 @@ class NilaiModel extends Model
         
         // Hitung ranking untuk setiap kelas
         foreach ($dataPerKelas as $idKelas => $items) {
-            // Sort berdasarkan NilaiRataRata descending
-            usort($items, function($a, $b) {
+            // Sort berdasarkan NilaiRataRata descending, lalu absensi (hadir terbanyak, alfa tersedikit)
+            usort($items, function($a, $b) use ($attendanceMap) {
                 // Nilai 0 dianggap tidak ada nilai, taruh di akhir
                 if ($a->NilaiRataRata == 0 && $b->NilaiRataRata == 0) {
                     return 0;
@@ -914,18 +960,37 @@ class NilaiModel extends Model
                 if ($b->NilaiRataRata == 0) {
                     return -1; // b di akhir
                 }
-                return $b->NilaiRataRata <=> $a->NilaiRataRata;
+                if ($a->NilaiRataRata != $b->NilaiRataRata) {
+                    return $b->NilaiRataRata <=> $a->NilaiRataRata;
+                }
+
+                // Tie-breaker absensi jika NilaiRataRata sama
+                $attA = $attendanceMap[$a->IdSantri . '_' . $a->IdKelas] ?? ['hadir' => 0, 'alfa' => 0];
+                $attB = $attendanceMap[$b->IdSantri . '_' . $b->IdKelas] ?? ['hadir' => 0, 'alfa' => 0];
+
+                if ($attA['hadir'] !== $attB['hadir']) {
+                    return $attB['hadir'] <=> $attA['hadir'];
+                }
+
+                return $attA['alfa'] <=> $attB['alfa'];
             });
             
-            // Assign ranking dengan handle nilai sama (tie)
+            // Assign ranking: tie hanya jika nilai DAN absensi (hadir & alfa) sama persis
             $currentRank = 1;
             $prevNilai = null;
+            $prevHadir = null;
+            $prevAlfa = null;
             $sameRankCount = 0;
             
             foreach ($items as $item) {
                 if ($item->NilaiRataRata > 0) {
-                    // Jika nilai sama dengan sebelumnya, ranking sama
-                    if ($prevNilai !== null && $item->NilaiRataRata == $prevNilai) {
+                    $att = $attendanceMap[$item->IdSantri . '_' . $item->IdKelas] ?? ['hadir' => 0, 'alfa' => 0];
+                    $isExactTie = ($prevNilai !== null
+                        && $item->NilaiRataRata == $prevNilai
+                        && $att['hadir'] === $prevHadir
+                        && $att['alfa'] === $prevAlfa);
+
+                    if ($isExactTie) {
                         $ranking = $currentRank - $sameRankCount;
                         $sameRankCount++;
                     } else {
@@ -933,6 +998,8 @@ class NilaiModel extends Model
                         $sameRankCount = 1;
                     }
                     $prevNilai = $item->NilaiRataRata;
+                    $prevHadir = $att['hadir'];
+                    $prevAlfa = $att['alfa'];
                     $currentRank++;
                 } else {
                     // Nilai 0 tidak diberi ranking
@@ -1017,9 +1084,9 @@ class NilaiModel extends Model
         // Gunakan method baru yang mendukung grouping
         $nilaiAggregation = $this->calculateNilaiAggregationWithGrouping($IdTpq, $IdKelas, $IdTahunAjaran, $semester);
 
-        // Tahap 4: Perhitungan Ranking dengan GroupKategoriNilai
-        // Gunakan method baru yang menghitung ranking dari nilai yang sudah di-group
-        $rankingData = $this->calculateRankingPerKelasWithGrouping($nilaiAggregation);
+        // Tahap 4: Perhitungan Ranking dengan GroupKategoriNilai + tie-breaker absensi
+        $attendanceMap = $this->getAttendanceSummaryForRanking($IdTpq, $IdKelas, $IdTahunAjaran, $semester);
+        $rankingData = $this->calculateRankingPerKelasWithGrouping($nilaiAggregation, $attendanceMap);
 
         // Tahap 5: Penggabungan Data (Manual Join)
         $startTime = microtime(true);

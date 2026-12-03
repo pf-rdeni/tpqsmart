@@ -256,6 +256,9 @@ if (!function_exists('renderVerticalHeader')) {
                                     <?= renderVerticalHeader('Rata-Rata', $isExcel) ?>
                                 <?php endif; ?>
                             <?php endif; ?>
+                            <?php if ($isLastChunk): ?>
+                                <?= renderVerticalHeader('Rangking', $isExcel) ?>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -288,6 +291,11 @@ if (!function_exists('renderVerticalHeader')) {
                                         <td class="text-center"><strong><?= $jumlahMateri > 0 ? htmlspecialchars(konversiNilaiAngkaArabic(round($totalNilai / $jumlahMateri, 1))) : '-' ?></strong></td>
                                     <?php endif; ?>
                                 <?php endif; ?>
+                                <?php if ($isLastChunk):
+                                    $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null;
+                                ?>
+                                    <td class="text-center"><strong><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></strong></td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
 
@@ -312,6 +320,7 @@ if (!function_exists('renderVerticalHeader')) {
                                         <td class="text-center"><?= htmlspecialchars(konversiNilaiAngkaArabic(round($grandTotal / $rowCount, 1))) ?></td>
                                         <td class="text-center"><?= $materiCount > 0 ? htmlspecialchars(konversiNilaiAngkaArabic(round(($grandTotal / $materiCount) / $rowCount, 1))) : '-' ?></td>
                                     <?php endif; ?>
+                                    <td class="text-center"></td>
                                 <?php endif; ?>
                             </tr>
                         <?php endif; ?>
@@ -408,6 +417,19 @@ if (!function_exists('renderVerticalHeader')) {
                                         : konversiNilaiAngkaArabic($overallAvg);
                                 ?>
                                     <td class="text-center"><?= htmlspecialchars($displayOverallAvg) ?></td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endif; ?>
+                        <?php if ($santriCount > 0): ?>
+                            <tr class="summary-row">
+                                <td colspan="2" class="text-right">Rangking</td>
+                                <?php foreach ($chunkSantriWithIdx as $santri):
+                                    $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null;
+                                ?>
+                                    <td class="text-center"><strong><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></strong></td>
+                                <?php endforeach; ?>
+                                <?php if ($showSummary && $isLastChunk): ?>
+                                    <td class="text-center"></td>
                                 <?php endif; ?>
                             </tr>
                         <?php endif; ?>

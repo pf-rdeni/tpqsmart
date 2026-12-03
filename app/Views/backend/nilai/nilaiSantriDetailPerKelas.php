@@ -183,6 +183,7 @@ foreach ($dataNilai as $santri) {
                                                     <th class="vertical-header">Total Nilai</th>
                                                     <th class="vertical-header">Nilai Rata-Rata</th>
                                                 <?php endif; ?>
+                                                <th class="vertical-header">Rangking</th>
                                             <?php endif; ?>
                                         </tr>
                                     </thead>
@@ -284,6 +285,8 @@ foreach ($dataNilai as $santri) {
                                                         <td><?= $totalNilai >= 0 ? konversiNilaiAngkaArabic($totalNilai) : ' ' ?></td>
                                                         <td><?= $jumlahKolomNilai > 0 ? konversiNilaiAngkaArabic(round($totalNilai / $jumlahKolomNilai, 1)) : ' ' ?></td>
                                                     <?php endif; ?>
+                                                    <?php $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null; ?>
+                                                    <td class="text-center font-weight-bold"><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></td>
                                                 </tr>
                                             <?php endif; ?>
                                         <?php endforeach; ?>
@@ -321,6 +324,7 @@ foreach ($dataNilai as $santri) {
                                                 <th><?= $rowCount > 0 ? konversiNilaiAngkaArabic(round($grandTotal / $rowCount, 1)) : ' ' ?></th>
                                                 <th><?= $nilaiKolomCount > 0 ? konversiNilaiAngkaArabic(round(($grandTotal / $nilaiKolomCount) / $rowCount, 1)) : ' ' ?></th>
                                             <?php endif; ?>
+                                            <th></th>
                                         </tr>
                                     </tbody>
                                     <tfoot>

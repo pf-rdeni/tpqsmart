@@ -797,6 +797,13 @@ class Nilai extends BaseController
         // Ambil settingan angka arabic dari tbl_tools
         $settingNilai->NilaiArabic = session()->get('SettingNilaiArabic') ?? false;
 
+        // Ambil ranking per kelas menggunakan logika yang sama dengan showRanking
+        $summaryRows = $this->DataNilai->getDataNilaiPerSemester($IdTpq, $IdKelas, $IdTahunAjaran, $semester);
+        $rankingMap = [];
+        foreach ($summaryRows as $row) {
+            $rankingMap[$row->IdSantri . '_' . $row->IdKelas] = $row->Rangking;
+        }
+
         return [
             'IdTpq' => $IdTpq,
             'IdTahunAjaran' => $IdTahunAjaran,
@@ -804,6 +811,7 @@ class Nilai extends BaseController
             'dataNilai' => $datanilai,
             'dataMateri' => $dataMateri,
             'settingNilai' => $settingNilai,
+            'rankingMap' => $rankingMap,
         ];
     }
 
@@ -829,6 +837,7 @@ class Nilai extends BaseController
             'dataNilai' => $detailData['dataNilai'],
             'dataMateri' => $detailData['dataMateri'],
             'settingNilai' => $detailData['settingNilai'],
+            'rankingMap' => $detailData['rankingMap'],
         ];
 
         return view('backend/nilai/nilaiSantriDetailPerKelas', $data);
@@ -874,6 +883,7 @@ class Nilai extends BaseController
             'dataNilai' => $detailData['dataNilai'],
             'dataMateri' => $detailData['dataMateri'],
             'settingNilai' => $detailData['settingNilai'],
+            'rankingMap' => $detailData['rankingMap'],
         ]);
 
         $fileBase = 'Detail_Nilai_' . $semester . '_Model_' . strtoupper($model) . '_' . $paper;
