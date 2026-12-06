@@ -1226,6 +1226,22 @@ class Rapor extends BaseController
         }
     }
 
+    /**
+     * Ambil daftar santri aktif pada kelas dan tahun ajaran tertentu melalui tbl_kelas_santri.
+     */
+    private function getSantriByKelasTahunAjaran($IdTpq, $IdKelas, $IdTahunAjaran): array
+    {
+        return $this->santriBaruModel
+            ->select('tbl_santri_baru.*')
+            ->join('tbl_kelas_santri ks', 'ks.IdSantri = tbl_santri_baru.IdSantri AND ks.IdTahunAjaran = ' . db_connect()->escape($IdTahunAjaran), 'inner')
+            ->where([
+                'ks.IdTpq' => $IdTpq,
+                'ks.IdKelas' => $IdKelas,
+                'tbl_santri_baru.Active' => 1
+            ])
+            ->findAll();
+    }
+
     public function printPdfBulk($IdKelas, $semester)
     {
         try {
@@ -1254,15 +1270,7 @@ class Rapor extends BaseController
             $batasanPeringkat = !empty($batasanPeringkat) ? (int)$batasanPeringkat : null;
 
             // Ambil semua santri dalam kelas tersebut pada tahun ajaran terpilih (via tbl_kelas_santri)
-            $listSantri = $this->santriBaruModel
-                ->select('tbl_santri_baru.*')
-                ->join('tbl_kelas_santri ks', 'ks.IdSantri = tbl_santri_baru.IdSantri AND ks.IdTahunAjaran = ' . db_connect()->escape($IdTahunAjaran), 'inner')
-                ->where([
-                    'ks.IdTpq' => $IdTpq,
-                    'ks.IdKelas' => $IdKelas,
-                    'tbl_santri_baru.Active' => 1
-                ])
-                ->findAll();
+            $listSantri = $this->getSantriByKelasTahunAjaran($IdTpq, $IdKelas, $IdTahunAjaran);
 
             // Filter santri terpilih jika parameter santri_ids dikirim
             $santriIdsParam = $this->request->getGet('santri_ids');
@@ -3272,12 +3280,8 @@ class Rapor extends BaseController
             }
             $IdGuru = $signer['idGuru'];
 
-            // Ambil semua santri di kelas
-            $santriList = $this->santriBaruModel->where([
-                'IdTpq' => $IdTpq,
-                'IdKelas' => $IdKelas,
-                'Active' => 1
-            ])->findAll();
+            // Ambil semua santri di kelas pada tahun ajaran terpilih (via tbl_kelas_santri)
+            $santriList = $this->getSantriByKelasTahunAjaran($IdTpq, $IdKelas, $IdTahunAjaran);
 
             if (empty($santriList)) {
                 return $this->response->setJSON([
@@ -3418,12 +3422,8 @@ class Rapor extends BaseController
                 ]);
             }
 
-            // Ambil semua santri di kelas
-            $santriList = $this->santriBaruModel->where([
-                'IdTpq' => $IdTpq,
-                'IdKelas' => $IdKelas,
-                'Active' => 1
-            ])->findAll();
+            // Ambil semua santri di kelas pada tahun ajaran terpilih (via tbl_kelas_santri)
+            $santriList = $this->getSantriByKelasTahunAjaran($IdTpq, $IdKelas, $IdTahunAjaran);
 
             if (empty($santriList)) {
                 return $this->response->setJSON([
@@ -3556,12 +3556,8 @@ class Rapor extends BaseController
             $IdGuru = $signer['idGuru'];
             $isOperator = $signer['isOperator'];
 
-            // Ambil semua santri di kelas
-            $santriList = $this->santriBaruModel->where([
-                'IdTpq' => $IdTpq,
-                'IdKelas' => $IdKelas,
-                'Active' => 1
-            ])->findAll();
+            // Ambil semua santri di kelas pada tahun ajaran terpilih (via tbl_kelas_santri)
+            $santriList = $this->getSantriByKelasTahunAjaran($IdTpq, $IdKelas, $IdTahunAjaran);
 
             if (empty($santriList)) {
                 return $this->response->setJSON([
@@ -3672,12 +3668,8 @@ class Rapor extends BaseController
                 ]);
             }
 
-            // Ambil semua santri di kelas
-            $santriList = $this->santriBaruModel->where([
-                'IdTpq' => $IdTpq,
-                'IdKelas' => $IdKelas,
-                'Active' => 1
-            ])->findAll();
+            // Ambil semua santri di kelas pada tahun ajaran terpilih (via tbl_kelas_santri)
+            $santriList = $this->getSantriByKelasTahunAjaran($IdTpq, $IdKelas, $IdTahunAjaran);
 
             if (empty($santriList)) {
                 return $this->response->setJSON([
