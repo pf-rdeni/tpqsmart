@@ -32,6 +32,7 @@ class Rapor extends BaseController
     protected $absensiModel;
     protected $rombelWalikelasModel;
     protected $serahTerimaRaporModel;
+    protected $peringkatKelasCache = [];
     protected $nilaiAlphabetCache = [];
 
     public function __construct()
@@ -645,76 +646,26 @@ class Rapor extends BaseController
     }
 
     /**
-     * Hitung peringkat santri berdasarkan nilai rata-rata di kelas
-     * @param int $IdSantri ID Santri yang akan dihitung peringkatnya
-     * @param int $IdKelas ID Kelas
-     * @param int $IdTpq ID TPQ
-     * @param int $IdTahunAjaran ID Tahun Ajaran
-     * @param string $semester Semester
-     * @param int $batasanPeringkat Batasan peringkat (misal 10 untuk 10 besar)
-     * @return array|null Array dengan data peringkat atau null jika tidak masuk batasan
+     * Hitung peringkat santri menggunakan mesin rangking terpusat (sama dengan halaman Rangking & Detail Nilai).
      */
     private function hitungPeringkatSantri($IdSantri, $IdKelas, $IdTpq, $IdTahunAjaran, $semester, $batasanPeringkat)
     {
-        // Ambil semua santri di kelas yang sama
-        $listSantri = $this->santriBaruModel->where([
-            'IdTpq' => $IdTpq,
-            'IdKelas' => $IdKelas,
-            'Active' => 1
-        ])->findAll();
-
-        if (empty($listSantri)) {
-            return null;
-        }
-
-        // Hitung rata-rata nilai untuk setiap santri
-        $dataPeringkat = [];
-        foreach ($listSantri as $santri) {
-            $santriData = $this->getSantriDataWithNilai($santri['IdSantri'], $IdTpq, $IdTahunAjaran, $semester);
-
-            if (!$santriData || empty($santriData['nilai'])) {
-                continue;
+        $cacheKey = $IdTpq . '_' . $IdKelas . '_' . $IdTahunAjaran . '_' . $semester;
+        if (!isset($this->peringkatKelasCache[$cacheKey])) {
+            $summaryRows = $this->nilaiModel->getDataNilaiPerSemester($IdTpq, $IdKelas, $IdTahunAjaran, $semester);
+            $rankMap = [];
+            foreach ($summaryRows as $row) {
+                $rankMap[$row->IdSantri] = $row->Rangking;
             }
-
-            // Group nilai berdasarkan kategori
-            $nilaiGrouped = $this->groupNilaiByKategori(
-                $santriData['nilai'],
-                $IdTpq,
-                $IdKelas,
-                $IdTahunAjaran,
-                $semester
-            );
-
-            // Hitung rata-rata nilai
-            $rataRata = $this->hitungRataRataNilai($nilaiGrouped);
-
-            $dataPeringkat[] = [
-                'IdSantri' => $santri['IdSantri'],
-                'NamaSantri' => $santri['NamaSantri'],
-                'rataRata' => $rataRata
-            ];
+            $this->peringkatKelasCache[$cacheKey] = $rankMap;
         }
 
-        // Urutkan berdasarkan rata-rata tertinggi ke terendah
-        usort($dataPeringkat, function ($a, $b) {
-            return $b['rataRata'] <=> $a['rataRata'];
-        });
+        $peringkat = $this->peringkatKelasCache[$cacheKey][$IdSantri] ?? null;
 
-        // Cari peringkat santri yang sedang diproses
-        $peringkat = null;
-        foreach ($dataPeringkat as $index => $data) {
-            if ($data['IdSantri'] == $IdSantri) {
-                $peringkat = $index + 1; // Peringkat dimulai dari 1
-                break;
-            }
-        }
-
-        // Jika peringkat tidak ditemukan atau melebihi batasan, return null
         if ($peringkat === null || $peringkat > $batasanPeringkat) {
             return null;
         }
 
-        // Return data peringkat
         return [
             'peringkat' => $peringkat,
             'batasanPeringkat' => $batasanPeringkat

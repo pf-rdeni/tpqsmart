@@ -455,4 +455,208 @@ class Tools extends BaseController
             ]);
         }
     }
+
+    /**
+     * Cek apakah user adalah Admin atau Operator.
+     */
+    private function isAdminOrOperator(): bool
+    {
+        $activeRole = session()->get('active_role');
+        if (in_array($activeRole, ['admin', 'operator'], true)) {
+            return true;
+        }
+        return in_groups('Admin') || in_groups('Operator');
+    }
+
+    /**
+     * Halaman pengaturan penentuan rangking (Admin & Operator saja).
+     */
+    public function pengaturanRangking()
+    {
+        if (!$this->isAdminOrOperator()) {
+            return redirect()->to(base_url('backend/dashboard'))->with('error', 'Akses ditolak. Hanya Admin dan Operator yang dapat mengakses Pengaturan Rangking.');
+        }
+
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = ($sessionIdTpq === '0' || $sessionIdTpq === 0 || empty($sessionIdTpq) || in_groups('Admin'));
+        $listTpq = $this->helpFunction->getDataTpq(false);
+
+        $selectedIdTpq = $sessionIdTpq;
+        if ($isAdmin) {
+            $reqTpq = $this->request->getGet('id_tpq');
+            if (!empty($reqTpq)) {
+                $selectedIdTpq = $reqTpq;
+            } elseif (empty($selectedIdTpq) && !empty($listTpq)) {
+                $firstTpq = $listTpq[0];
+                $selectedIdTpq = is_array($firstTpq) ? ($firstTpq['IdTpq'] ?? '') : ($firstTpq->IdTpq ?? '');
+            }
+        }
+
+        $db = db_connect();
+        $idTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
+
+        // Ambil daftar kelas aktif TPQ (kecuali Alumni IdKelas = 10)
+        $kelasRows = [];
+        if (!empty($selectedIdTpq)) {
+            $kelasRows = $db->table('tbl_kelas_santri ks')
+                ->select('ks.IdKelas, k.NamaKelas')
+                ->join('tbl_kelas k', 'k.IdKelas = ks.IdKelas', 'inner')
+                ->where('ks.IdTpq', $selectedIdTpq)
+                ->where('ks.IdTahunAjaran', $idTahunAjaran)
+                ->where('ks.IdKelas !=', 10)
+                ->groupBy('ks.IdKelas, k.NamaKelas')
+                ->orderBy('ks.IdKelas', 'ASC')
+                ->get()->getResultArray();
+        }
+        if (empty($kelasRows)) {
+            $kelasRows = $db->table('tbl_kelas')
+                ->select('IdKelas, NamaKelas')
+                ->where('IdKelas !=', 10)
+                ->orderBy('IdKelas', 'ASC')
+                ->get()->getResultArray();
+        }
+
+        // Konversi nama kelas ke MDA jika TPQ memiliki pengaturan MDA di tbl_tools
+        $hasMda = false;
+        if (!empty($selectedIdTpq)) {
+            $hasMda = $this->toolsModel->getSettingAsBoolStrict((string)$selectedIdTpq, 'MDA_S1_ApakahMemilikiLembagaMDATA', false);
+            if ($hasMda) {
+                foreach ($kelasRows as &$kr) {
+                    $mdaCheck = $this->helpFunction->checkMdaKelasMapping($selectedIdTpq, $kr['NamaKelas']);
+                    if (!empty($mdaCheck['mappedMdaKelas'])) {
+                        $kr['NamaKelas'] = $this->helpFunction->convertKelasToMda($kr['NamaKelas'], $mdaCheck['mappedMdaKelas']);
+                    }
+                }
+                unset($kr);
+            }
+        }
+
+        $activeKelasIds = array_values(array_unique(array_map('intval', array_column($kelasRows, 'IdKelas'))));
+
+        // Ambil daftar materi per kelas untuk TPQ ini (dibatasi ke kelas aktif agar rasio X/Y kelas akurat)
+        $materiMap = [];
+        if (!empty($selectedIdTpq) && !empty($activeKelasIds)) {
+            $materiKelasRows = $db->table('tbl_kelas_materi_pelajaran kmp')
+                ->select('kmp.IdMateri, kmp.IdKelas, m.NamaMateri, m.Kategori, MIN(kmp.UrutanMateri) as Urutan')
+                ->join('tbl_materi_pelajaran m', 'm.IdMateri = kmp.IdMateri', 'inner')
+                ->where('kmp.IdTpq', $selectedIdTpq)
+                ->whereIn('kmp.IdKelas', $activeKelasIds)
+                ->groupBy('kmp.IdMateri, kmp.IdKelas, m.NamaMateri, m.Kategori')
+                ->orderBy('Urutan', 'ASC')
+                ->orderBy('m.NamaMateri', 'ASC')
+                ->get()->getResultArray();
+
+            foreach ($materiKelasRows as $mr) {
+                $mId = (string)$mr['IdMateri'];
+                if (!isset($materiMap[$mId])) {
+                    $materiMap[$mId] = [
+                        'IdMateri' => $mId,
+                        'NamaMateri' => $mr['NamaMateri'],
+                        'Kategori' => $mr['Kategori'] ?? '',
+                        'kelas_ids' => [],
+                    ];
+                }
+                $materiMap[$mId]['kelas_ids'][] = (int)$mr['IdKelas'];
+            }
+        }
+
+        $rankingService = new \App\Libraries\RankingService($db, $this->toolsModel);
+        $config = $rankingService->getConfig($selectedIdTpq);
+        $hasExistingRow = !empty($selectedIdTpq) && !empty($this->toolsModel->where([
+            'IdTpq' => $selectedIdTpq,
+            'SettingKey' => \App\Libraries\RankingService::SETTING_KEY,
+        ])->first());
+
+        return view('backend/tools/pengaturanRangking', [
+            'page_title' => 'Pengaturan Penentuan Rangking',
+            'isAdmin' => $isAdmin,
+            'listTpq' => $listTpq,
+            'selectedIdTpq' => $selectedIdTpq,
+            'kelasList' => $kelasRows,
+            'materiList' => array_values($materiMap),
+            'config' => $config,
+            'hasExistingRow' => $hasExistingRow,
+        ]);
+    }
+
+    /**
+     * Simpan pengaturan penentuan rangking ke tbl_tools (JSON).
+     */
+    public function savePengaturanRangking()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Akses ditolak.'
+            ]);
+        }
+
+        if (!$this->isAdminOrOperator()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin dan Operator yang dapat mengubah pengaturan ini.'
+            ]);
+        }
+
+        $payload = $this->request->getJSON(true);
+        if (!is_array($payload)) {
+            $payload = $this->request->getPost();
+        }
+
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = ($sessionIdTpq === '0' || $sessionIdTpq === 0 || empty($sessionIdTpq) || in_groups('Admin'));
+        $targetIdTpq = $isAdmin ? ($payload['id_tpq'] ?? $sessionIdTpq) : $sessionIdTpq;
+
+        if (empty($targetIdTpq)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'IdTpq harus dipilih terlebih dahulu.'
+            ]);
+        }
+
+        $rawConfig = $payload['config'] ?? [];
+        if (!is_array($rawConfig)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Format konfigurasi tidak valid.'
+            ]);
+        }
+
+        $rankingService = new \App\Libraries\RankingService(null, $this->toolsModel);
+        $normalized = $rankingService->normalizeConfig($rawConfig);
+        $jsonValue = json_encode($normalized, JSON_UNESCAPED_UNICODE);
+
+        try {
+            $existing = $this->toolsModel->where([
+                'IdTpq' => $targetIdTpq,
+                'SettingKey' => \App\Libraries\RankingService::SETTING_KEY,
+            ])->first();
+
+            $saveData = [
+                'IdTpq' => (string)$targetIdTpq,
+                'SettingKey' => \App\Libraries\RankingService::SETTING_KEY,
+                'SettingValue' => $jsonValue,
+                'SettingType' => 'json',
+                'Description' => 'Pengaturan tie-breaker penentuan rangking santri (nilai materi bertingkat & absensi)',
+            ];
+
+            if ($existing) {
+                $this->toolsModel->update($existing['id'], $saveData);
+            } else {
+                $this->toolsModel->insert($saveData);
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Pengaturan penentuan rangking berhasil disimpan.',
+                'config' => $normalized,
+            ]);
+        } catch (\Exception $e) {
+            log_message('error', 'Error in savePengaturanRangking: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal menyimpan pengaturan: ' . $e->getMessage()
+            ]);
+        }
+    }
 }

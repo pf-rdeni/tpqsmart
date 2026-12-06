@@ -979,7 +979,7 @@
                         <a href="#" class="nav-link">
                             <i class="nav-icon fas fa-book"></i>
                             <p>
-                                Raport
+                                Nilai Raport
                                 <i class="right fas fa-angle-left"></i>
                             </p>
                         </a>
@@ -990,6 +990,20 @@
                                     <p>Detail Nilai</p>
                                 </a>
                             </li>
+                            <li class="nav-item">
+                                <a href="<?= base_url('backend/nilai/showRanking') ?>" class="nav-link">
+                                    <i class="fas fa-sort-numeric-down nav-icon text-warning"></i>
+                                    <p>Rangking</p>
+                                </a>
+                            </li>
+                            <?php if (in_groups('Admin') || $isActiveOperator): ?>
+                                <li class="nav-item">
+                                    <a href="<?= base_url('backend/tools/pengaturan-rangking') ?>" class="nav-link">
+                                        <i class="fas fa-trophy nav-icon text-warning"></i>
+                                        <p>Pengaturan Rangking</p>
+                                    </a>
+                                </li>
+                            <?php endif; ?>
                             <li class="nav-item">
                                 <a href=<?php echo base_url('backend/rapor/index') ?> class="nav-link">
                                     <i class="fas fa-file-invoice nav-icon text-warning"></i>

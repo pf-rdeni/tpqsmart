@@ -155,7 +155,17 @@ foreach ($dataNilai as $santri) {
                                 aria-labelledby="tab-<?= $kelasId ?>">
                                 <table id="TableNilaiSemester-<?= $kelasId ?>" class="table table-bordered table-striped">
                                     <!-- Table Header Menampilkan Nama Kelas  TA Semester dan Nama Materi-->
-                                    <thead>
+                                        <?php
+                                        $kelasTieConfig = $tieConfigPerKelas[$kelasId] ?? ['aktif' => false];
+                                        $showAbsensiCol = !empty($kelasTieConfig['aktif']) && !empty($kelasTieConfig['absensi']['aktif']);
+                                        $tieMatNames = [];
+                                        if (!empty($kelasTieConfig['aktif']) && !empty($kelasTieConfig['nilai_materi']['aktif'])) {
+                                            foreach (($kelasTieConfig['nilai_materi']['materi_ids'] ?? []) as $mId) {
+                                                $tieMatNames[] = $tieMateriNames[$mId] ?? $mId;
+                                            }
+                                        }
+                                        ?>
+                                        <thead>
                                         <tr>
                                             <?php if (!empty($dataNilai)): ?>
                                                 <th>Aksi</th>
@@ -183,7 +193,9 @@ foreach ($dataNilai as $santri) {
                                                     <th class="vertical-header">Total Nilai</th>
                                                     <th class="vertical-header">Nilai Rata-Rata</th>
                                                 <?php endif; ?>
-                                                <th class="vertical-header">Absensi (H/A)</th>
+                                                <?php if ($showAbsensiCol): ?>
+                                                    <th class="vertical-header">Absensi (H/A)</th>
+                                                <?php endif; ?>
                                                 <th class="vertical-header">Rangking</th>
                                             <?php endif; ?>
                                         </tr>
@@ -290,9 +302,11 @@ foreach ($dataNilai as $santri) {
                                                     $attSantri = $absensiMap[$santri['IdSantri'] . '_' . $kelasId] ?? ['hadir' => 0, 'alfa' => 0];
                                                     $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null;
                                                     ?>
-                                                    <td class="text-center text-nowrap" title="Hadir: <?= $attSantri['hadir'] ?>, Alfa: <?= $attSantri['alfa'] ?>">
-                                                        <span class="text-success font-weight-bold"><?= $attSantri['hadir'] ?>H</span> / <span class="<?= $attSantri['alfa'] > 0 ? 'text-danger font-weight-bold' : 'text-muted' ?>"><?= $attSantri['alfa'] ?>A</span>
-                                                    </td>
+                                                    <?php if ($showAbsensiCol): ?>
+                                                        <td class="text-center text-nowrap" title="Hadir: <?= $attSantri['hadir'] ?>, Alfa: <?= $attSantri['alfa'] ?>">
+                                                            <span class="text-success font-weight-bold"><?= $attSantri['hadir'] ?>H</span> / <span class="<?= $attSantri['alfa'] > 0 ? 'text-danger font-weight-bold' : 'text-muted' ?>"><?= $attSantri['alfa'] ?>A</span>
+                                                        </td>
+                                                    <?php endif; ?>
                                                     <td class="text-center font-weight-bold"><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></td>
                                                 </tr>
                                             <?php endif; ?>
@@ -331,7 +345,9 @@ foreach ($dataNilai as $santri) {
                                                 <th><?= $rowCount > 0 ? konversiNilaiAngkaArabic(round($grandTotal / $rowCount, 1)) : ' ' ?></th>
                                                 <th><?= $nilaiKolomCount > 0 ? konversiNilaiAngkaArabic(round(($grandTotal / $nilaiKolomCount) / $rowCount, 1)) : ' ' ?></th>
                                             <?php endif; ?>
-                                            <th></th>
+                                            <?php if ($showAbsensiCol): ?>
+                                                <th></th>
+                                            <?php endif; ?>
                                             <th></th>
                                         </tr>
                                     </tbody>

@@ -801,9 +801,16 @@ class Nilai extends BaseController
         $settingNilai->NilaiArabic = session()->get('SettingNilaiArabic') ?? false;
 
         // Ambil ranking dan ringkasan absensi per kelas menggunakan logika yang sama dengan showRanking
-        $summaryRows = $this->DataNilai->getDataNilaiPerSemester($IdTpq, $IdKelas, $IdTahunAjaran, $semester);
+        $kelasIdsForSummary = !empty($IdKelas) ? $IdKelas : array_keys($dataKelas);
+        $summaryRows = !empty($kelasIdsForSummary)
+            ? $this->DataNilai->getDataNilaiPerSemester($IdTpq, $kelasIdsForSummary, $IdTahunAjaran, $semester)
+            : [];
         $rankingMap = [];
         $absensiMap = [];
+        $tieMateriMap = [];
+        $tieConfigPerKelas = [];
+        $tieMateriNames = [];
+        $nilaiRataRataMap = [];
         foreach ($summaryRows as $row) {
             $key = $row->IdSantri . '_' . $row->IdKelas;
             $rankingMap[$key] = $row->Rangking;
@@ -811,6 +818,14 @@ class Nilai extends BaseController
                 'hadir' => (int)($row->JumlahHadir ?? 0),
                 'alfa' => (int)($row->JumlahAlfa ?? 0),
             ];
+            $tieMateriMap[$key] = $row->TieMateriValues ?? [];
+            $nilaiRataRataMap[$key] = (float)($row->NilaiRataRata ?? 0);
+            if (!isset($tieConfigPerKelas[$row->IdKelas]) && isset($row->TieConfig)) {
+                $tieConfigPerKelas[$row->IdKelas] = $row->TieConfig;
+            }
+            if (empty($tieMateriNames) && !empty($row->TieMateriNames)) {
+                $tieMateriNames = $row->TieMateriNames;
+            }
         }
 
         return [
@@ -822,6 +837,10 @@ class Nilai extends BaseController
             'settingNilai' => $settingNilai,
             'rankingMap' => $rankingMap,
             'absensiMap' => $absensiMap,
+            'tieMateriMap' => $tieMateriMap,
+            'tieConfigPerKelas' => $tieConfigPerKelas,
+            'tieMateriNames' => $tieMateriNames,
+            'nilaiRataRataMap' => $nilaiRataRataMap,
         ];
     }
 
@@ -849,6 +868,8 @@ class Nilai extends BaseController
             'settingNilai' => $detailData['settingNilai'],
             'rankingMap' => $detailData['rankingMap'],
             'absensiMap' => $detailData['absensiMap'],
+            'tieConfigPerKelas' => $detailData['tieConfigPerKelas'],
+            'tieMateriNames' => $detailData['tieMateriNames'],
         ];
 
         return view('backend/nilai/nilaiSantriDetailPerKelas', $data);
@@ -896,6 +917,9 @@ class Nilai extends BaseController
             'settingNilai' => $detailData['settingNilai'],
             'rankingMap' => $detailData['rankingMap'],
             'absensiMap' => $detailData['absensiMap'],
+            'tieConfigPerKelas' => $detailData['tieConfigPerKelas'],
+            'tieMateriNames' => $detailData['tieMateriNames'],
+            'nilaiRataRataMap' => $detailData['nilaiRataRataMap'],
         ]);
 
         $fileBase = 'Detail_Nilai_' . $semester . '_Model_' . strtoupper($model) . '_' . $paper;
@@ -1490,9 +1514,11 @@ class Nilai extends BaseController
             }
         }
 
-        // Pastikan listIdKelas adalah array (bisa jadi null atau bukan array)
+        // Pastikan listIdKelas adalah array (bisa jadi null atau bukan array) dan kecualikan kelas Alumni (IdKelas = 10)
         if (empty($listIdKelas) || !is_array($listIdKelas)) {
             $listIdKelas = [];
+        } else {
+            $listIdKelas = array_values(array_filter($listIdKelas, static fn($id) => (int)$id !== 10));
         }
 
         // Untuk Operator, set IdGuru menjadi null agar getListKelas menggunakan mode admin/kepala sekolah
@@ -1516,14 +1542,19 @@ class Nilai extends BaseController
         // Ambil data summary nilai untuk setiap santri - SAMA PERSIS DENGAN RAPORT
         $summaryData = $this->getSummaryDataForSantri($IdTpq, $listIdKelas, $IdTahunAjaran, $semester);
 
-        // Buat array kelas untuk tab
+        // Buat array kelas untuk tab (kecualikan Alumni)
         $dataKelasArray = [];
         foreach ($dataKelas as $kelas) {
+            if ((int)$kelas->IdKelas === 10 || stripos((string)$kelas->NamaKelas, 'alumni') !== false) {
+                continue;
+            }
             $dataKelasArray[$kelas->IdKelas] = $kelas->NamaKelas;
         }
 
-        // Gunakan data dari summaryData yang sama dengan raport
-        $rankingData = $summaryData['nilai'] ?? [];
+        // Gunakan data dari summaryData yang sama dengan raport (kecualikan Alumni)
+        $rankingData = array_values(array_filter($summaryData['nilai'] ?? [], static function ($row) {
+            return (int)($row->IdKelas ?? 0) !== 10 && stripos((string)($row->NamaKelas ?? ''), 'alumni') === false;
+        }));
 
         // Sort ranking data berdasarkan IdKelas dan Ranking
         usort($rankingData, function ($a, $b) {

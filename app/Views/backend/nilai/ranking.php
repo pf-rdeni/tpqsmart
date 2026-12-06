@@ -144,40 +144,120 @@
                                 id="kelas-<?= $kelasId ?>"
                                 role="tabpanel"
                                 aria-labelledby="tab-<?= $kelasId ?>">
+                                <?php
+                                // Filter data kelas lebih awal untuk mengetahui kriteria tie-breaker aktif kelas ini
+                                $filteredData = [];
+                                if (!is_array($rankingData)) {
+                                    $rankingData = [];
+                                }
+                                if (!empty($rankingData)) {
+                                    $filteredData = array_values(array_filter($rankingData, function($item) use ($kelasId) {
+                                        if (is_null($item)) return false;
+                                        $idK = is_object($item) ? ($item->IdKelas ?? null) : ($item['IdKelas'] ?? null);
+                                        return $idK == $kelasId;
+                                    }));
+                                }
+                                $firstRow = $filteredData[0] ?? null;
+                                $tieConfig = is_object($firstRow) ? ($firstRow->TieConfig ?? ['aktif' => false]) : ['aktif' => false];
+                                $tieMateriNames = is_object($firstRow) ? ($firstRow->TieMateriNames ?? []) : [];
+                                $showMateriTie = !empty($tieConfig['aktif']) && !empty($tieConfig['nilai_materi']['aktif']) && !empty($tieConfig['nilai_materi']['materi_ids']);
+                                $showAbsensiTie = !empty($tieConfig['aktif']) && !empty($tieConfig['absensi']['aktif']);
+
+                                $kriteriaParts = ['Nilai Rata-Rata'];
+                                if (!empty($tieConfig['aktif'])) {
+                                    foreach (($tieConfig['urutan_prioritas'] ?? []) as $blok) {
+                                        if ($blok === 'nilai_materi' && $showMateriTie) {
+                                            $mNames = array_map(fn($id) => $tieMateriNames[$id] ?? $id, $tieConfig['nilai_materi']['materi_ids']);
+                                            $kriteriaParts[] = 'Materi (' . implode(' → ', $mNames) . ')';
+                                        } elseif ($blok === 'absensi' && $showAbsensiTie) {
+                                            $absUrutan = $tieConfig['absensi']['urutan'] ?? ['alfa_asc', 'hadir_desc'];
+                                            if (count($absUrutan) === 1 && $absUrutan[0] === 'hadir_desc') {
+                                                $absOrder = 'Hanya Hadir terbanyak';
+                                            } elseif (count($absUrutan) === 1 && $absUrutan[0] === 'alfa_asc') {
+                                                $absOrder = 'Hanya Alfa tersedikit';
+                                            } elseif (($absUrutan[0] ?? 'alfa_asc') === 'hadir_desc') {
+                                                $absOrder = 'Hadir terbanyak → Alfa tersedikit';
+                                            } else {
+                                                $absOrder = 'Alfa tersedikit → Hadir terbanyak';
+                                            }
+                                            $kriteriaParts[] = 'Absensi (' . $absOrder . ')';
+                                        }
+                                    }
+                                }
+                                $totalCols = 5 + ($showMateriTie ? 1 : 0) + ($showAbsensiTie ? 1 : 0);
+
+                                // Deteksi nilai rata-rata yang sama dan rangking kembar di kelas ini
+                                $nilaiSamaMap = [];
+                                $rankKembarMap = [];
+                                foreach ($filteredData as $rowItem) {
+                                    $nAvg = (float)(is_object($rowItem) ? ($rowItem->NilaiRataRata ?? 0) : ($rowItem['NilaiRataRata'] ?? 0));
+                                    $nRank = is_object($rowItem) ? ($rowItem->Rangking ?? null) : ($rowItem['Rangking'] ?? null);
+                                    $nNama = is_object($rowItem) ? ($rowItem->NamaSantri ?? '-') : ($rowItem['NamaSantri'] ?? '-');
+                                    if ($nAvg > 0) {
+                                        $keyAvg = (string)$nAvg;
+                                        $nilaiSamaMap[$keyAvg]['avg'] = $nAvg;
+                                        $nilaiSamaMap[$keyAvg]['items'][] = [
+                                            'nama' => $nNama,
+                                            'rank' => $nRank,
+                                        ];
+                                    }
+                                    if (!empty($nRank)) {
+                                        $rankKembarMap[(int)$nRank][] = $nNama;
+                                    }
+                                }
+                                $nilaiSamaGroups = array_filter($nilaiSamaMap, fn($g) => count($g['items']) > 1);
+                                $rankKembarGroups = array_filter($rankKembarMap, fn($names) => count($names) > 1);
+                                ?>
+                                <div class="alert alert-light border py-2 px-3 mb-2 text-sm">
+                                    <div>
+                                        <i class="fas fa-balance-scale text-primary mr-1"></i>
+                                        <strong>Kriteria Penentuan Rangking:</strong> <?= htmlspecialchars(implode(' → ', $kriteriaParts)) ?>
+                                        <span class="text-muted">(jika masih sama, rangking kembar)</span>
+                                    </div>
+                                    <?php if (!empty($nilaiSamaGroups)): ?>
+                                        <div class="mt-2 pt-2 border-top text-warning-emphasis">
+                                            <i class="fas fa-exclamation-triangle text-warning mr-1"></i>
+                                            <strong>Terdeteksi <?= count($nilaiSamaGroups) ?> kelompok nilai rata-rata yang sama:</strong>
+                                            <ul class="mb-0 pl-4 mt-1">
+                                                <?php foreach ($nilaiSamaGroups as $grp):
+                                                    $avgFormatted = number_format(round($grp['avg'], 1), 1, ',', '.');
+                                                    $santriLabels = array_map(
+                                                        fn($it) => htmlspecialchars($it['nama']) . ' (Rank ' . ($it['rank'] ?? '-') . ')',
+                                                        $grp['items']
+                                                    );
+                                                ?>
+                                                    <li>
+                                                        Nilai <strong><?= $avgFormatted ?></strong>: <?= implode(', ', $santriLabels) ?>
+                                                    </li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                            <?php if (!empty($rankKembarGroups)): ?>
+                                                <small class="d-block text-danger mt-1">
+                                                    <i class="fas fa-info-circle mr-1"></i>
+                                                    Terdapat <strong><?= count($rankKembarGroups) ?> peringkat kembar</strong> (Rank <?= implode(', ', array_keys($rankKembarGroups)) ?>) yang perlu ditinjau guru secara manual.
+                                                </small>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
                                 <table id="TableRanking-<?= $kelasId ?>" class="table table-bordered table-striped">
                                     <thead>
                                         <tr>
                                             <th>Rangking</th>
                                             <th>Nama Santri</th>
-                                            <th>Absensi (H/A)</th>
+                                            <?php if ($showMateriTie): ?>
+                                                <th>Nilai Pembanding</th>
+                                            <?php endif; ?>
+                                            <?php if ($showAbsensiTie): ?>
+                                                <th>Absensi (H/A)</th>
+                                            <?php endif; ?>
                                             <th>Jenis Kelamin</th>
                                             <th>Kelas</th>
                                             <th>Tahun Ajaran</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php 
-                                        $filteredData = [];
-                                        
-                                        // Pastikan $rankingData adalah array
-                                        if (!is_array($rankingData)) {
-                                            $rankingData = [];
-                                        }
-                                        
-                                        // Filter berdasarkan IdKelas
-                                        if (!empty($rankingData)) {
-                                            $filteredData = array_filter($rankingData, function($item) use ($kelasId) {
-                                                if (is_null($item)) {
-                                                    return false;
-                                                }
-                                                // Handle both object and array
-                                                $idKelas = is_object($item) ? ($item->IdKelas ?? null) : (isset($item['IdKelas']) ? $item['IdKelas'] : null);
-                                                return $idKelas == $kelasId;
-                                            });
-                                            // Re-index array setelah filter
-                                            $filteredData = array_values($filteredData);
-                                        }
-                                        
+                                        <?php
                                         // Sort berdasarkan ranking (ascending: 1, 2, 3, ...)
                                         if (!empty($filteredData)) {
                                             usort($filteredData, function($a, $b) {
@@ -189,7 +269,7 @@
                                         
                                         if (empty($filteredData)): ?>
                                             <tr>
-                                                <td colspan="6" class="text-center">Tidak ada data rangking untuk kelas ini</td>
+                                                <td colspan="<?= $totalCols ?>" class="text-center">Tidak ada data rangking untuk kelas ini</td>
                                             </tr>
                                         <?php else:
                                             foreach ($filteredData as $data) : 
@@ -235,10 +315,24 @@
                                                         <div><?= $namaSantri ?></div>
                                                         <small class="text-muted">Id Santri: <?= $idSantri ?></small>
                                                     </td>
-                                                    <td class="text-nowrap">
-                                                        <span class="badge badge-success"><?= $jumlahHadir ?> Hadir</span>
-                                                        <span class="badge <?= $jumlahAlfa > 0 ? 'badge-danger' : 'badge-secondary' ?>"><?= $jumlahAlfa ?> Alfa</span>
-                                                    </td>
+                                                    <?php if ($showMateriTie):
+                                                        $tieVals = is_object($data) ? ($data->TieMateriValues ?? []) : [];
+                                                    ?>
+                                                        <td>
+                                                            <?php foreach (($tieConfig['nilai_materi']['materi_ids'] ?? []) as $mId):
+                                                                $mNama = $tieMateriNames[$mId] ?? $mId;
+                                                                $mNil = $tieVals[$mId] ?? 0;
+                                                            ?>
+                                                                <small class="d-block"><?= htmlspecialchars($mNama) ?>: <strong><?= number_format((float)$mNil, 0) ?></strong></small>
+                                                            <?php endforeach; ?>
+                                                        </td>
+                                                    <?php endif; ?>
+                                                    <?php if ($showAbsensiTie): ?>
+                                                        <td class="text-nowrap">
+                                                            <span class="badge badge-success"><?= $jumlahHadir ?> Hadir</span>
+                                                            <span class="badge <?= $jumlahAlfa > 0 ? 'badge-danger' : 'badge-secondary' ?>"><?= $jumlahAlfa ?> Alfa</span>
+                                                        </td>
+                                                    <?php endif; ?>
                                                     <td><?= $jenisKelamin ?></td>
                                                     <td><?= $namaKelas ?></td>
                                                     <td><?= $tahunAjaranFormatted ?></td>

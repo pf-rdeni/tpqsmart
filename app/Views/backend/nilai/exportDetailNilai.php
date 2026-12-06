@@ -168,6 +168,14 @@ if (!function_exists('renderVerticalHeader')) {
         .page-break {
             page-break-after: always;
         }
+        .tie-info-box {
+            border: 1px solid #d39e00;
+            background-color: #fff8e1;
+            padding: 5px 8px;
+            margin-top: 4px;
+            font-size: <?= max(7.5, $fontSizePt - 0.5) ?>pt;
+            page-break-inside: avoid;
+        }
     </style>
 </head>
 <body>
@@ -189,6 +197,8 @@ if (!function_exists('renderVerticalHeader')) {
     foreach ($selectedKelas as $kelasId => $namaKelas):
         $kelasIdx++;
         $isAlphabet = getAlphabetKelasSettings($settingNilai, $kelasId)['isAlphabetKelas'] ?? false;
+        $kelasTieConfig = $tieConfigPerKelas[$kelasId] ?? ['aktif' => false];
+        $showAbsensiTie = !empty($kelasTieConfig['aktif']) && !empty($kelasTieConfig['absensi']['aktif']);
 
         // Ambil & urutkan materi untuk kelas ini
         $materiSorted = $dataMateri[$kelasId] ?? [];
@@ -213,8 +223,8 @@ if (!function_exists('renderVerticalHeader')) {
         }
 
         if ($model === 'a') {
-            // +2 untuk kolom Absensi (H/A) dan Rangking yang selalu tampil di chunk terakhir
-            $summaryColCount = ($showSummary ? ($isAlphabet ? 1 : 2) : 0) + 2;
+            // +1 untuk kolom Rangking, dan +1 lagi jika Absensi tie-breaker aktif
+            $summaryColCount = ($showSummary ? ($isAlphabet ? 1 : 2) : 0) + ($showAbsensiTie ? 1 : 0) + 1;
             $itemsToChunk = $materiSorted;
         } else {
             $summaryColCount = $showSummary ? 1 : 0;
@@ -256,6 +266,53 @@ if (!function_exists('renderVerticalHeader')) {
             $santriRowCounts[$sIdx] = $sCnt;
         }
 
+        // Deteksi nilai rata-rata sama dan rangking sama (kembar) di kelas ini untuk summary di akhir tabel
+        $nilaiSamaMap = [];
+        $rankKembarMap = [];
+        foreach ($santriList as $sIdx => $sRow) {
+            $sKey = $sRow['IdSantri'] . '_' . $kelasId;
+            $rk = $rankingMap[$sKey] ?? null;
+            $avgVal = $nilaiRataRataMap[$sKey] ?? ($santriRowCounts[$sIdx] > 0 ? round(($santriRowTotals[$sIdx] ?? 0) / $santriRowCounts[$sIdx], 1) : 0);
+
+            if ($avgVal > 0) {
+                $avgKey = (string)(float)$avgVal;
+                $nilaiSamaMap[$avgKey]['avg'] = (float)$avgVal;
+                $nilaiSamaMap[$avgKey]['items'][] = [
+                    'nama' => $sRow['Nama Santri'],
+                    'rank' => $rk,
+                ];
+            }
+            if (!empty($rk)) {
+                $rankKembarMap[(int)$rk][] = $sRow['Nama Santri'];
+            }
+        }
+        $nilaiSamaGroups = array_filter($nilaiSamaMap, static fn($g) => count($g['items']) > 1);
+        ksort($rankKembarMap);
+        $rankKembarGroups = array_filter($rankKembarMap, static fn($names) => count($names) > 1);
+
+        // Siapkan teks kriteria penentuan rangking kelas ini
+        $kriteriaParts = ['Nilai Rata-Rata'];
+        if (!empty($kelasTieConfig['aktif'])) {
+            foreach (($kelasTieConfig['urutan_prioritas'] ?? []) as $blok) {
+                if ($blok === 'nilai_materi' && !empty($kelasTieConfig['nilai_materi']['aktif']) && !empty($kelasTieConfig['nilai_materi']['materi_ids'])) {
+                    $mNames = array_map(static fn($id) => $tieMateriNames[$id] ?? $id, $kelasTieConfig['nilai_materi']['materi_ids']);
+                    $kriteriaParts[] = 'Materi (' . implode(' -> ', $mNames) . ')';
+                } elseif ($blok === 'absensi' && $showAbsensiTie) {
+                    $absUrutan = $kelasTieConfig['absensi']['urutan'] ?? ['alfa_asc', 'hadir_desc'];
+                    if (count($absUrutan) === 1 && $absUrutan[0] === 'hadir_desc') {
+                        $absOrder = 'Hanya Hadir terbanyak';
+                    } elseif (count($absUrutan) === 1 && $absUrutan[0] === 'alfa_asc') {
+                        $absOrder = 'Hanya Alfa tersedikit';
+                    } elseif (($absUrutan[0] ?? 'alfa_asc') === 'hadir_desc') {
+                        $absOrder = 'Hadir terbanyak -> Alfa tersedikit';
+                    } else {
+                        $absOrder = 'Alfa tersedikit -> Hadir terbanyak';
+                    }
+                    $kriteriaParts[] = 'Absensi (' . $absOrder . ')';
+                }
+            }
+        }
+
         foreach ($chunks as $chunkIdx => $chunkItems):
             $isLastChunk = ($chunkIdx === $totalChunks - 1);
             $isVeryLastBlock = ($kelasIdx === $totalKelas && $isLastChunk);
@@ -291,7 +348,9 @@ if (!function_exists('renderVerticalHeader')) {
                                 <?php endif; ?>
                             <?php endif; ?>
                             <?php if ($isLastChunk): ?>
-                                <?= renderVerticalHeader('Absensi (H/A)', $isExcel) ?>
+                                <?php if ($showAbsensiTie): ?>
+                                    <?= renderVerticalHeader('Absensi (H/A)', $isExcel) ?>
+                                <?php endif; ?>
                                 <?= renderVerticalHeader('Rangking', $isExcel) ?>
                             <?php endif; ?>
                         </tr>
@@ -330,7 +389,9 @@ if (!function_exists('renderVerticalHeader')) {
                                     $attSantri = $absensiMap[$santri['IdSantri'] . '_' . $kelasId] ?? ['hadir' => 0, 'alfa' => 0];
                                     $rankSantri = $rankingMap[$santri['IdSantri'] . '_' . $kelasId] ?? null;
                                 ?>
-                                    <td class="text-center col-absensi"><?= $attSantri['hadir'] ?>H/<?= $attSantri['alfa'] ?>A</td>
+                                    <?php if ($showAbsensiTie): ?>
+                                        <td class="text-center col-absensi"><?= $attSantri['hadir'] ?>H/<?= $attSantri['alfa'] ?>A</td>
+                                    <?php endif; ?>
                                     <td class="text-center col-score"><strong><?= $rankSantri !== null ? htmlspecialchars(konversiNilaiAngkaArabic($rankSantri)) : '-' ?></strong></td>
                                 <?php endif; ?>
                             </tr>
@@ -357,7 +418,9 @@ if (!function_exists('renderVerticalHeader')) {
                                         <td class="text-center"><?= htmlspecialchars(konversiNilaiAngkaArabic(round($grandTotal / $rowCount, 1))) ?></td>
                                         <td class="text-center"><?= $materiCount > 0 ? htmlspecialchars(konversiNilaiAngkaArabic(round(($grandTotal / $materiCount) / $rowCount, 1))) : '-' ?></td>
                                     <?php endif; ?>
-                                    <td class="text-center"></td>
+                                    <?php if ($showAbsensiTie): ?>
+                                        <td class="text-center"></td>
+                                    <?php endif; ?>
                                     <td class="text-center"></td>
                                 <?php endif; ?>
                             </tr>
@@ -459,17 +522,19 @@ if (!function_exists('renderVerticalHeader')) {
                             </tr>
                         <?php endif; ?>
                         <?php if ($santriCount > 0): ?>
-                            <tr class="summary-row">
-                                <td colspan="2" class="text-right">Absensi (H/A)</td>
-                                <?php foreach ($chunkSantriWithIdx as $santri):
-                                    $attSantri = $absensiMap[$santri['IdSantri'] . '_' . $kelasId] ?? ['hadir' => 0, 'alfa' => 0];
-                                ?>
-                                    <td class="text-center col-absensi"><?= $attSantri['hadir'] ?>H/<?= $attSantri['alfa'] ?>A</td>
-                                <?php endforeach; ?>
-                                <?php if ($showSummary && $isLastChunk): ?>
-                                    <td class="text-center"></td>
-                                <?php endif; ?>
-                            </tr>
+                            <?php if ($showAbsensiTie): ?>
+                                <tr class="summary-row">
+                                    <td colspan="2" class="text-right">Absensi (H/A)</td>
+                                    <?php foreach ($chunkSantriWithIdx as $santri):
+                                        $attSantri = $absensiMap[$santri['IdSantri'] . '_' . $kelasId] ?? ['hadir' => 0, 'alfa' => 0];
+                                    ?>
+                                        <td class="text-center col-absensi"><?= $attSantri['hadir'] ?>H/<?= $attSantri['alfa'] ?>A</td>
+                                    <?php endforeach; ?>
+                                    <?php if ($showSummary && $isLastChunk): ?>
+                                        <td class="text-center"></td>
+                                    <?php endif; ?>
+                                </tr>
+                            <?php endif; ?>
                             <tr class="summary-row">
                                 <td colspan="2" class="text-right">Rangking</td>
                                 <?php foreach ($chunkSantriWithIdx as $santri):
@@ -484,6 +549,40 @@ if (!function_exists('renderVerticalHeader')) {
                         <?php endif; ?>
                     </tbody>
                 </table>
+            <?php endif; ?>
+            <?php if ($isLastChunk && (!empty($nilaiSamaGroups) || !empty($rankKembarGroups))): ?>
+                <div class="tie-info-box">
+                    <div>
+                        <strong>Informasi Penentuan Rangking &mdash; <?= htmlspecialchars($namaKelas) ?></strong>
+                        <span style="color: #555;">(Kriteria: <?= htmlspecialchars(implode(' -> ', $kriteriaParts)) ?>)</span>
+                    </div>
+                    <?php if (!empty($nilaiSamaGroups)): ?>
+                        <div style="margin-top: 3px;"><strong>Terdeteksi Nilai Rata-Rata Sama:</strong></div>
+                        <ul style="margin: 2px 0 0 16px; padding: 0;">
+                            <?php foreach ($nilaiSamaGroups as $grp):
+                                $avgFormatted = number_format(round($grp['avg'], 1), 1, ',', '.');
+                                $santriLabels = array_map(
+                                    static fn($it) => htmlspecialchars($it['nama']) . ' (Rank ' . ($it['rank'] ?? '-') . ')',
+                                    $grp['items']
+                                );
+                            ?>
+                                <li>Nilai <strong><?= $avgFormatted ?></strong>: <?= implode(', ', $santriLabels) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                    <?php if (!empty($rankKembarGroups)): ?>
+                        <div style="margin-top: 3px; color: #a00;">
+                            <strong>Rangking Kembar (perlu tinjauan manual guru):</strong>
+                            <?php
+                            $kembarLabels = [];
+                            foreach ($rankKembarGroups as $rk => $names) {
+                                $kembarLabels[] = 'Rank ' . htmlspecialchars(konversiNilaiAngkaArabic($rk)) . ' (' . htmlspecialchars(implode(', ', $names)) . ')';
+                            }
+                            echo implode('; ', $kembarLabels);
+                            ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
             <?php endif; ?>
         </div>
     <?php

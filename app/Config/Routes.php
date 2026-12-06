@@ -631,6 +631,8 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('tools/update-tools/(:num)', 'Tools::updateTools/$1');
     $routes->post('tools/duplicate-tools', 'Tools::duplicateTools');
     $routes->post('tools/delete-tools/(:num)', 'Tools::deleteTools/$1');
+    $routes->get('tools/pengaturan-rangking', 'Tools::pengaturanRangking');
+    $routes->post('tools/save-pengaturan-rangking', 'Tools::savePengaturanRangking');
 
     // Extra Routes (Download Kustomisasi)
     $routes->get('extra/showDownload', 'Extra::showDownload');
