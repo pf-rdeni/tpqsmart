@@ -1141,7 +1141,7 @@ class Rapor extends BaseController
             mb_internal_encoding('UTF-8');
 
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
 
             // Ambil data santri lengkap dengan nilai dan wali kelas
             $santriData = $this->getSantriDataWithNilai($IdSantri, $IdTpq, $IdTahunAjaran, $semester);
@@ -1240,7 +1240,7 @@ class Rapor extends BaseController
             }
 
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = $this->helpFunctionModel->getTahunAjaranSaatIni();
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
 
             // Ambil tanggal dari query parameter
             $tanggalCetak = $this->request->getGet('tanggal');
@@ -1253,12 +1253,16 @@ class Rapor extends BaseController
             $batasanPeringkat = $this->request->getGet('peringkat');
             $batasanPeringkat = !empty($batasanPeringkat) ? (int)$batasanPeringkat : null;
 
-            // Ambil semua santri dalam kelas tersebut
-            $listSantri = $this->santriBaruModel->where([
-                'IdTpq' => $IdTpq,
-                'IdKelas' => $IdKelas,
-                'Active' => 1
-            ])->findAll();
+            // Ambil semua santri dalam kelas tersebut pada tahun ajaran terpilih (via tbl_kelas_santri)
+            $listSantri = $this->santriBaruModel
+                ->select('tbl_santri_baru.*')
+                ->join('tbl_kelas_santri ks', 'ks.IdSantri = tbl_santri_baru.IdSantri AND ks.IdTahunAjaran = ' . db_connect()->escape($IdTahunAjaran), 'inner')
+                ->where([
+                    'ks.IdTpq' => $IdTpq,
+                    'ks.IdKelas' => $IdKelas,
+                    'tbl_santri_baru.Active' => 1
+                ])
+                ->findAll();
 
             // Filter santri terpilih jika parameter santri_ids dikirim
             $santriIdsParam = $this->request->getGet('santri_ids');
@@ -2558,7 +2562,7 @@ class Rapor extends BaseController
             $semester = $this->request->getPost('Semester');
             $showAbsensi = $this->request->getPost('ShowAbsensi') ? 1 : 0;
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
 
             if (empty($IdKelas) || empty($semester) || empty($IdTpq) || empty($IdTahunAjaran)) {
                 return $this->response->setJSON([
@@ -2662,7 +2666,7 @@ class Rapor extends BaseController
             $semester = $this->request->getPost('Semester');
             $showCatatan = $this->request->getPost('ShowCatatan') ? 1 : 0;
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
 
             if (empty($IdKelas) || empty($semester) || empty($IdTpq) || empty($IdTahunAjaran)) {
                 return $this->response->setJSON([
@@ -3243,7 +3247,7 @@ class Rapor extends BaseController
 
         try {
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
             $IdGuru = session()->get('IdGuru');
             
             // Baca data dari JSON body
@@ -3380,7 +3384,7 @@ class Rapor extends BaseController
 
         try {
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
             $IdGuru = session()->get('IdGuru');
             
             // Baca data dari JSON body
@@ -3526,7 +3530,7 @@ class Rapor extends BaseController
 
         try {
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
             $IdGuru = session()->get('IdGuru');
             
             // Baca data dari JSON body
@@ -3634,7 +3638,7 @@ class Rapor extends BaseController
 
         try {
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
             $IdGuru = session()->get('IdGuru');
             
             // Baca data dari JSON body
@@ -3886,7 +3890,7 @@ class Rapor extends BaseController
 
         try {
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
             $IdGuru = session()->get('IdGuru');
 
             // Cek apakah user adalah Admin atau Operator
@@ -4007,7 +4011,7 @@ class Rapor extends BaseController
 
         try {
             $IdTpq = session()->get('IdTpq');
-            $IdTahunAjaran = session()->get('IdTahunAjaran');
+            $IdTahunAjaran = session()->get('IdTahunAjaran') ?: $this->helpFunctionModel->getTahunAjaranSaatIni();
             $IdGuru = session()->get('IdGuru');
 
             if (empty($IdGuru)) {
