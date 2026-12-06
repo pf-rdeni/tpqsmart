@@ -5,6 +5,9 @@
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
             <h3 class="card-title mb-0">
                 <i class="fas fa-trophy text-warning mr-2"></i> Pengaturan Penentuan Rangking
+                <?php if (!empty($isReadOnly)): ?>
+                    <span class="badge badge-secondary ml-2">Mode Lihat Saja (Read-Only)</span>
+                <?php endif; ?>
             </h3>
             <?php if ($isAdmin && !empty($listTpq)): ?>
                 <div class="form-inline ml-auto mt-2 mt-md-0">
@@ -24,6 +27,12 @@
         </div>
 
         <div class="card-body">
+            <?php if (!empty($isReadOnly)): ?>
+                <div class="alert alert-secondary">
+                    <i class="fas fa-lock mr-1"></i>
+                    <strong>Mode Transparansi (Read-Only):</strong> Halaman ini menampilkan aturan penentuan rangking yang berlaku di TPQ Anda. Perubahan pengaturan hanya dapat dilakukan oleh <strong>Admin</strong> atau <strong>Operator</strong>.
+                </div>
+            <?php endif; ?>
             <?php if (!$hasExistingRow): ?>
                 <div class="alert alert-info">
                     <i class="fas fa-info-circle mr-1"></i>
@@ -268,9 +277,11 @@
             <a href="<?= base_url('backend/nilai/showRanking') ?>" class="btn btn-secondary btn-sm">
                 <i class="fas fa-arrow-left mr-1"></i> Lihat Rangking Kelas
             </a>
-            <button type="button" class="btn btn-primary font-weight-bold" id="btnSimpanRangking" onclick="simpanPengaturanRangking()">
-                <i class="fas fa-save mr-1"></i> Simpan Pengaturan
-            </button>
+            <?php if (empty($isReadOnly)): ?>
+                <button type="button" class="btn btn-primary font-weight-bold" id="btnSimpanRangking" onclick="simpanPengaturanRangking()">
+                    <i class="fas fa-save mr-1"></i> Simpan Pengaturan
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -282,6 +293,7 @@
     const ALL_MATERI = <?= json_encode(array_values($materiList)) ?>;
     const INITIAL_CONFIG = <?= json_encode($config) ?>;
     const SELECTED_ID_TPQ = <?= json_encode((string)$selectedIdTpq) ?>;
+    const IS_READ_ONLY = <?= !empty($isReadOnly) ? 'true' : 'false' ?>;
 
     let selectedMateriIds = Array.isArray(INITIAL_CONFIG?.nilai_materi?.materi_ids)
         ? [...INITIAL_CONFIG.nilai_materi.materi_ids]
@@ -876,6 +888,10 @@
         renderOrderedMateri();
         renderOverridePerKelas();
         updatePreviewAturan();
+
+        if (IS_READ_ONLY) {
+            $('.card-body').find('input, select, button').prop('disabled', true);
+        }
     });
 </script>
 <?= $this->endSection(); ?>

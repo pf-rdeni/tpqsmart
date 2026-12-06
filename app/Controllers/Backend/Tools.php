@@ -469,16 +469,21 @@ class Tools extends BaseController
     }
 
     /**
-     * Halaman pengaturan penentuan rangking (Admin & Operator saja).
+     * Halaman pengaturan penentuan rangking (Admin/Operator bisa ubah; Guru/Wali Kelas read-only).
      */
     public function pengaturanRangking()
     {
-        if (!$this->isAdminOrOperator()) {
-            return redirect()->to(base_url('backend/dashboard'))->with('error', 'Akses ditolak. Hanya Admin dan Operator yang dapat mengakses Pengaturan Rangking.');
+        $canEdit = $this->isAdminOrOperator();
+        $activeRole = session()->get('active_role');
+        $isGuru = in_array($activeRole, ['guru', 'wali_kelas'], true) || in_groups('Guru');
+
+        if (!$canEdit && !$isGuru) {
+            return redirect()->to(base_url('backend/dashboard'))->with('error', 'Akses ditolak.');
         }
 
+        $isReadOnly = !$canEdit;
         $sessionIdTpq = session()->get('IdTpq');
-        $isAdmin = ($sessionIdTpq === '0' || $sessionIdTpq === 0 || empty($sessionIdTpq) || in_groups('Admin'));
+        $isAdmin = $canEdit && ($sessionIdTpq === '0' || $sessionIdTpq === 0 || empty($sessionIdTpq) || in_groups('Admin'));
         $listTpq = $this->helpFunction->getDataTpq(false);
 
         $selectedIdTpq = $sessionIdTpq;
@@ -570,6 +575,7 @@ class Tools extends BaseController
         return view('backend/tools/pengaturanRangking', [
             'page_title' => 'Pengaturan Penentuan Rangking',
             'isAdmin' => $isAdmin,
+            'isReadOnly' => $isReadOnly,
             'listTpq' => $listTpq,
             'selectedIdTpq' => $selectedIdTpq,
             'kelasList' => $kelasRows,

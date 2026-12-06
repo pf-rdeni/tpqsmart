@@ -1788,6 +1788,12 @@
                                     </a>
                                 </li>
                                 <li class="nav-item">
+                                    <a href="<?= base_url('backend/tools/pengaturan-rangking') ?>" class="nav-link">
+                                        <i class="fas fa-trophy nav-icon text-warning"></i>
+                                        <p>Pengaturan Rangking</p>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
                                     <a href="#" class="nav-link no-hover">
                                         <i class="fas fa-file-invoice nav-icon text-warning"></i>
                                         <p>Rapor
