@@ -48,7 +48,14 @@
                                     <tr>
                                         <td><?= $i++ ?></td>
                                         <td><?= $tool['IdTpq'] ?></td>
-                                        <td><?= $tool['SettingKey'] ?></td>
+                                        <td>
+                                            <?= $tool['SettingKey'] ?>
+                                            <?php if (in_array($tool['SettingKey'], ['Min', 'Max', 'Nilai_Alphabet', 'Nilai_Alphabet_Kelas', 'Nilai_Alphabet_Persamaan'], true)): ?>
+                                                <a href="<?= base_url('backend/rapor/kriteriaCatatanRapor') ?>" class="badge badge-info ml-1" title="Dikelola terpadu di halaman Kriteria Catatan & Skala Nilai">
+                                                    <i class="fas fa-external-link-alt mr-1"></i>UI Terpadu
+                                                </a>
+                                            <?php endif; ?>
+                                        </td>
                                         <td><?= $tool['SettingValue'] ?></td>
                                         <td><?= $tool['SettingType'] ?></td>
                                         <td><?= $tool['Description'] ?></td>

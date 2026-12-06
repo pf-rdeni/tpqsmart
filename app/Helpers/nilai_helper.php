@@ -40,10 +40,22 @@ if (!function_exists('isValidNilaiAlphabet')) {
 if (!function_exists('konversiNilaiHuruf')) {
     function konversiNilaiHuruf($nilai, $settingNilai = null)
     {
-        if ($nilai === ' ') return ' ';
+        if ($nilai === ' ' || $nilai === null || $nilai === '') return ' ';
 
+        $skalaService = new \App\Libraries\SkalaNilaiService();
+
+        // 1. Jika objek $settingNilai membawa SkalaRules dari SkalaNilaiService
+        if ($settingNilai && !empty($settingNilai->NilaiAlphabet) && is_object($settingNilai->NilaiAlphabet) && !empty($settingNilai->NilaiAlphabet->SkalaRules)) {
+            $match = $skalaService->evaluateNilai((float)$nilai, $settingNilai->NilaiAlphabet->SkalaRules);
+            if ($match !== null) {
+                return (string)$match['Huruf'];
+            }
+            $last = end($settingNilai->NilaiAlphabet->SkalaRules);
+            return (string)($last['Huruf'] ?? 'E');
+        }
+
+        // 2. Fallback ke format legacy Nilai_Alphabet_Persamaan jika ada
         if ($settingNilai && isValidNilaiAlphabet($settingNilai) && !empty($settingNilai->NilaiAlphabet->Nilai_Alphabet_Persamaan)) {
-            // Handle both string and array types for Nilai_Alphabet_Persamaan
             $persamaanData = $settingNilai->NilaiAlphabet->Nilai_Alphabet_Persamaan;
             $nilaiArray = parseAlphabeticNilai($persamaanData);
 
@@ -52,15 +64,12 @@ if (!function_exists('konversiNilaiHuruf')) {
                     return $item['Label'];
                 }
             }
-            return 'E'; // Default jika tidak memenuhi kriteria
+            return 'E';
         }
 
-        // Default konversi jika tidak ada setting
-        if ($nilai >= 90) return 'A';
-        if ($nilai >= 80) return 'B';
-        if ($nilai >= 70) return 'C';
-        if ($nilai >= 60) return 'D';
-        return 'E';
+        // 3. Default terpusat: baca skala aktif dari tbl_skala_nilai_huruf untuk TPQ session
+        $idTpq = session()->get('IdTpq') ?: 'default';
+        return $skalaService->konversiKeHuruf((float)$nilai, $idTpq);
     }
 }
 
@@ -74,12 +83,21 @@ if (!function_exists('getAlphabetKelasSettings')) {
 
         if (isValidNilaiAlphabet($settingNilai)) {
             // Handle both string and array types for Nilai_Alphabet_Kelas
-            $kelasData = $settingNilai->NilaiAlphabet->Nilai_Alphabet_Kelas;
-            $kelasArray = is_array($kelasData) ? $kelasData : explode(',', (string)$kelasData);
+            $kelasData = $settingNilai->NilaiAlphabet->Nilai_Alphabet_Kelas ?? '';
+            $kelasArray = is_array($kelasData) ? $kelasData : array_map('trim', explode(',', (string)$kelasData));
 
-            if (in_array($idKelas, $kelasArray)) {
+            if (in_array((string)$idKelas, array_map('strval', $kelasArray), true)) {
                 $result['isAlphabetKelas'] = true;
-                $result['transformedNilai'] = parseAlphabeticNilai($settingNilai->NilaiAlphabet->Nilai_Alphabet_Persamaan);
+
+                // Prioritaskan aturan skala per kelas -> TPQ -> Default dari SkalaNilaiService
+                $idTpq = $settingNilai->NilaiAlphabet->IdTpq ?? (session()->get('IdTpq') ?: 'default');
+                $skalaService = new \App\Libraries\SkalaNilaiService();
+                $rules = $skalaService->getRules($idTpq, $idKelas);
+                if (!empty($rules)) {
+                    $result['transformedNilai'] = $skalaService->getDropdownOptions($rules);
+                } elseif (!empty($settingNilai->NilaiAlphabet->Nilai_Alphabet_Persamaan)) {
+                    $result['transformedNilai'] = parseAlphabeticNilai($settingNilai->NilaiAlphabet->Nilai_Alphabet_Persamaan);
+                }
             }
         }
 

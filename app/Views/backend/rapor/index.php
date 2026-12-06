@@ -490,6 +490,96 @@
                                             </a>
                                         <?php endif; ?>
                                     </div>
+                                    <?php
+                                    // Filter dan urutkan data santri kelas ini berdasarkan Rangking (selaras dengan halaman Rangking)
+                                    $kelasNilaiList = array_values(array_filter($nilai ?? [], static function ($row) use ($kelas) {
+                                        return isset($row->IdKelas) && $row->IdKelas == $kelas->IdKelas;
+                                    }));
+                                    usort($kelasNilaiList, static function ($a, $b) {
+                                        $rA = $a->Rangking ?? null;
+                                        $rB = $b->Rangking ?? null;
+                                        if ($rA === null && $rB === null) return 0;
+                                        if ($rA === null) return 1;
+                                        if ($rB === null) return -1;
+                                        return (int)$rA <=> (int)$rB;
+                                    });
+
+                                    $firstRowKelas = $kelasNilaiList[0] ?? null;
+                                    $tieConfig = is_object($firstRowKelas) ? ($firstRowKelas->TieConfig ?? ['aktif' => false]) : ['aktif' => false];
+                                    $tieMateriNames = is_object($firstRowKelas) ? ($firstRowKelas->TieMateriNames ?? []) : [];
+                                    $showMateriTie = !empty($tieConfig['aktif']) && !empty($tieConfig['nilai_materi']['aktif']) && !empty($tieConfig['nilai_materi']['materi_ids']);
+                                    $showAbsensiTie = !empty($tieConfig['aktif']) && !empty($tieConfig['absensi']['aktif']);
+
+                                    $kriteriaParts = ['Nilai Rata-Rata'];
+                                    if (!empty($tieConfig['aktif'])) {
+                                        foreach (($tieConfig['urutan_prioritas'] ?? []) as $blok) {
+                                            if ($blok === 'nilai_materi' && $showMateriTie) {
+                                                $mNames = array_map(static fn($id) => $tieMateriNames[$id] ?? $id, $tieConfig['nilai_materi']['materi_ids']);
+                                                $kriteriaParts[] = 'Materi (' . implode(' → ', $mNames) . ')';
+                                            } elseif ($blok === 'absensi' && $showAbsensiTie) {
+                                                $absUrutan = $tieConfig['absensi']['urutan'] ?? ['alfa_asc', 'hadir_desc'];
+                                                if (count($absUrutan) === 1 && $absUrutan[0] === 'hadir_desc') {
+                                                    $absOrder = 'Hanya Hadir terbanyak';
+                                                } elseif (count($absUrutan) === 1 && $absUrutan[0] === 'alfa_asc') {
+                                                    $absOrder = 'Hanya Alfa tersedikit';
+                                                } elseif (($absUrutan[0] ?? 'alfa_asc') === 'hadir_desc') {
+                                                    $absOrder = 'Hadir terbanyak → Alfa tersedikit';
+                                                } else {
+                                                    $absOrder = 'Alfa tersedikit → Hadir terbanyak';
+                                                }
+                                                $kriteriaParts[] = 'Absensi (' . $absOrder . ')';
+                                            }
+                                        }
+                                    }
+
+                                    $nilaiSamaMap = [];
+                                    $rankKembarMap = [];
+                                    foreach ($kelasNilaiList as $rowItem) {
+                                        $nAvg = (float)($rowItem->NilaiRataRata ?? 0);
+                                        $nRank = $rowItem->Rangking ?? null;
+                                        $nNama = $rowItem->NamaSantri ?? '-';
+                                        if ($nAvg > 0) {
+                                            $keyAvg = (string)$nAvg;
+                                            $nilaiSamaMap[$keyAvg]['avg'] = $nAvg;
+                                            $nilaiSamaMap[$keyAvg]['items'][] = ['nama' => $nNama, 'rank' => $nRank];
+                                        }
+                                        if (!empty($nRank)) {
+                                            $rankKembarMap[(int)$nRank][] = $nNama;
+                                        }
+                                    }
+                                    $nilaiSamaGroups = array_filter($nilaiSamaMap, static fn($g) => count($g['items']) > 1);
+                                    $rankKembarGroups = array_filter($rankKembarMap, static fn($names) => count($names) > 1);
+                                    ?>
+                                    <div class="alert alert-light border py-2 px-3 mb-2 text-sm">
+                                        <div>
+                                            <i class="fas fa-balance-scale text-primary mr-1"></i>
+                                            <strong>Kriteria Penentuan Rangking:</strong> <?= htmlspecialchars(implode(' → ', $kriteriaParts)) ?>
+                                            <span class="text-muted">(jika masih sama, rangking kembar)</span>
+                                        </div>
+                                        <?php if (!empty($nilaiSamaGroups)): ?>
+                                            <div class="mt-2 pt-2 border-top">
+                                                <i class="fas fa-exclamation-triangle text-warning mr-1"></i>
+                                                <strong>Terdeteksi <?= count($nilaiSamaGroups) ?> kelompok nilai rata-rata yang sama:</strong>
+                                                <ul class="mb-0 pl-4 mt-1">
+                                                    <?php foreach ($nilaiSamaGroups as $grp):
+                                                        $avgFormatted = number_format(round($grp['avg'], 1), 1, ',', '.');
+                                                        $santriLabels = array_map(
+                                                            static fn($it) => htmlspecialchars($it['nama']) . ' (Rank ' . ($it['rank'] ?? '-') . ')',
+                                                            $grp['items']
+                                                        );
+                                                    ?>
+                                                        <li>Nilai <strong><?= $avgFormatted ?></strong>: <?= implode(', ', $santriLabels) ?></li>
+                                                    <?php endforeach; ?>
+                                                </ul>
+                                                <?php if (!empty($rankKembarGroups)): ?>
+                                                    <small class="d-block text-danger mt-1">
+                                                        <i class="fas fa-info-circle mr-1"></i>
+                                                        Terdapat <strong><?= count($rankKembarGroups) ?> peringkat kembar</strong> (Rank <?= implode(', ', array_keys($rankKembarGroups)) ?>) yang perlu ditinjau guru secara manual.
+                                                    </small>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
                                     <table class="table table-bordered table-striped" id="tableSantri-<?= $kelas->IdKelas ?>">
                                         <thead>
                                             <tr>
@@ -505,16 +595,21 @@
                                                 <th>Nama Santri</th>
                                                 <th>Total Nilai</th>
                                                 <th>Nilai Rata-Rata</th>
+                                                <?php if ($showMateriTie): ?>
+                                                    <th>Nilai Pembanding</th>
+                                                <?php endif; ?>
+                                                <?php if ($showAbsensiTie): ?>
+                                                    <th>Absensi (H/A)</th>
+                                                <?php endif; ?>
                                                 <th>Rangking</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php
                                             $no = 1;
-                                            foreach ($nilai as $nilaiDetail) :
-                                                if ($nilaiDetail->IdKelas == $kelas->IdKelas) :
-                                                    $stNilai = $santriNilaiStatus[$nilaiDetail->IdSantri . '_' . $nilaiDetail->IdKelas] ?? ['total_materi' => 0, 'materi_terisi' => 0, 'complete' => false];
-                                                    $santriComplete = !empty($stNilai['complete']);
+                                            foreach ($kelasNilaiList as $nilaiDetail) :
+                                                $stNilai = $santriNilaiStatus[$nilaiDetail->IdSantri . '_' . $nilaiDetail->IdKelas] ?? ['total_materi' => 0, 'materi_terisi' => 0, 'complete' => false];
+                                                $santriComplete = !empty($stNilai['complete']);
                                             ?>
                                                     <tr>
                                                         <td class="text-center align-middle">
@@ -573,10 +668,45 @@
                                                         </td>
                                                         <td><?= number_format($nilaiDetail->TotalNilai, 0) ?></td>
                                                         <td><?= number_format($nilaiDetail->NilaiRataRata, 1) ?></td>
-                                                        <td><?= $nilaiDetail->Rangking ?></td>
+                                                        <?php if ($showMateriTie):
+                                                            $tieVals = $nilaiDetail->TieMateriValues ?? [];
+                                                        ?>
+                                                            <td>
+                                                                <?php foreach (($tieConfig['nilai_materi']['materi_ids'] ?? []) as $mId):
+                                                                    $mNama = $tieMateriNames[$mId] ?? $mId;
+                                                                    $mNil = $tieVals[$mId] ?? 0;
+                                                                ?>
+                                                                    <small class="d-block"><?= htmlspecialchars($mNama) ?>: <strong><?= number_format((float)$mNil, 0) ?></strong></small>
+                                                                <?php endforeach; ?>
+                                                            </td>
+                                                        <?php endif; ?>
+                                                        <?php if ($showAbsensiTie):
+                                                            $jHadir = (int)($nilaiDetail->JumlahHadir ?? 0);
+                                                            $jAlfa = (int)($nilaiDetail->JumlahAlfa ?? 0);
+                                                        ?>
+                                                            <td class="text-nowrap">
+                                                                <span class="badge badge-success"><?= $jHadir ?> Hadir</span>
+                                                                <span class="badge <?= $jAlfa > 0 ? 'badge-danger' : 'badge-secondary' ?>"><?= $jAlfa ?> Alfa</span>
+                                                            </td>
+                                                        <?php endif; ?>
+                                                        <td class="text-center">
+                                                            <?php
+                                                            $rkVal = $nilaiDetail->Rangking ?? null;
+                                                            if ($rkVal == 1) {
+                                                                echo '<span class="badge badge-warning px-2 py-1" style="font-size:0.9rem;">1</span>';
+                                                            } elseif ($rkVal == 2) {
+                                                                echo '<span class="badge badge-secondary px-2 py-1" style="font-size:0.9rem;">2</span>';
+                                                            } elseif ($rkVal == 3) {
+                                                                echo '<span class="badge badge-info px-2 py-1" style="font-size:0.9rem;">3</span>';
+                                                            } elseif (!empty($rkVal)) {
+                                                                echo '<span class="badge badge-light border px-2 py-1" style="font-size:0.85rem;">' . (int)$rkVal . '</span>';
+                                                            } else {
+                                                                echo '-';
+                                                            }
+                                                            ?>
+                                                        </td>
                                                     </tr>
                                             <?php
-                                                endif;
                                             endforeach;
                                             ?>
                                         </tbody>

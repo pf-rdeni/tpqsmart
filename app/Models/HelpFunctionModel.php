@@ -1239,6 +1239,13 @@ class HelpFunctionModel extends Model
                     $result[$setting['SettingKey']] = $this->convertSettingValue($setting['SettingValue'], $setting['SettingType']);
                 }
 
+                // Sertakan aturan skala terpadu dari tbl_skala_nilai_huruf
+                $skalaService = new \App\Libraries\SkalaNilaiService($this->db);
+                $skalaRules = $skalaService->getRules($IdTpq);
+                $result['IdTpq'] = $IdTpq;
+                $result['SkalaRules'] = $skalaRules;
+                $result['DropdownOptions'] = $skalaService->getDropdownOptions($skalaRules);
+
                 log_message('info', "getNilaiAlphabetSettings END - Returning object with " . count($result) . " settings");
                 return (object)$result;
             }

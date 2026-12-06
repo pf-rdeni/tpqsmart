@@ -343,6 +343,9 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('rapor/updateKriteriaCatatanRapor/(:num)', 'Rapor::updateKriteriaCatatanRapor/$1');
     $routes->post('rapor/deleteKriteriaCatatanRapor/(:num)', 'Rapor::deleteKriteriaCatatanRapor/$1');
     $routes->post('rapor/duplicateKriteriaCatatanRapor', 'Rapor::duplicateKriteriaCatatanRapor');
+    $routes->post('rapor/saveSkalaNilaiHuruf', 'Rapor::saveSkalaNilaiHuruf');
+    $routes->post('rapor/saveInputHurufSettings', 'Rapor::saveInputHurufSettings');
+    $routes->post('rapor/duplicateSkalaFromDefault', 'Rapor::duplicateSkalaFromDefault');
 
     // Routes untuk Catatan dan Absensi Rapor
     $routes->post('rapor/getCatatanAbsensi', 'Rapor::getCatatanAbsensi');

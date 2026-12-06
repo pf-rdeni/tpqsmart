@@ -72,22 +72,35 @@
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">Kriteria Catatan Raport</h3>
-                    <div class="card-tools">
+            <div class="card card-primary card-outline card-outline-tabs">
+                <div class="card-header p-0 border-bottom-0 d-flex flex-wrap justify-content-between align-items-center">
+                    <ul class="nav nav-tabs" id="skalaCatatanTabs" role="tablist">
+                        <li class="nav-item">
+                            <a class="nav-link active" id="tab-skala-link" data-toggle="pill" href="#tab-skala" role="tab">
+                                <i class="fas fa-sliders-h mr-1"></i> 1. Skala Nilai &amp; Huruf
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="tab-input-link" data-toggle="pill" href="#tab-input-huruf" role="tab">
+                                <i class="fas fa-keyboard mr-1"></i> 2. Input Nilai Cepat (Huruf)
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="tab-catatan-link" data-toggle="pill" href="#tab-catatan" role="tab">
+                                <i class="fas fa-clipboard-list mr-1"></i> 3. Template Catatan per Huruf
+                                <?php if (!empty($missingCatatanHuruf)): ?>
+                                    <span class="badge badge-warning ml-1"><?= count($missingCatatanHuruf) ?></span>
+                                <?php endif; ?>
+                            </a>
+                        </li>
+                    </ul>
+                    <div class="px-3 py-2 ml-auto">
                         <?php
-                        // Cek apakah user adalah admin (IdTpq = 0 atau empty, atau dari session)
                         $isAdminUser = ($isAdmin ?? false) || ($isOperator ?? false) || ($currentIdTpq === '0' || $currentIdTpq === 0 || empty($currentIdTpq));
+                        $canEditSkalaFlag = !empty($canEditSkala);
                         ?>
-                        <?php if ($isAdminUser) : ?>
-                            <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalAddKriteria">
-                                <i class="fas fa-plus"></i> Tambah Baru
-                            </button>
-                        <?php else : ?>
-                            <span class="badge badge-info">
-                                <i class="fas fa-info-circle"></i> Gunakan tombol duplikasi untuk menerapkan konfigurasi ke TPQ/Kelas Anda
-                            </span>
+                        <?php if (!$canEditSkalaFlag): ?>
+                            <span class="badge badge-secondary"><i class="fas fa-lock mr-1"></i> Skala: Mode Lihat Saja (Read-Only)</span>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -97,6 +110,228 @@
                             <?= session()->getFlashdata('message') ?>
                         </div>
                     <?php endif; ?>
+
+                    <div class="tab-content" id="skalaCatatanTabContent">
+                        <!-- ==================== TAB 1: SKALA NILAI & HURUF ==================== -->
+                        <div class="tab-pane fade show active" id="tab-skala" role="tabpanel">
+                            <?php
+                            if ($skalaTpq === 'default') {
+                                $skalaScopeLabel = 'Template Default';
+                            } else {
+                                $namaTpqFound = '';
+                                foreach (($listTpq ?? []) as $tpqItem) {
+                                    $tId = is_array($tpqItem) ? ($tpqItem['IdTpq'] ?? '') : ($tpqItem->IdTpq ?? '');
+                                    if ((string)$tId === (string)$skalaTpq) {
+                                        $namaTpqFound = is_array($tpqItem) ? ($tpqItem['NamaTpq'] ?? '') : ($tpqItem->NamaTpq ?? '');
+                                        break;
+                                    }
+                                }
+                                $skalaScopeLabel = $namaTpqFound !== ''
+                                    ? ($namaTpqFound . ' (' . $skalaTpq . ')')
+                                    : ('TPQ ' . $skalaTpq);
+                            }
+                            if (!empty($skalaKelas)) {
+                                $namaKelasFound = $skalaKelas;
+                                foreach (($allKelasTpq ?? $listKelas ?? []) as $klsItem) {
+                                    $kId = is_array($klsItem) ? ($klsItem['IdKelas'] ?? '') : ($klsItem->IdKelas ?? '');
+                                    if ((string)$kId === (string)$skalaKelas) {
+                                        $namaKelasFound = is_array($klsItem) ? ($klsItem['NamaKelas'] ?? $skalaKelas) : ($klsItem->NamaKelas ?? $skalaKelas);
+                                        break;
+                                    }
+                                }
+                                $skalaScopeLabel .= ' / Kelas ' . $namaKelasFound;
+                            }
+                            $canEditThisSkala = $canEditSkalaFlag && ($skalaTpq !== 'default' || ($isAdmin ?? false));
+                            ?>
+                            <div class="alert <?= $isSkalaExact ? 'alert-light border' : 'alert-info' ?> py-2 px-3 mb-3 text-sm">
+                                <i class="fas fa-layer-group mr-1 text-primary"></i>
+                                <?php if ($isSkalaExact): ?>
+                                    <strong>Cakupan Skala Aktif:</strong> <?= esc($skalaScopeLabel) ?>
+                                    <span class="badge badge-success ml-1">Skala Khusus Tersimpan</span>
+                                <?php else: ?>
+                                    <strong>Cakupan Skala Aktif:</strong> <?= !empty($skalaKelas) ? 'Mengacu ke Skala TPQ / Template Default' : 'Template Default' ?>
+                                    <span class="ml-1">(<strong><?= esc($skalaScopeLabel) ?></strong> belum memiliki skala khusus, sehingga masih mengacu ke aturan induk/default. Klik <strong>Simpan Skala &amp; Batas Input</strong> untuk menyimpan aturan khusus cakupan ini.)</span>
+                                <?php endif; ?>
+                            </div>
+
+                            <!-- Batas Input Min/Max + Preset -->
+                            <div class="row align-items-end mb-3">
+                                <div class="col-md-2 col-6 mb-2">
+                                    <label class="text-sm font-weight-bold" for="skalaMinInput">Batas Nilai Min (Input):</label>
+                                    <input type="number" class="form-control form-control-sm" id="skalaMinInput" value="<?= (int)($settingMin ?? 0) ?>" min="0" max="99" <?= $canEditThisSkala ? '' : 'disabled' ?>>
+                                </div>
+                                <div class="col-md-2 col-6 mb-2">
+                                    <label class="text-sm font-weight-bold" for="skalaMaxInput">Batas Nilai Max (Input):</label>
+                                    <input type="number" class="form-control form-control-sm" id="skalaMaxInput" value="<?= (int)($settingMax ?? 100) ?>" min="1" max="100" <?= $canEditThisSkala ? '' : 'disabled' ?>>
+                                </div>
+                                <div class="col-md-8 mb-2">
+                                    <?php if ($canEditThisSkala): ?>
+                                        <label class="text-sm font-weight-bold d-block">Preset Cepat:</label>
+                                        <div class="btn-group btn-group-sm flex-wrap" role="group">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="applyPresetStandar()"><i class="fas fa-magic mr-1"></i> Standar (90/80/70/60 + E)</button>
+                                            <button type="button" class="btn btn-outline-info" onclick="applyPresetKkm()"><i class="fas fa-calculator mr-1"></i> Hitung Otomatis dari KKM</button>
+                                            <?php if ($skalaTpq !== 'default'): ?>
+                                                <button type="button" class="btn btn-outline-primary" onclick="salinSkalaDariDefault()"><i class="fas fa-copy mr-1"></i> Salin dari Default</button>
+                                            <?php endif; ?>
+                                            <button type="button" class="btn btn-outline-success" onclick="tambahBarisSkala()"><i class="fas fa-plus mr-1"></i> Tambah Baris Huruf</button>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered mb-2" id="tableSkalaEditor">
+                                    <thead class="thead-light">
+                                        <tr>
+                                            <th width="5%" class="text-center">#</th>
+                                            <th width="11%">Huruf</th>
+                                            <th width="16%">Predikat</th>
+                                            <th width="19%">Batas Bawah</th>
+                                            <th width="19%">Batas Atas</th>
+                                            <th width="12%">Nilai Input Cepat</th>
+                                            <th width="18%">Arti (Otomatis)</th>
+                                            <?php if ($canEditThisSkala): ?>
+                                                <th width="10%" class="text-center">Aksi</th>
+                                            <?php endif; ?>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodySkalaEditor"></tbody>
+                                </table>
+                            </div>
+
+                            <div id="skalaValidationBox" class="mb-3" style="display: none;"></div>
+
+                            <!-- Uji Angka & Pratinjau Dropdown Input Cepat -->
+                            <div class="row mt-3">
+                                <div class="col-md-7 mb-2">
+                                    <div class="card border shadow-none mb-0">
+                                        <div class="card-body py-2 px-3">
+                                            <label class="text-sm font-weight-bold mb-1"><i class="fas fa-flask text-warning mr-1"></i> Uji Angka Live:</label>
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" step="0.1" class="form-control" id="inputUjiSkala" value="75.5" placeholder="Ketik nilai (misal 75, 75.5, 80)">
+                                                <div class="input-group-append">
+                                                    <span class="input-group-text bg-white" id="outputUjiSkala">-</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-5 mb-2">
+                                    <div class="card border shadow-none mb-0">
+                                        <div class="card-body py-2 px-3">
+                                            <label class="text-sm font-weight-bold mb-1"><i class="fas fa-caret-square-down text-info mr-1"></i> Pratinjau Dropdown Input Cepat:</label>
+                                            <select class="form-control form-control-sm" id="previewDropdownCepat"></select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <?php if ($canEditThisSkala): ?>
+                                <div class="mt-3 text-right">
+                                    <button type="button" class="btn btn-primary font-weight-bold" id="btnSimpanSkala" onclick="simpanSkalaNilaiHuruf()">
+                                        <i class="fas fa-save mr-1"></i> Simpan Skala &amp; Batas Input
+                                    </button>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- ==================== TAB 2: INPUT NILAI CEPAT & BATAS MIN/MAX ==================== -->
+                        <div class="tab-pane fade" id="tab-input-huruf" role="tabpanel">
+                            <?php if ($skalaTpq === 'default'): ?>
+                                <div class="alert alert-warning text-sm">
+                                    <i class="fas fa-info-circle mr-1"></i> Pilih TPQ spesifik pada filter di Tab 3 (Template Catatan) untuk mengatur kelas pemakai input huruf TPQ tertentu, atau atur template default di bawah ini.
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="card border shadow-none mb-3">
+                                <div class="card-header bg-light py-2">
+                                    <strong><i class="fas fa-toggle-on mr-1 text-primary"></i> Mode Input Nilai Cepat (Huruf)</strong>
+                                </div>
+                                <div class="card-body">
+                                    <div class="custom-control custom-switch mb-2">
+                                        <input type="checkbox" class="custom-control-input" id="chkInputHurufAktif" <?= !empty($settingAlphabetOn) ? 'checked' : '' ?> <?= $canEditSkalaFlag ? '' : 'disabled' ?>>
+                                        <label class="custom-control-label font-weight-bold" for="chkInputHurufAktif">
+                                            Aktifkan Input Nilai Berupa Huruf (<code>Nilai_Alphabet</code>)
+                                        </label>
+                                    </div>
+                                    <p class="text-xs text-muted mb-3">
+                                        Jika diaktifkan, guru pada kelas yang dipilih di bawah akan menginput nilai menggunakan <strong>dropdown huruf</strong> (misal <code>A (90)</code>) agar lebih cepat, bukan mengetik angka satu per satu. Nilai yang tersimpan ke database tetap berupa angka sesuai kolom <strong>Nilai Input Cepat</strong> pada <strong>Tab 1</strong>.
+                                    </p>
+
+                                    <div id="boxAlphabetOffInfo" class="alert alert-secondary py-2 px-3 mb-3 text-xs" style="<?= !empty($settingAlphabetOn) ? 'display:none;' : '' ?>">
+                                        <i class="fas fa-keyboard mr-1"></i>
+                                        Saat ini mode input huruf <strong>nonaktif</strong>. Seluruh kelas menggunakan input nilai angka numerik biasa (mengikuti batas Min–Max pada Tab 1).
+                                    </div>
+
+                                    <div id="boxAlphabetKelasSelect" style="<?= !empty($settingAlphabetOn) ? '' : 'display:none;' ?>">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-1">
+                                            <label class="text-sm font-weight-bold mb-0">Pilih Kelas yang Memakai Input Huruf (<code>Nilai_Alphabet_Kelas</code>):</label>
+                                            <?php if ($canEditSkalaFlag && !empty($allKelasTpq)): ?>
+                                                <div class="btn-group btn-group-xs">
+                                                    <button type="button" class="btn btn-outline-primary btn-xs" onclick="$('.chk-alphabet-kelas').prop('checked', true)">Pilih Semua</button>
+                                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="$('.chk-alphabet-kelas').prop('checked', false)">Kosongkan</button>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+                                        <small class="text-muted d-block mb-2">
+                                            Kelas yang <strong>dicentang</strong> memakai dropdown huruf di Input Nilai dan menampilkan huruf pada Detail Nilai/Export; kelas yang tidak dicentang tetap memakai angka biasa.
+                                        </small>
+                                        <div class="border rounded p-2 mb-3" style="max-height: 220px; overflow-y: auto;">
+                                            <?php if (empty($allKelasTpq)): ?>
+                                                <small class="text-muted">Tidak ada daftar kelas tersedia.</small>
+                                            <?php else: ?>
+                                                <?php foreach ($allKelasTpq as $ak):
+                                                    $chkK = in_array((string)$ak['IdKelas'], $settingAlphabetKelas ?? [], true) ? 'checked' : '';
+                                                ?>
+                                                    <div class="custom-control custom-checkbox mb-1">
+                                                        <input type="checkbox" class="custom-control-input chk-alphabet-kelas" id="chkAlphKls_<?= (int)$ak['IdKelas'] ?>" value="<?= (int)$ak['IdKelas'] ?>" <?= $chkK ?> <?= $canEditSkalaFlag ? '' : 'disabled' ?>>
+                                                        <label class="custom-control-label text-sm" for="chkAlphKls_<?= (int)$ak['IdKelas'] ?>">
+                                                            <?= esc($ak['NamaKelas']) ?>
+                                                        </label>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+
+                                    <div class="alert alert-info py-2 px-3 mb-0 text-xs">
+                                        <i class="fas fa-info-circle mr-1"></i>
+                                        <strong>Alur Terpadu:</strong> Rentang nilai, batas input <code>Min</code>/<code>Max</code>, dan angka yang tersimpan saat guru memilih huruf seluruhnya diatur pada <strong>Tab 1 (Skala Nilai &amp; Huruf)</strong>.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <?php if ($canEditSkalaFlag): ?>
+                                <div class="text-right">
+                                    <button type="button" class="btn btn-primary font-weight-bold" id="btnSimpanInputHuruf" onclick="simpanPengaturanInputHuruf()">
+                                        <i class="fas fa-save mr-1"></i> Simpan Pengaturan Input Cepat
+                                    </button>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- ==================== TAB 3: TEMPLATE CATATAN PER HURUF ==================== -->
+                        <div class="tab-pane fade" id="tab-catatan" role="tabpanel">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h5 class="mb-0 font-weight-bold">Template Catatan Raport per Huruf</h5>
+                                <?php if ($isAdminUser) : ?>
+                                    <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalAddKriteria">
+                                        <i class="fas fa-plus"></i> Tambah Baru
+                                    </button>
+                                <?php else : ?>
+                                    <span class="badge badge-info">
+                                        <i class="fas fa-info-circle"></i> Gunakan tombol duplikasi untuk menerapkan konfigurasi ke TPQ/Kelas Anda
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+
+                            <?php if (!empty($missingCatatanHuruf)): ?>
+                                <div class="alert alert-warning py-2 px-3 text-sm">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i>
+                                    <strong>Peringatan:</strong> Huruf berikut pada skala aktif belum memiliki template catatan:
+                                    <strong><?= esc(implode(', ', $missingCatatanHuruf)) ?></strong>.
+                                </div>
+                            <?php endif; ?>
 
                     <!-- Filter Section -->
                     <div class="row mb-3">
@@ -162,8 +397,7 @@
                             <tr>
                                 <th>No</th>
                                 <th>Nilai Huruf</th>
-                                <th>Nilai Min</th>
-                                <th>Nilai Max</th>
+                                <th>Rentang Nilai (dari Skala)</th>
                                 <th>ID TPQ</th>
                                 <th>Tahun Ajaran</th>
                                 <th>Kelas</th>
@@ -175,12 +409,16 @@
                         <tbody>
                             <?php $i = 1; ?>
                             <?php if (!empty($catatanList)) : ?>
-                                <?php foreach ($catatanList as $catatan) : ?>
+                                <?php foreach ($catatanList as $catatan) :
+                                    $ruleRef = $skalaHurufMap[$catatan['NilaiHuruf']] ?? null;
+                                    $rentangBadge = $ruleRef
+                                        ? ($ruleRef['MinOp'] . ' ' . (float)$ruleRef['NilaiMin'] . ' s/d ' . $ruleRef['MaxOp'] . ' ' . (float)$ruleRef['NilaiMax'])
+                                        : 'Tidak ada di skala aktif';
+                                ?>
                                     <tr>
                                         <td><?= $i++ ?></td>
-                                        <td><span class="badge badge-primary"><?= $catatan['NilaiHuruf'] ?></span></td>
-                                        <td><?= $catatan['NilaiMin'] ?? '-' ?></td>
-                                        <td><?= $catatan['NilaiMax'] ?? '-' ?></td>
+                                        <td><span class="badge badge-primary"><?= esc($catatan['NilaiHuruf']) ?></span></td>
+                                        <td><span class="badge <?= $ruleRef ? 'badge-light border' : 'badge-warning' ?>"><?= esc($rentangBadge) ?></span></td>
                                         <td><?= $catatan['IdTpq'] ?></td>
                                         <td><?= $catatan['IdTahunAjaran'] ? convertTahunAjaran($catatan['IdTahunAjaran']) : 'Semua' ?></td>
                                         <td><?= $catatan['NamaKelas'] ?? ($catatan['IdKelas'] ? $catatan['IdKelas'] : 'Semua') ?></td>
@@ -246,11 +484,13 @@
                                 <?php endforeach; ?>
                             <?php else : ?>
                                 <tr>
-                                    <td colspan="10" class="text-center">Tidak ada data kriteria catatan raport</td>
+                                    <td colspan="9" class="text-center">Tidak ada data kriteria catatan raport</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
+                        </div><!-- /#tab-catatan -->
+                    </div><!-- /.tab-content -->
                 </div>
             </div>
         </div>
@@ -273,25 +513,13 @@
                         <label for="addNilaiHuruf">Nilai Huruf <span class="text-danger">*</span></label>
                         <select class="form-control" id="addNilaiHuruf" name="NilaiHuruf" required>
                             <option value="">-- Pilih Nilai Huruf --</option>
-                            <option value="A">A</option>
-                            <option value="B">B</option>
-                            <option value="C">C</option>
-                            <option value="D">D</option>
+                            <?php foreach (($skalaRules ?? []) as $sr): ?>
+                                <option value="<?= esc($sr['Huruf']) ?>">
+                                    <?= esc($sr['Huruf']) ?> (<?= esc($sr['MinOp']) ?> <?= (float)$sr['NilaiMin'] ?> s/d <?= esc($sr['MaxOp']) ?> <?= (float)$sr['NilaiMax'] ?>)
+                                </option>
+                            <?php endforeach; ?>
                         </select>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="addNilaiMin">Nilai Minimum</label>
-                                <input type="number" step="0.01" class="form-control" id="addNilaiMin" name="NilaiMin" placeholder="0.00">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="addNilaiMax">Nilai Maksimum</label>
-                                <input type="number" step="0.01" class="form-control" id="addNilaiMax" name="NilaiMax" placeholder="100.00">
-                            </div>
-                        </div>
+                        <small class="form-text text-muted">Rentang nilai otomatis mengikuti Skala Nilai Huruf pada Tab 1.</small>
                     </div>
                     <div class="form-group">
                         <label for="addCatatan">Catatan <span class="text-danger">*</span></label>
@@ -369,25 +597,13 @@
                     <div class="form-group">
                         <label for="editNilaiHuruf">Nilai Huruf <span class="text-danger">*</span></label>
                         <select class="form-control" id="editNilaiHuruf" name="NilaiHuruf" required>
-                            <option value="A">A</option>
-                            <option value="B">B</option>
-                            <option value="C">C</option>
-                            <option value="D">D</option>
+                            <?php foreach (($skalaRules ?? []) as $sr): ?>
+                                <option value="<?= esc($sr['Huruf']) ?>">
+                                    <?= esc($sr['Huruf']) ?> (<?= esc($sr['MinOp']) ?> <?= (float)$sr['NilaiMin'] ?> s/d <?= esc($sr['MaxOp']) ?> <?= (float)$sr['NilaiMax'] ?>)
+                                </option>
+                            <?php endforeach; ?>
                         </select>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="editNilaiMin">Nilai Minimum</label>
-                                <input type="number" step="0.01" class="form-control" id="editNilaiMin" name="NilaiMin">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="editNilaiMax">Nilai Maksimum</label>
-                                <input type="number" step="0.01" class="form-control" id="editNilaiMax" name="NilaiMax">
-                            </div>
-                        </div>
+                        <small class="form-text text-muted">Rentang nilai otomatis mengikuti Skala Nilai Huruf pada Tab 1.</small>
                     </div>
                     <div class="form-group">
                         <label for="editCatatan">Catatan <span class="text-danger">*</span></label>
@@ -495,25 +711,13 @@
                     <div class="form-group">
                         <label for="duplicateNilaiHuruf">Nilai Huruf <span class="text-danger">*</span></label>
                         <select class="form-control" id="duplicateNilaiHuruf" name="NilaiHuruf" required>
-                            <option value="A">A</option>
-                            <option value="B">B</option>
-                            <option value="C">C</option>
-                            <option value="D">D</option>
+                            <?php foreach (($skalaRules ?? []) as $sr): ?>
+                                <option value="<?= esc($sr['Huruf']) ?>">
+                                    <?= esc($sr['Huruf']) ?> (<?= esc($sr['MinOp']) ?> <?= (float)$sr['NilaiMin'] ?> s/d <?= esc($sr['MaxOp']) ?> <?= (float)$sr['NilaiMax'] ?>)
+                                </option>
+                            <?php endforeach; ?>
                         </select>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="duplicateNilaiMin">Nilai Minimum</label>
-                                <input type="number" step="0.01" class="form-control" id="duplicateNilaiMin" name="NilaiMin">
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="duplicateNilaiMax">Nilai Maksimum</label>
-                                <input type="number" step="0.01" class="form-control" id="duplicateNilaiMax" name="NilaiMax">
-                            </div>
-                        </div>
+                        <small class="form-text text-muted">Rentang nilai otomatis mengikuti Skala Nilai Huruf pada Tab 1.</small>
                     </div>
                     <div class="form-group">
                         <label for="duplicateCatatan">Catatan <span class="text-danger">*</span></label>
@@ -833,6 +1037,334 @@
             });
         });
     });
+
+    // ==================== SKALA NILAI HURUF TERPADU JS ====================
+    const SKALA_TPQ = <?= json_encode((string)($skalaTpq ?? 'default')) ?>;
+    const SKALA_KELAS = <?= json_encode($skalaKelas ?? null) ?>;
+    const CAN_EDIT_SKALA = <?= !empty($canEditThisSkala) ? 'true' : 'false' ?>;
+    let skalaRowsState = <?= json_encode(array_values($skalaRules ?? [])) ?>;
+
+    function escSkala(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function matchesSkalaRuleJs(val, r) {
+        const min = parseFloat(r.NilaiMin);
+        const max = parseFloat(r.NilaiMax);
+        const passMin = (r.MinOp === '>') ? (val > min) : (val >= min);
+        const passMax = (r.MaxOp === '<') ? (val < max) : (val <= max);
+        return passMin && passMax;
+    }
+
+    function buildArtiText(r) {
+        const minKata = (r.MinOp === '>') ? 'lebih dari' : 'mulai';
+        const maxKata = (r.MaxOp === '<') ? 'kurang dari' : 'sampai';
+        return `${minKata} ${r.NilaiMin} ${maxKata} ${r.NilaiMax} &rarr; tersimpan <strong>${r.NilaiInput}</strong>`;
+    }
+
+    function renderSkalaTable() {
+        const tbody = $('#tbodySkalaEditor');
+        tbody.empty();
+
+        skalaRowsState.forEach(function(r, idx) {
+            const dis = CAN_EDIT_SKALA ? '' : 'disabled';
+            tbody.append(`
+                <tr data-idx="${idx}">
+                    <td class="text-center align-middle">${idx + 1}</td>
+                    <td><input type="text" class="form-control form-control-sm skala-inp" data-field="Huruf" value="${escSkala(r.Huruf)}" maxlength="10" ${dis}></td>
+                    <td><input type="text" class="form-control form-control-sm skala-inp" data-field="Predikat" value="${escSkala(r.Predikat || '')}" ${dis}></td>
+                    <td>
+                        <div class="input-group input-group-sm">
+                            <select class="form-control skala-inp" data-field="MinOp" style="max-width: 58px;" ${dis}>
+                                <option value=">=" ${r.MinOp === '>=' ? 'selected' : ''}>&ge;</option>
+                                <option value=">" ${r.MinOp === '>' ? 'selected' : ''}>&gt;</option>
+                            </select>
+                            <input type="number" step="0.01" class="form-control skala-inp" data-field="NilaiMin" value="${r.NilaiMin}" ${dis}>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="input-group input-group-sm">
+                            <select class="form-control skala-inp" data-field="MaxOp" style="max-width: 58px;" ${dis}>
+                                <option value="<=" ${r.MaxOp === '<=' ? 'selected' : ''}>&le;</option>
+                                <option value="<" ${r.MaxOp === '<' ? 'selected' : ''}>&lt;</option>
+                            </select>
+                            <input type="number" step="0.01" class="form-control skala-inp" data-field="NilaiMax" value="${r.NilaiMax}" ${dis}>
+                        </div>
+                    </td>
+                    <td><input type="number" step="1" class="form-control form-control-sm skala-inp" data-field="NilaiInput" value="${r.NilaiInput}" ${dis}></td>
+                    <td class="align-middle text-xs">${buildArtiText(r)}</td>
+                    ${CAN_EDIT_SKALA ? `
+                        <td class="text-center align-middle text-nowrap">
+                            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="moveSkalaRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
+                            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="moveSkalaRow(${idx}, 1)" ${idx === skalaRowsState.length - 1 ? 'disabled' : ''}><i class="fas fa-arrow-down"></i></button>
+                            <button type="button" class="btn btn-xs btn-outline-danger" onclick="hapusBarisSkala(${idx})"><i class="fas fa-trash"></i></button>
+                        </td>
+                    ` : ''}
+                </tr>
+            `);
+        });
+
+        validateAndRefreshSkalaPreview();
+    }
+
+    function validateSkalaJs() {
+        const errors = [];
+        const maxBound = parseFloat($('#skalaMaxInput').val() || 100);
+        const minBound = parseFloat($('#skalaMinInput').val() || 0);
+
+        if (isNaN(minBound) || isNaN(maxBound) || minBound < 0 || minBound >= maxBound) {
+            errors.push('Batas Nilai Min harus >= 0 dan lebih kecil dari Batas Nilai Max.');
+        }
+
+        if (!skalaRowsState.length) {
+            errors.push('Minimal harus ada 1 baris huruf.');
+            return errors;
+        }
+
+        const seen = new Set();
+        skalaRowsState.forEach(function(r, idx) {
+            const no = idx + 1;
+            const h = String(r.Huruf || '').trim();
+            const min = parseFloat(r.NilaiMin);
+            const max = parseFloat(r.NilaiMax);
+            const ni = parseFloat(r.NilaiInput);
+
+            if (!h) errors.push(`Baris ${no}: Huruf wajib diisi.`);
+            else if (seen.has(h.toLowerCase())) errors.push(`Baris ${no}: Huruf '${h}' duplikat.`);
+            seen.add(h.toLowerCase());
+
+            if (isNaN(min) || isNaN(max) || min > max || (min === max && (r.MinOp === '>' || r.MaxOp === '<'))) {
+                errors.push(`Baris ${no} (${h}): Batas Bawah tidak valid terhadap Batas Atas.`);
+            }
+            if (isNaN(ni) || !Number.isInteger(ni)) {
+                errors.push(`Baris ${no} (${h}): Nilai Input Cepat harus bilangan bulat.`);
+            } else if (!matchesSkalaRuleJs(ni, r)) {
+                errors.push(`Baris ${no} (${h}): Nilai Input Cepat (${ni}) di luar rentang ${r.MinOp} ${min} s/d ${r.MaxOp} ${max}.`);
+            }
+        });
+
+        if (errors.length) return errors;
+
+        // Uji celah dan tumpang tindih dari 0 sampai maxBound
+        const pts = new Set([0, maxBound]);
+        skalaRowsState.forEach(r => {
+            const mn = parseFloat(r.NilaiMin);
+            const mx = parseFloat(r.NilaiMax);
+            if (mn >= 0 && mn <= maxBound) pts.add(mn);
+            if (mx >= 0 && mx <= maxBound) pts.add(mx);
+        });
+        const sortedPts = Array.from(pts).sort((a, b) => a - b);
+        const testVals = [];
+        for (let i = 0; i < sortedPts.length; i++) {
+            testVals.push(sortedPts[i]);
+            if (i + 1 < sortedPts.length) testVals.push((sortedPts[i] + sortedPts[i + 1]) / 2);
+        }
+
+        const gaps = [];
+        const overlaps = new Set();
+        testVals.forEach(v => {
+            const matched = skalaRowsState.filter(r => matchesSkalaRuleJs(v, r)).map(r => r.Huruf);
+            if (matched.length > 1) overlaps.add(`Nilai ${v} bentrok antara: ${matched.join(', ')}`);
+            else if (matched.length === 0) gaps.push(v);
+        });
+
+        overlaps.forEach(msg => errors.push(msg));
+        if (gaps.length) {
+            errors.push(`Terdapat celah (gap) rentang 0 s/d ${maxBound} (contoh nilai: ${gaps.slice(0, 4).join(', ')}). Huruf terendah wajib menutup sampai 0 dan tertinggi sampai ${maxBound}.`);
+        }
+
+        return errors;
+    }
+
+    function validateAndRefreshSkalaPreview() {
+        const errors = validateSkalaJs();
+        const vBox = $('#skalaValidationBox');
+        if (errors.length) {
+            vBox.html(`<div class="alert alert-danger py-2 px-3 mb-0 text-xs"><strong><i class="fas fa-ban mr-1"></i> Tidak bisa disimpan sebelum diperbaiki:</strong><ul class="mb-0 pl-3 mt-1">${errors.map(e => `<li>${escSkala(e)}</li>`).join('')}</ul></div>`).show();
+            $('#btnSimpanSkala').prop('disabled', true);
+        } else {
+            vBox.html(`<div class="alert alert-success py-1 px-3 mb-0 text-xs"><i class="fas fa-check-circle mr-1"></i> Valid! Rentang menutup penuh 0 s/d ${$('#skalaMaxInput').val()} tanpa celah maupun tumpang tindih.</div>`).show();
+            $('#btnSimpanSkala').prop('disabled', false);
+        }
+
+        // Update dropdown pratinjau
+        const dd = $('#previewDropdownCepat');
+        dd.empty().append('<option value="0">-- Pilih Nilai --</option>');
+        skalaRowsState.forEach(r => {
+            dd.append(`<option value="${r.NilaiInput}">${escSkala(r.Huruf)} (${r.NilaiInput})</option>`);
+        });
+
+        updateUjiAngkaSkala();
+    }
+
+    function updateUjiAngkaSkala() {
+        const val = parseFloat($('#inputUjiSkala').val());
+        if (isNaN(val)) {
+            $('#outputUjiSkala').html('-');
+            return;
+        }
+        const match = skalaRowsState.find(r => matchesSkalaRuleJs(val, r));
+        if (match) {
+            $('#outputUjiSkala').html(`<strong class="text-primary">${escSkala(match.Huruf)}</strong> <span class="text-muted ml-1">(${escSkala(match.Predikat || '-')})</span>`);
+        } else {
+            $('#outputUjiSkala').html('<span class="text-danger">Tidak masuk rentang</span>');
+        }
+    }
+
+    function tambahBarisSkala() {
+        skalaRowsState.push({ Huruf: '', Predikat: '', NilaiMin: 0, MinOp: '>=', NilaiMax: 0, MaxOp: '<', NilaiInput: 0 });
+        renderSkalaTable();
+    }
+
+    function hapusBarisSkala(idx) {
+        skalaRowsState.splice(idx, 1);
+        renderSkalaTable();
+    }
+
+    function moveSkalaRow(idx, dir) {
+        const t = idx + dir;
+        if (t < 0 || t >= skalaRowsState.length) return;
+        const tmp = skalaRowsState[idx];
+        skalaRowsState[idx] = skalaRowsState[t];
+        skalaRowsState[t] = tmp;
+        renderSkalaTable();
+    }
+
+    function applyPresetStandar() {
+        const mx = parseInt($('#skalaMaxInput').val() || 100, 10);
+        skalaRowsState = [
+            { Huruf: 'A', Predikat: 'Sangat Baik',     NilaiMin: 90, MinOp: '>=', NilaiMax: mx,  MaxOp: '<=', NilaiInput: 90 },
+            { Huruf: 'B', Predikat: 'Baik',            NilaiMin: 80, MinOp: '>=', NilaiMax: 90,  MaxOp: '<',  NilaiInput: 80 },
+            { Huruf: 'C', Predikat: 'Cukup',           NilaiMin: 70, MinOp: '>=', NilaiMax: 80,  MaxOp: '<',  NilaiInput: 70 },
+            { Huruf: 'D', Predikat: 'Kurang',          NilaiMin: 60, MinOp: '>=', NilaiMax: 70,  MaxOp: '<',  NilaiInput: 60 },
+            { Huruf: 'E', Predikat: 'Perlu Bimbingan', NilaiMin: 0,  MinOp: '>=', NilaiMax: 60,  MaxOp: '<',  NilaiInput: 50 },
+        ];
+        renderSkalaTable();
+    }
+
+    function applyPresetKkm() {
+        Swal.fire({
+            title: 'Hitung Otomatis dari KKM',
+            input: 'number',
+            inputLabel: 'Masukkan nilai batas KKM / KKTP (misal 75):',
+            inputValue: 75,
+            showCancelButton: true,
+            confirmButtonText: 'Terapkan'
+        }).then(res => {
+            if (!res.isConfirmed) return;
+            const kkm = parseInt(res.value, 10);
+            const mx = parseInt($('#skalaMaxInput').val() || 100, 10);
+            if (isNaN(kkm) || kkm <= 0 || kkm >= mx - 3) {
+                Swal.fire({ icon: 'warning', title: 'KKM Tidak Valid', text: `KKM harus di antara 1 sampai ${mx - 4}.` });
+                return;
+            }
+            const span = Math.floor((mx - kkm) / 3);
+            const bMin = kkm + span;
+            const aMin = kkm + span * 2;
+            skalaRowsState = [
+                { Huruf: 'A', Predikat: 'Sangat Baik',     NilaiMin: aMin, MinOp: '>=', NilaiMax: mx,   MaxOp: '<=', NilaiInput: mx },
+                { Huruf: 'B', Predikat: 'Baik',            NilaiMin: bMin, MinOp: '>=', NilaiMax: aMin, MaxOp: '<',  NilaiInput: aMin - 1 },
+                { Huruf: 'C', Predikat: 'Cukup',           NilaiMin: kkm,  MinOp: '>=', NilaiMax: bMin, MaxOp: '<',  NilaiInput: bMin - 1 },
+                { Huruf: 'D', Predikat: 'Perlu Bimbingan', NilaiMin: 0,    MinOp: '>=', NilaiMax: kkm,  MaxOp: '<',  NilaiInput: Math.max(0, kkm - 10) },
+            ];
+            renderSkalaTable();
+        });
+    }
+
+    function salinSkalaDariDefault() {
+        $.ajax({
+            url: '<?= base_url('backend/rapor/duplicateSkalaFromDefault') ?>',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ id_tpq: SKALA_TPQ }),
+            dataType: 'json',
+            success: function(res) {
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false })
+                        .then(() => location.reload());
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+                }
+            }
+        });
+    }
+
+    function simpanSkalaNilaiHuruf() {
+        const errors = validateSkalaJs();
+        if (errors.length) {
+            Swal.fire({ icon: 'error', title: 'Periksa Skala', text: errors[0] });
+            return;
+        }
+        const minVal = parseInt($('#skalaMinInput').val() || 0, 10);
+        const maxVal = parseInt($('#skalaMaxInput').val() || 100, 10);
+
+        $.ajax({
+            url: '<?= base_url('backend/rapor/saveSkalaNilaiHuruf') ?>',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                id_tpq: SKALA_TPQ,
+                id_kelas: SKALA_KELAS,
+                min_input: minVal,
+                max_input: maxVal,
+                rules: skalaRowsState
+            }),
+            dataType: 'json',
+            success: function(res) {
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false })
+                        .then(() => location.reload());
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+                }
+            }
+        });
+    }
+
+    function simpanPengaturanInputHuruf() {
+        const kelasIds = [];
+        $('.chk-alphabet-kelas:checked').each(function() { kelasIds.push($(this).val()); });
+
+        $.ajax({
+            url: '<?= base_url('backend/rapor/saveInputHurufSettings') ?>',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                id_tpq: SKALA_TPQ,
+                nilai_alphabet: $('#chkInputHurufAktif').is(':checked') ? 1 : 0,
+                nilai_alphabet_kelas: kelasIds
+            }),
+            dataType: 'json',
+            success: function(res) {
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: res.message });
+                }
+            }
+        });
+    }
+
+    $(document).on('input change', '.skala-inp', function() {
+        const idx = $(this).closest('tr').data('idx');
+        const field = $(this).data('field');
+        skalaRowsState[idx][field] = $(this).val();
+        $(this).closest('tr').find('td').eq(6).html(buildArtiText(skalaRowsState[idx]));
+        validateAndRefreshSkalaPreview();
+    });
+
+    $('#skalaMinInput, #skalaMaxInput').on('input change', validateAndRefreshSkalaPreview);
+    $('#inputUjiSkala').on('input', updateUjiAngkaSkala);
+    $('#chkInputHurufAktif').on('change', function() {
+        const isOn = $(this).is(':checked');
+        $('#boxAlphabetKelasSelect').toggle(isOn);
+        $('#boxAlphabetOffInfo').toggle(!isOn);
+    });
+    $(document).ready(renderSkalaTable);
 </script>
 <?= $this->endSection() ?>
 

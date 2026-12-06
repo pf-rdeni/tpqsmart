@@ -1899,6 +1899,57 @@ class Rapor extends BaseController
         }
         unset($catatan); // Unset reference untuk menghindari side effects
 
+        // Siapkan data Skala Nilai Huruf & Pengaturan Input Cepat (Single Source of Truth)
+        $skalaTpq = !empty($idTpq) ? (string)$idTpq : 'default';
+        $skalaKelas = !empty($idKelas) ? (string)$idKelas : null;
+        $skalaService = new \App\Libraries\SkalaNilaiService($db);
+        $skalaRules = $skalaService->getRules($skalaTpq, $skalaKelas, $currentTahunAjaran);
+
+        $skalaExactQuery = $db->table('tbl_skala_nilai_huruf')
+            ->where('IdTpq', $skalaTpq)
+            ->where('Status', 'Aktif');
+        if ($skalaKelas !== null) {
+            $skalaExactQuery->where('IdKelas', $skalaKelas);
+        } else {
+            $skalaExactQuery->where('IdKelas IS NULL', null, false);
+        }
+        $isSkalaExact = $skalaExactQuery->countAllResults() > 0;
+
+        $toolsLookupTpq = ($skalaTpq !== 'default') ? $skalaTpq : 'default';
+        $settingMin = $this->toolsModel->getSetting($toolsLookupTpq, 'Min');
+        $settingMax = $this->toolsModel->getSetting($toolsLookupTpq, 'Max');
+        $settingAlphabetOn = $this->toolsModel->getSettingAsBoolStrict($toolsLookupTpq, 'Nilai_Alphabet', false);
+        $settingAlphabetKelasRaw = $this->toolsModel->getSettingAsString($toolsLookupTpq, 'Nilai_Alphabet_Kelas', '');
+        $settingAlphabetKelas = array_values(array_filter(array_map('trim', explode(',', (string)$settingAlphabetKelasRaw)), static fn($v) => $v !== ''));
+
+        $skalaHurufMap = [];
+        foreach ($skalaRules as $sr) {
+            $skalaHurufMap[$sr['Huruf']] = $sr;
+        }
+        $existingCatatanHuruf = array_unique(array_column($catatanList, 'NilaiHuruf'));
+        $missingCatatanHuruf = [];
+        foreach ($skalaRules as $sr) {
+            if (!in_array($sr['Huruf'], $existingCatatanHuruf, true)) {
+                $missingCatatanHuruf[] = $sr['Huruf'];
+            }
+        }
+
+        // Ambil daftar seluruh kelas dari tbl_kelas kecuali Alumni (IdKelas = 10)
+        $allKelasTpq = $db->table('tbl_kelas')
+            ->select('IdKelas, NamaKelas')
+            ->where('IdKelas !=', 10)
+            ->orderBy('IdKelas', 'ASC')
+            ->get()->getResultArray();
+        $allKelasTpq = array_values(array_filter($allKelasTpq, static fn($k) => stripos((string)($k['NamaKelas'] ?? ''), 'alumni') === false));
+
+        if ($skalaTpq !== 'default') {
+            foreach ($allKelasTpq as &$ak) {
+                $mdaCheck = $this->helpFunctionModel->checkMdaKelasMapping($skalaTpq, $ak['NamaKelas']);
+                $ak['NamaKelas'] = $this->helpFunctionModel->convertKelasToMda($ak['NamaKelas'], $mdaCheck['mappedMdaKelas']);
+            }
+            unset($ak);
+        }
+
         $data = [
             'page_title' => 'Kriteria Catatan Raport',
             'currentTahunAjaran' => $currentTahunAjaran,
@@ -1913,7 +1964,19 @@ class Rapor extends BaseController
             'isRestrictedUser' => $shouldDisableTpqFilter, // Flag untuk disable filter TPQ (GuruKelas, Operator, Kepala Sekolah)
             'isAdmin' => $isAdmin,
             'isOperator' => $isOperator,
-            'isKepalaSekolah' => $isKepalaSekolah
+            'isKepalaSekolah' => $isKepalaSekolah,
+            'canEditSkala' => ($isAdmin || $isOperator),
+            'skalaTpq' => $skalaTpq,
+            'skalaKelas' => $skalaKelas,
+            'skalaRules' => $skalaRules,
+            'isSkalaExact' => $isSkalaExact,
+            'skalaHurufMap' => $skalaHurufMap,
+            'missingCatatanHuruf' => $missingCatatanHuruf,
+            'settingMin' => $settingMin !== null ? (int)$settingMin : 0,
+            'settingMax' => $settingMax !== null ? (int)$settingMax : 100,
+            'settingAlphabetOn' => $settingAlphabetOn,
+            'settingAlphabetKelas' => $settingAlphabetKelas,
+            'allKelasTpq' => $allKelasTpq,
         ];
 
         return view('backend/kriteriaCatatanRaport/index', $data);
@@ -2262,6 +2325,286 @@ class Rapor extends BaseController
                 'message' => 'Error: ' . $e->getMessage()
             ]);
         }
+    }
+
+    /**
+     * Helper: cek apakah user saat ini adalah Admin atau Operator.
+     */
+    private function isAdminOrOperatorRapor(): bool
+    {
+        $activeRole = session()->get('active_role');
+        if (in_array($activeRole, ['admin', 'operator'], true)) {
+            return true;
+        }
+        return in_groups('Admin') || in_groups('Operator');
+    }
+
+    /**
+     * Helper: upsert satu key setting di tbl_tools.
+     */
+    private function upsertToolSetting(string $idTpq, string $key, string $value, string $type, string $description = ''): void
+    {
+        $db = db_connect();
+        $existing = $db->table('tbl_tools')
+            ->where(['IdTpq' => $idTpq, 'SettingKey' => $key])
+            ->get()->getRowArray();
+
+        $now = date('Y-m-d H:i:s');
+        if ($existing) {
+            $db->table('tbl_tools')->where('id', $existing['id'])->update([
+                'SettingValue' => $value,
+                'SettingType' => $type,
+                'UpdatedAt' => $now,
+            ]);
+        } else {
+            $db->table('tbl_tools')->insert([
+                'IdTpq' => $idTpq,
+                'SettingKey' => $key,
+                'SettingValue' => $value,
+                'SettingType' => $type,
+                'Description' => $description,
+                'CreatedAt' => $now,
+                'UpdatedAt' => $now,
+            ]);
+        }
+    }
+
+    /**
+     * Simpan Skala Nilai Huruf Terpadu + batas Min/Max input nilai + sinkronisasi legacy Nilai_Alphabet_Persamaan.
+     */
+    public function saveSkalaNilaiHuruf()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Akses ditolak.']);
+        }
+        if (!$this->isAdminOrOperatorRapor()) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Hanya Admin dan Operator yang dapat mengubah skala nilai huruf.']);
+        }
+
+        $payload = $this->request->getJSON(true);
+        if (!is_array($payload)) {
+            $payload = $this->request->getPost();
+        }
+
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = ($sessionIdTpq === '0' || $sessionIdTpq === 0 || empty($sessionIdTpq) || in_groups('Admin'));
+
+        $targetTpq = $isAdmin ? trim((string)($payload['id_tpq'] ?? 'default')) : (string)$sessionIdTpq;
+        if ($targetTpq === '' || $targetTpq === '0') {
+            $targetTpq = 'default';
+        }
+        if (!$isAdmin && $targetTpq === 'default') {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Operator tidak dapat mengubah template default.']);
+        }
+
+        $targetKelas = trim((string)($payload['id_kelas'] ?? ''));
+        $targetKelas = ($targetKelas === '') ? null : $targetKelas;
+
+        $minInput = isset($payload['min_input']) ? (int)$payload['min_input'] : 0;
+        $maxInput = isset($payload['max_input']) ? (int)$payload['max_input'] : 100;
+        if ($minInput < 0 || $minInput >= $maxInput) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Batas Nilai Min harus >= 0 dan lebih kecil dari Batas Nilai Max.'
+            ]);
+        }
+
+        $rules = $payload['rules'] ?? [];
+        if (!is_array($rules)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data skala tidak valid.']);
+        }
+
+        $db = db_connect();
+        $skalaService = new \App\Libraries\SkalaNilaiService($db);
+        $validation = $skalaService->validateRules($rules, (float)$maxInput);
+        if (!$validation['valid']) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => implode("\n", $validation['errors']),
+                'errors' => $validation['errors'],
+            ]);
+        }
+
+        $db->transStart();
+        try {
+            $delBuilder = $db->table('tbl_skala_nilai_huruf')
+                ->where('IdTpq', $targetTpq)
+                ->where('IdTahunAjaran IS NULL', null, false);
+            if ($targetKelas !== null) {
+                $delBuilder->where('IdKelas', $targetKelas);
+            } else {
+                $delBuilder->where('IdKelas IS NULL', null, false);
+            }
+            $delBuilder->delete();
+
+            $now = date('Y-m-d H:i:s');
+            $urutan = 1;
+            $insertBatch = [];
+            foreach ($rules as $r) {
+                $insertBatch[] = [
+                    'IdTpq' => $targetTpq,
+                    'IdKelas' => $targetKelas,
+                    'IdTahunAjaran' => null,
+                    'Huruf' => trim((string)$r['Huruf']),
+                    'Predikat' => trim((string)($r['Predikat'] ?? '')),
+                    'NilaiMin' => (float)$r['NilaiMin'],
+                    'MinOp' => (($r['MinOp'] ?? '>=') === '>') ? '>' : '>=',
+                    'NilaiMax' => (float)$r['NilaiMax'],
+                    'MaxOp' => (($r['MaxOp'] ?? '<=') === '<') ? '<' : '<=',
+                    'NilaiInput' => (int)$r['NilaiInput'],
+                    'Urutan' => $urutan++,
+                    'Status' => 'Aktif',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            $db->table('tbl_skala_nilai_huruf')->insertBatch($insertBatch);
+
+            // Simpan Min/Max & sinkronkan Nilai_Alphabet_Persamaan ke tbl_tools jika cakupan TPQ/default
+            if ($targetKelas === null) {
+                $this->upsertToolSetting($targetTpq, 'Min', (string)$minInput, 'number', 'Batas nilai minimum input nilai');
+                $this->upsertToolSetting($targetTpq, 'Max', (string)$maxInput, 'number', 'Batas nilai maksimum input nilai');
+                $skalaService->syncLegacyToolsPersamaan($targetTpq, $insertBatch);
+
+                if ((string)$targetTpq === (string)$sessionIdTpq) {
+                    session()->set('SettingNilaiMin', $minInput);
+                    session()->set('SettingNilaiMax', $maxInput);
+                }
+            }
+
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi database gagal.');
+            }
+
+            \App\Libraries\SkalaNilaiService::clearCache();
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Skala Nilai Huruf & batas input berhasil disimpan.',
+            ]);
+        } catch (\Exception $e) {
+            $db->transRollback();
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal menyimpan skala: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Simpan pengaturan Input Nilai Cepat (Nilai_Alphabet, Nilai_Alphabet_Kelas, Min, Max) ke tbl_tools.
+     */
+    public function saveInputHurufSettings()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Akses ditolak.']);
+        }
+        if (!$this->isAdminOrOperatorRapor()) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Hanya Admin dan Operator yang dapat mengubah pengaturan ini.']);
+        }
+
+        $payload = $this->request->getJSON(true);
+        if (!is_array($payload)) {
+            $payload = $this->request->getPost();
+        }
+
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = ($sessionIdTpq === '0' || $sessionIdTpq === 0 || empty($sessionIdTpq) || in_groups('Admin'));
+        $targetTpq = $isAdmin ? trim((string)($payload['id_tpq'] ?? 'default')) : (string)$sessionIdTpq;
+        if ($targetTpq === '' || $targetTpq === '0') {
+            $targetTpq = 'default';
+        }
+
+        $alphabetOn = !empty($payload['nilai_alphabet']) ? '1' : '0';
+        $kelasIds = $payload['nilai_alphabet_kelas'] ?? [];
+        if (!is_array($kelasIds)) {
+            $kelasIds = explode(',', (string)$kelasIds);
+        }
+        $kelasStr = implode(',', array_values(array_unique(array_filter(array_map('trim', $kelasIds), static fn($v) => $v !== ''))));
+
+        try {
+            $this->upsertToolSetting($targetTpq, 'Nilai_Alphabet', $alphabetOn, 'boolean', 'Format input nilai dengan alfabetic 0=No 1=Yes');
+            $this->upsertToolSetting($targetTpq, 'Nilai_Alphabet_Kelas', $kelasStr, 'text', 'Kelas yang memakai format input alfabetic');
+
+            if ((string)$targetTpq === (string)$sessionIdTpq) {
+                session()->set('SettingNilaiAlphabet', $alphabetOn === '1');
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Pengaturan Input Nilai Cepat berhasil disimpan.',
+            ]);
+        } catch (\Exception $e) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal menyimpan pengaturan: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Salin skala nilai huruf dari template default ke TPQ/kelas terpilih.
+     */
+    public function duplicateSkalaFromDefault()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Akses ditolak.']);
+        }
+        if (!$this->isAdminOrOperatorRapor()) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Hanya Admin dan Operator yang dapat menyalin skala.']);
+        }
+
+        $payload = $this->request->getJSON(true) ?: $this->request->getPost();
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = ($sessionIdTpq === '0' || $sessionIdTpq === 0 || empty($sessionIdTpq) || in_groups('Admin'));
+        $targetTpq = $isAdmin ? trim((string)($payload['id_tpq'] ?? '')) : (string)$sessionIdTpq;
+
+        if ($targetTpq === '' || $targetTpq === '0' || $targetTpq === 'default') {
+            return $this->response->setJSON(['success' => false, 'message' => 'Pilih TPQ spesifik terlebih dahulu untuk menyalin dari default.']);
+        }
+
+        $db = db_connect();
+        $skalaService = new \App\Libraries\SkalaNilaiService($db);
+        $defaultRules = $skalaService->getRules('default', null, null);
+
+        $db->transStart();
+        $db->table('tbl_skala_nilai_huruf')
+            ->where('IdTpq', $targetTpq)
+            ->where('IdKelas IS NULL', null, false)
+            ->where('IdTahunAjaran IS NULL', null, false)
+            ->delete();
+
+        $now = date('Y-m-d H:i:s');
+        $batch = [];
+        foreach ($defaultRules as $idx => $r) {
+            $batch[] = [
+                'IdTpq' => $targetTpq,
+                'IdKelas' => null,
+                'IdTahunAjaran' => null,
+                'Huruf' => $r['Huruf'],
+                'Predikat' => $r['Predikat'] ?? '',
+                'NilaiMin' => (float)$r['NilaiMin'],
+                'MinOp' => $r['MinOp'],
+                'NilaiMax' => (float)$r['NilaiMax'],
+                'MaxOp' => $r['MaxOp'],
+                'NilaiInput' => (int)$r['NilaiInput'],
+                'Urutan' => $idx + 1,
+                'Status' => 'Aktif',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        $db->table('tbl_skala_nilai_huruf')->insertBatch($batch);
+        $skalaService->syncLegacyToolsPersamaan($targetTpq, $batch);
+        $db->transComplete();
+
+        \App\Libraries\SkalaNilaiService::clearCache();
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Skala dari template default berhasil disalin ke TPQ ini.',
+        ]);
     }
 
     // ==================== CATATAN DAN ABSENSI RAPOR ====================

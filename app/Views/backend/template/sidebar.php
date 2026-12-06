@@ -1626,7 +1626,7 @@
                                     </a>
                                 </li>
                             <?php endif; ?>
-                            <?php if (in_groups('Admin') || $isActiveOperator): ?>
+                            <?php if (in_groups('Admin')): ?>
                                 <li class="nav-item">
                                     <a href=<?php echo base_url('backend/tools/index') ?> class="nav-link">
                                         <i class="fas fa-sliders-h nav-icon text-warning"></i>

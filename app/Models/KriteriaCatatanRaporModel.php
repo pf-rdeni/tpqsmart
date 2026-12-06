@@ -31,7 +31,7 @@ class KriteriaCatatanRaporModel extends Model
 
     // Validation
     protected $validationRules = [
-        'NilaiHuruf' => 'required|in_list[A,B,C,D]',
+        'NilaiHuruf' => 'required|max_length[10]',
         'NilaiMin' => 'permit_empty|decimal',
         'NilaiMax' => 'permit_empty|decimal',
         'Catatan' => 'required|min_length[10]',
@@ -44,7 +44,7 @@ class KriteriaCatatanRaporModel extends Model
     protected $validationMessages = [
         'NilaiHuruf' => [
             'required' => 'Nilai huruf harus diisi',
-            'in_list' => 'Nilai huruf harus A, B, C, atau D'
+            'max_length' => 'Nilai huruf maksimal 10 karakter'
         ],
         'Catatan' => [
             'required' => 'Catatan harus diisi',
@@ -118,9 +118,10 @@ class KriteriaCatatanRaporModel extends Model
      */
     public function getCatatanByNilaiRataRata($nilaiRataRata, $idTahunAjaran = null, $idTpq = null, $idKelas = null)
     {
-        // Tentukan nilai huruf berdasarkan rata-rata
-        $nilaiHuruf = $this->konversiNilaiKeHuruf($nilaiRataRata);
-        
+        // Tentukan nilai huruf menggunakan SkalaNilaiService (Single Source of Truth)
+        $skalaService = new \App\Libraries\SkalaNilaiService($this->db);
+        $nilaiHuruf = $skalaService->konversiKeHuruf($nilaiRataRata, $idTpq ?: 'default', $idKelas, $idTahunAjaran);
+
         return $this->getCatatanByNilaiHuruf($nilaiHuruf, $idTahunAjaran, $idTpq, $idKelas);
     }
 
@@ -212,21 +213,6 @@ class KriteriaCatatanRaporModel extends Model
         }
 
         return $formattedResults;
-    }
-
-    /**
-     * Konversi nilai numerik ke huruf
-     * 
-     * @param float $nilai
-     * @return string
-     */
-    private function konversiNilaiKeHuruf($nilai)
-    {
-        if ($nilai >= 90) return 'A';
-        if ($nilai >= 80) return 'B';
-        if ($nilai >= 70) return 'C';
-        if ($nilai >= 60) return 'D';
-        return 'E';
     }
 
     /**
