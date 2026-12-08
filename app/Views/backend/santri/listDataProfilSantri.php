@@ -499,17 +499,51 @@
                     <h6 class="font-weight-bold mb-1" id="fotoSantriNama">-</h6>
                     <small class="text-muted d-block mb-3">ID Santri: <span id="fotoSantriIdLabel">-</span></small>
 
-                    <div class="mb-3 d-flex justify-content-center">
+                    <div id="fotoPreviewWrap" class="mb-3 d-flex justify-content-center">
                         <img id="fotoPreviewImg" src="" alt="Foto Profil" style="display: none; width: 150px; height: 200px; object-fit: cover; border-radius: 8px; border: 2px solid #dee2e6;">
                         <div id="fotoPreviewAvatar" style="display: none; width: 150px; height: 200px; border-radius: 8px; color: #fff; font-weight: 700; font-size: 46px; align-items: center; justify-content: center;">
                             --
                         </div>
                     </div>
 
-                    <div class="form-group text-left">
-                        <label for="inputGantiFotoSantri" class="font-weight-bold text-sm">Pilih Foto Baru (JPG/PNG):</label>
-                        <input type="file" class="form-control-file" id="inputGantiFotoSantri" name="photo" accept="image/*">
-                        <small class="form-text text-muted">Setelah memilih foto, Anda dapat menggeser, zoom, dan crop ke rasio 3x4.</small>
+                    <div id="kameraSantriWrap" class="mb-3" style="display: none;">
+                        <div class="d-flex justify-content-center">
+                            <div style="position: relative; width: 210px; height: 280px; border-radius: 8px; overflow: hidden; border: 2px solid #2563eb; background: #0f172a;">
+                                <video id="kameraSantriVideo" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: cover;"></video>
+                                <div id="kameraSiluetOverlay" style="display: none; position: absolute; inset: 0; pointer-events: none;"></div>
+                            </div>
+                        </div>
+                        <div class="mt-2 d-flex justify-content-center">
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" id="toggleSiluetKamera">
+                                <label class="custom-control-label text-muted" style="font-size: 0.78rem; cursor: pointer;" for="toggleSiluetKamera">
+                                    Tampilkan Siluet Wajah 3x4
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mt-2 d-flex justify-content-center flex-wrap" style="gap: 6px;">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSwitchKameraSantri" title="Ganti Kamera Depan / Belakang">
+                                <i class="fas fa-sync-alt mr-1"></i> Putar Kamera
+                            </button>
+                            <button type="button" class="btn btn-success btn-sm font-weight-bold" id="btnAmbilFotoKamera">
+                                <i class="fas fa-camera mr-1"></i> Ambil Foto
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm" id="btnTutupKameraSantri">
+                                <i class="fas fa-times mr-1"></i> Tutup
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="fotoUploadInputWrap" class="form-group text-left">
+                        <label for="inputGantiFotoSantri" class="font-weight-bold text-sm">Pilih Foto Baru atau Ambil dari Kamera:</label>
+                        <div class="d-flex flex-column flex-sm-row align-items-sm-center" style="gap: 8px;">
+                            <input type="file" class="form-control-file" id="inputGantiFotoSantri" name="photo" accept="image/*">
+                            <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" id="btnBukaKameraSantri">
+                                <i class="fas fa-camera mr-1"></i> Buka Kamera
+                            </button>
+                        </div>
+                        <input type="file" id="inputKameraFallback" accept="image/*" capture="user" style="display: none;">
+                        <small class="form-text text-muted">Setelah memilih atau mengambil foto, Anda dapat mengatur background, kecerahan, dan crop 3x4.</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -523,53 +557,133 @@
     </div>
 </div>
 
-<!-- Modal Crop Photo Profil (3x4) -->
+<!-- Modal Studio Pas Foto & Crop Profil (3x4) -->
 <div class="modal fade" id="modalCropPhotoProfilUpdate" tabindex="-1" role="dialog" aria-labelledby="modalCropPhotoProfilUpdateLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
+            <div class="modal-header bg-primary text-white py-2">
                 <h5 class="modal-title" id="modalCropPhotoProfilUpdateLabel">
-                    <i class="fas fa-crop-alt"></i> Crop Foto Profil (Rasio 3x4)
+                    <i class="fas fa-crop-alt mr-1"></i> Studio Pas Foto Profil (Rasio 3x4)
                 </h5>
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-info mb-3">
-                    <i class="fas fa-info-circle"></i>
-                    <strong>Petunjuk:</strong> Sesuaikan area crop foto profil dengan rasio 3:4. Gunakan tombol zoom atau geser untuk mengatur posisi foto.
-                </div>
                 <div class="row">
-                    <div class="col-md-12">
-                        <div class="img-container-crop" style="max-height: 500px; overflow: hidden;">
+                    <!-- Kolom Kiri: Area Crop 3x4 -->
+                    <div class="col-lg-7 mb-3 mb-lg-0">
+                        <div class="img-container-crop" style="max-height: 460px; overflow: hidden; border-radius: 6px; border: 1px solid #e2e8f0;">
                             <img id="imageToCropProfilUpdate" src="" alt="Preview" style="max-width: 100%; display: block;">
                         </div>
+                        <div class="text-center mt-2">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-primary" id="btnZoomInUpdate" title="Zoom In">
+                                    <i class="fas fa-search-plus"></i> Zoom In
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" id="btnZoomOutUpdate" title="Zoom Out">
+                                    <i class="fas fa-search-minus"></i> Zoom Out
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" id="btnMoveUpdate" title="Geser Gambar">
+                                    <i class="fas fa-arrows-alt"></i> Geser
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" id="btnResetUpdate" title="Reset Posisi Crop">
+                                    <i class="fas fa-redo"></i> Reset Crop
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                </div>
-                <div class="row mt-3">
-                    <div class="col-md-12 text-center">
-                        <div class="btn-group" role="group">
-                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnZoomInUpdate" title="Zoom In">
-                                <i class="fas fa-search-plus"></i> Zoom In
-                            </button>
-                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnZoomOutUpdate" title="Zoom Out">
-                                <i class="fas fa-search-minus"></i> Zoom Out
-                            </button>
-                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnMoveUpdate" title="Geser Gambar">
-                                <i class="fas fa-arrows-alt"></i> Geser
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnResetUpdate" title="Reset">
-                                <i class="fas fa-redo"></i> Reset
+
+                    <!-- Kolom Kanan: Panel Background & Penyesuaian Cahaya -->
+                    <div class="col-lg-5">
+                        <div class="pas-foto-panel p-3 rounded border bg-light h-100">
+                            <!-- Bagian 1: Ganti Background -->
+                            <div class="mb-3">
+                                <label class="font-weight-bold text-dark d-block mb-2" style="font-size: 0.85rem;">
+                                    <i class="fas fa-fill-drip text-primary mr-1"></i> Ganti Background Pas Foto
+                                </label>
+                                <div class="d-flex flex-wrap align-items-center" style="gap: 6px;" id="pasFotoBgSwatches">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary pas-foto-bg-btn active" data-bg="original">
+                                        Asli
+                                    </button>
+                                    <button type="button" class="btn btn-sm pas-foto-bg-btn" data-bg="#db1514" style="background-color: #db1514; color: #fff; border-color: #b91c1c;">
+                                        Merah
+                                    </button>
+                                    <button type="button" class="btn btn-sm pas-foto-bg-btn" data-bg="#0b5ed7" style="background-color: #0b5ed7; color: #fff; border-color: #0a58ca;">
+                                        Biru
+                                    </button>
+                                    <button type="button" class="btn btn-sm pas-foto-bg-btn" data-bg="#ffffff" style="background-color: #ffffff; color: #334155; border: 1px solid #cbd5e1;">
+                                        Putih
+                                    </button>
+                                    <label class="mb-0 d-inline-flex align-items-center px-2 py-1 rounded border bg-white" style="cursor: pointer; font-size: 0.78rem;" title="Pilih warna background bebas">
+                                        <input type="color" id="pasFotoCustomBgColor" value="#db1514" style="width: 22px; height: 22px; border: none; padding: 0; background: transparent; cursor: pointer;">
+                                        <span class="ml-1 text-muted">Custom</span>
+                                    </label>
+                                </div>
+
+                                <div id="pasFotoBgLoading" class="mt-2 text-primary" style="display: none; font-size: 0.8rem;">
+                                    <i class="fas fa-spinner fa-spin mr-1"></i> Memproses background dengan AI Studio (penggunaan pertama mengunduh model, tunggu sebentar)...
+                                </div>
+
+                                <div id="pasFotoEdgeWrap" class="mt-2" style="display: none;">
+                                    <div class="d-flex justify-content-between" style="font-size: 0.78rem;">
+                                        <span class="text-muted">Haluskan Tepi (Jilbab / Kopiah)</span>
+                                        <span class="font-weight-bold" id="valEdgeSoftness">1.5 px</span>
+                                    </div>
+                                    <input type="range" class="custom-range" id="sliderEdgeSoftness" min="0" max="4" step="0.5" value="1.5">
+                                </div>
+                            </div>
+
+                            <hr class="my-2">
+
+                            <!-- Bagian 2: Penyesuaian Cahaya & Warna -->
+                            <div class="mb-3">
+                                <label class="font-weight-bold text-dark d-block mb-2" style="font-size: 0.85rem;">
+                                    <i class="fas fa-sliders-h text-primary mr-1"></i> Atur Cahaya &amp; Warna
+                                </label>
+
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between" style="font-size: 0.8rem;">
+                                        <span>Kecerahan (Brightness)</span>
+                                        <span class="font-weight-bold" id="valBrightness">100%</span>
+                                    </div>
+                                    <input type="range" class="custom-range pas-foto-filter-slider" id="sliderBrightness" min="50" max="150" step="1" value="100">
+                                </div>
+
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between" style="font-size: 0.8rem;">
+                                        <span>Kontras (Contrast)</span>
+                                        <span class="font-weight-bold" id="valContrast">100%</span>
+                                    </div>
+                                    <input type="range" class="custom-range pas-foto-filter-slider" id="sliderContrast" min="50" max="150" step="1" value="100">
+                                </div>
+
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between" style="font-size: 0.8rem;">
+                                        <span>Saturasi Warna</span>
+                                        <span class="font-weight-bold" id="valSaturate">100%</span>
+                                    </div>
+                                    <input type="range" class="custom-range pas-foto-filter-slider" id="sliderSaturate" min="50" max="150" step="1" value="100">
+                                </div>
+                                <div class="custom-control custom-checkbox mt-2">
+                                    <input type="checkbox" class="custom-control-input" id="toggleSiluetWajah">
+                                    <label class="custom-control-label text-muted" style="font-size: 0.8rem; cursor: pointer;" for="toggleSiluetWajah">
+                                        Tampilkan Panduan Siluet Wajah 3x4
+                                    </label>
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn btn-outline-secondary btn-sm btn-block" id="btnResetPasFotoFilter">
+                                <i class="fas fa-undo mr-1"></i> Reset Background &amp; Cahaya
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-primary" id="btnCropPhotoProfilUpdate">
-                    <i class="fas fa-check"></i> Simpan Foto
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm font-weight-bold" id="btnCropPhotoProfilUpdate">
+                    <i class="fas fa-check mr-1"></i> Simpan Foto
                 </button>
             </div>
         </div>
@@ -578,11 +692,17 @@
 <?= $this->endSection(); ?>
 <?= $this->section('scripts'); ?>
 <script src="<?= base_url('helpers/js/image-upload-helper.js') ?>"></script>
+<script src="<?= base_url('helpers/js/pas-foto-editor.js') ?>"></script>
 <style>
+    .pas-foto-bg-btn.active {
+        box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb;
+        font-weight: 700;
+    }
+
     .img-container-crop {
         width: 100%;
-        min-height: 400px;
-        max-height: 500px;
+        min-height: 340px;
+        max-height: 460px;
         background-color: #f4f4f4;
         display: flex;
         align-items: center;
@@ -1062,6 +1182,7 @@
     let currentCropSourceUrl = '';
 
     function openEditFotoModal(el) {
+        stopSantriCamera();
         const $el = $(el);
         const pkId = $el.data('id');
         const idSantri = $el.data('id-santri');
@@ -1075,6 +1196,7 @@
         $('#fotoSantriNama').text(nama);
         $('#fotoSantriIdLabel').text(idSantri);
         $('#inputGantiFotoSantri').val('');
+        $('#inputKameraFallback').val('');
         currentCropSourceUrl = photoUrl;
 
         if (photoUrl) {
@@ -1090,9 +1212,104 @@
         $('#modalEditFotoSantri').modal('show');
     }
 
+    let originalCropSourceUrl = '';
+    const pasFotoState = {
+        bgColor: 'original',
+        edgeSoftness: 1.5,
+        brightness: 100,
+        contrast: 100,
+        saturate: 100
+    };
+
+    function applyCropperFilterPreview() {
+        const filterStr = 'brightness(' + pasFotoState.brightness + '%) contrast(' + pasFotoState.contrast + '%) saturate(' + pasFotoState.saturate + '%)';
+        $('#modalCropPhotoProfilUpdate .cropper-canvas img, #modalCropPhotoProfilUpdate .cropper-view-box img').css('filter', filterStr);
+        if (window.PasFotoEditor && typeof window.PasFotoEditor.injectCropGuide === 'function') {
+            window.PasFotoEditor.injectCropGuide('#modalCropPhotoProfilUpdate', $('#toggleSiluetWajah').is(':checked'));
+        }
+    }
+
+    function resetPasFotoControls(restoreOriginalImage) {
+        pasFotoState.bgColor = 'original';
+        pasFotoState.edgeSoftness = 1.5;
+        pasFotoState.brightness = 100;
+        pasFotoState.contrast = 100;
+        pasFotoState.saturate = 100;
+
+        $('#sliderBrightness').val(100);
+        $('#valBrightness').text('100%');
+        $('#sliderContrast').val(100);
+        $('#valContrast').text('100%');
+        $('#sliderSaturate').val(100);
+        $('#valSaturate').text('100%');
+        $('#sliderEdgeSoftness').val(1.5);
+        $('#valEdgeSoftness').text('1.5 px');
+        $('#pasFotoEdgeWrap').hide();
+        $('#pasFotoBgLoading').hide();
+        $('.pas-foto-bg-btn').removeClass('active');
+        $('.pas-foto-bg-btn[data-bg="original"]').addClass('active');
+        $('#toggleSiluetWajah').prop('checked', false);
+
+        if (restoreOriginalImage && cropperProfilUpdate && originalCropSourceUrl) {
+            cropperProfilUpdate.replace(originalCropSourceUrl);
+        }
+        applyCropperFilterPreview();
+    }
+
+    async function applyPasFotoBackground(bgColor) {
+        if (!originalCropSourceUrl || !cropperProfilUpdate) return;
+
+        if (bgColor === 'original') {
+            pasFotoState.bgColor = 'original';
+            $('#pasFotoEdgeWrap').hide();
+            cropperProfilUpdate.replace(originalCropSourceUrl);
+            setTimeout(applyCropperFilterPreview, 120);
+            return;
+        }
+
+        if (typeof window.PasFotoEditor === 'undefined') {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Helper Tidak Tersedia',
+                text: 'Helper pengubah background belum dimuat. Fitur crop 3x4 dan pengaturan cahaya tetap dapat digunakan.'
+            });
+            return;
+        }
+
+        $('#pasFotoBgLoading').show();
+        $('.pas-foto-bg-btn, #pasFotoCustomBgColor, #btnCropPhotoProfilUpdate').prop('disabled', true);
+
+        try {
+            const newDataUrl = await window.PasFotoEditor.replaceBackground(originalCropSourceUrl, bgColor, {
+                edgeSoftness: pasFotoState.edgeSoftness
+            });
+            pasFotoState.bgColor = bgColor;
+            $('#pasFotoEdgeWrap').show();
+            cropperProfilUpdate.replace(newDataUrl);
+            setTimeout(applyCropperFilterPreview, 120);
+        } catch (err) {
+            console.error('PasFotoEditor error:', err);
+            Swal.fire({
+                icon: 'warning',
+                title: 'Gagal Memproses Background',
+                text: 'Model AI CDN gagal dimuat atau koneksi terganggu. Anda tetap bisa menggunakan crop 3x4 dan pengatur kecerahan.'
+            });
+            $('.pas-foto-bg-btn').removeClass('active');
+            $('.pas-foto-bg-btn[data-bg="' + pasFotoState.bgColor + '"]').addClass('active');
+        } finally {
+            $('#pasFotoBgLoading').hide();
+            $('.pas-foto-bg-btn, #pasFotoCustomBgColor, #btnCropPhotoProfilUpdate').prop('disabled', false);
+        }
+    }
+
     function openCropModalProfilUpdate(imageUrl) {
         if (!imageUrl) return;
         currentCropSourceUrl = imageUrl;
+        originalCropSourceUrl = imageUrl;
+        if (window.PasFotoEditor && typeof window.PasFotoEditor.clearCache === 'function') {
+            window.PasFotoEditor.clearCache();
+        }
+        resetPasFotoControls(false);
         $('#modalEditFotoSantri').modal('hide');
         $('#modalCropPhotoProfilUpdate').modal('show');
 
@@ -1110,9 +1327,8 @@
             cropperProfilUpdate = null;
         }
 
-        imageElement.src = imageUrl;
-
         imageElement.onload = function() {
+            imageElement.onload = null;
             if (typeof Cropper === 'undefined') {
                 Swal.fire({
                     icon: 'error',
@@ -1137,7 +1353,10 @@
                     toggleDragModeOnDblclick: false,
                     responsive: true,
                     minCropBoxWidth: 150,
-                    minCropBoxHeight: 200
+                    minCropBoxHeight: 200,
+                    ready: function() {
+                        applyCropperFilterPreview();
+                    }
                 });
             } catch (error) {
                 console.error('Error initializing Cropper:', error);
@@ -1148,6 +1367,8 @@
                 });
             }
         };
+
+        imageElement.src = imageUrl;
     }
 
     function updateSantriPhotoInDom(pkId, photoName) {
@@ -1214,22 +1435,26 @@
         const btnCrop = $('#btnCropPhotoProfilUpdate');
         btnCrop.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Mengupload...');
 
-        const canvas = cropperProfilUpdate.getCroppedCanvas({
+        const rawCanvas = cropperProfilUpdate.getCroppedCanvas({
             width: 300,
             height: 400,
             imageSmoothingEnabled: true,
             imageSmoothingQuality: 'high'
         });
 
-        if (!canvas) {
+        if (!rawCanvas) {
             Swal.fire({
                 icon: 'error',
                 title: 'Error',
                 text: 'Gagal memproses gambar'
             });
-            btnCrop.prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Foto');
+            btnCrop.prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Simpan Foto');
             return;
         }
+
+        const canvas = (window.PasFotoEditor && typeof window.PasFotoEditor.applyFiltersToCanvas === 'function')
+            ? window.PasFotoEditor.applyFiltersToCanvas(rawCanvas, pasFotoState)
+            : rawCanvas;
 
         canvas.toBlob(function(blob) {
             if (!blob) {
@@ -1306,8 +1531,97 @@
         }, 'image/jpeg', 0.9);
     }
 
-    $('#inputGantiFotoSantri').on('change', function() {
-        const file = this.files && this.files[0];
+    let kameraStream = null;
+    let kameraFacingMode = 'user';
+
+    function stopSantriCamera() {
+        if (kameraStream) {
+            kameraStream.getTracks().forEach(function(track) {
+                track.stop();
+            });
+            kameraStream = null;
+        }
+        const video = document.getElementById('kameraSantriVideo');
+        if (video) {
+            video.srcObject = null;
+        }
+        $('#kameraSantriWrap').hide();
+        $('#fotoPreviewWrap').addClass('d-flex').show();
+        $('#fotoUploadInputWrap').show();
+    }
+
+    async function startSantriCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            // Fallback ke kamera bawaan perangkat (mobile) jika getUserMedia tidak tersedia (mis. non-HTTPS)
+            $('#inputKameraFallback').click();
+            return;
+        }
+
+        if (kameraStream) {
+            kameraStream.getTracks().forEach(function(track) {
+                track.stop();
+            });
+            kameraStream = null;
+        }
+
+        try {
+            kameraStream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: kameraFacingMode,
+                    width: { ideal: 1280 },
+                    height: { ideal: 960 }
+                },
+                audio: false
+            });
+
+            const video = document.getElementById('kameraSantriVideo');
+            if (video) {
+                video.srcObject = kameraStream;
+                video.style.transform = (kameraFacingMode === 'user') ? 'scaleX(-1)' : 'none';
+            }
+            $('#fotoPreviewWrap').removeClass('d-flex').hide();
+            $('#fotoUploadInputWrap').hide();
+            $('#kameraSantriWrap').show();
+        } catch (err) {
+            console.warn('getUserMedia gagal, mencoba input kamera native:', err);
+            if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Izin Kamera Ditolak',
+                    text: 'Silakan izinkan akses kamera di browser atau pilih foto dari galeri/file.'
+                });
+            } else {
+                $('#inputKameraFallback').click();
+            }
+        }
+    }
+
+    function captureSantriCamera() {
+        const video = document.getElementById('kameraSantriVideo');
+        if (!video || !video.videoWidth || !video.videoHeight) {
+            return;
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+
+        if (kameraFacingMode === 'user') {
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        stopSantriCamera();
+        $('#fotoPreviewAvatar').hide();
+        $('#fotoPreviewImg').attr('src', dataUrl).show();
+        $('#btnBukaCropSantri').show();
+        openCropModalProfilUpdate(dataUrl);
+    }
+
+    function handleSelectedPhotoFile(file, inputEl) {
         if (!file) {
             return;
         }
@@ -1318,7 +1632,7 @@
                 title: 'Format Tidak Didukung',
                 text: 'File harus berupa gambar (JPG, PNG, dll)'
             });
-            $(this).val('');
+            $(inputEl).val('');
             return;
         }
 
@@ -1328,7 +1642,7 @@
                 title: 'Ukuran File Terlalu Besar',
                 text: 'Ukuran file maksimal 10MB'
             });
-            $(this).val('');
+            $(inputEl).val('');
             return;
         }
 
@@ -1340,6 +1654,32 @@
             openCropModalProfilUpdate(e.target.result);
         };
         reader.readAsDataURL(file);
+    }
+
+    $('#inputGantiFotoSantri, #inputKameraFallback').on('change', function() {
+        const file = this.files && this.files[0];
+        handleSelectedPhotoFile(file, this);
+    });
+
+    $('#btnBukaKameraSantri').on('click', function() {
+        startSantriCamera();
+    });
+
+    $('#btnSwitchKameraSantri').on('click', function() {
+        kameraFacingMode = (kameraFacingMode === 'user') ? 'environment' : 'user';
+        startSantriCamera();
+    });
+
+    $('#btnAmbilFotoKamera').on('click', function() {
+        captureSantriCamera();
+    });
+
+    $('#btnTutupKameraSantri').on('click', function() {
+        stopSantriCamera();
+    });
+
+    $('#modalEditFotoSantri').on('hidden.bs.modal', function() {
+        stopSantriCamera();
     });
 
     $('#btnBukaCropSantri').on('click', function() {
@@ -1384,13 +1724,80 @@
         }
     });
 
+    $('.pas-foto-bg-btn').on('click', function() {
+        const bg = $(this).data('bg');
+        $('.pas-foto-bg-btn').removeClass('active');
+        $(this).addClass('active');
+        applyPasFotoBackground(bg);
+    });
+
+    $('#pasFotoCustomBgColor').on('change', function() {
+        const customColor = $(this).val();
+        $('.pas-foto-bg-btn').removeClass('active');
+        applyPasFotoBackground(customColor);
+    });
+
+    let edgeSoftnessTimer = null;
+    $('#sliderEdgeSoftness').on('input', function() {
+        const val = parseFloat($(this).val());
+        pasFotoState.edgeSoftness = val;
+        $('#valEdgeSoftness').text(val.toFixed(1) + ' px');
+
+        if (pasFotoState.bgColor !== 'original') {
+            clearTimeout(edgeSoftnessTimer);
+            edgeSoftnessTimer = setTimeout(function() {
+                applyPasFotoBackground(pasFotoState.bgColor);
+            }, 180);
+        }
+    });
+
+    $('#sliderBrightness').on('input', function() {
+        pasFotoState.brightness = parseInt($(this).val(), 10) || 100;
+        $('#valBrightness').text(pasFotoState.brightness + '%');
+        applyCropperFilterPreview();
+    });
+
+    $('#sliderContrast').on('input', function() {
+        pasFotoState.contrast = parseInt($(this).val(), 10) || 100;
+        $('#valContrast').text(pasFotoState.contrast + '%');
+        applyCropperFilterPreview();
+    });
+
+    $('#sliderSaturate').on('input', function() {
+        pasFotoState.saturate = parseInt($(this).val(), 10) || 100;
+        $('#valSaturate').text(pasFotoState.saturate + '%');
+        applyCropperFilterPreview();
+    });
+
+    $('#toggleSiluetWajah').on('change', function() {
+        if (window.PasFotoEditor && typeof window.PasFotoEditor.injectCropGuide === 'function') {
+            window.PasFotoEditor.injectCropGuide('#modalCropPhotoProfilUpdate', $(this).is(':checked'));
+        }
+    });
+
+    if (window.PasFotoEditor && typeof window.PasFotoEditor.getSilhouetteSvg === 'function') {
+        $('#kameraSiluetOverlay').html(window.PasFotoEditor.getSilhouetteSvg());
+    }
+
+    $('#toggleSiluetKamera').on('change', function() {
+        $('#kameraSiluetOverlay').toggle($(this).is(':checked'));
+    });
+
+    $('#btnResetPasFotoFilter').on('click', function() {
+        resetPasFotoControls(true);
+    });
+
     $('#modalCropPhotoProfilUpdate').on('hidden.bs.modal', function() {
         if (cropperProfilUpdate) {
             cropperProfilUpdate.destroy();
             cropperProfilUpdate = null;
         }
+        if (window.PasFotoEditor && typeof window.PasFotoEditor.clearCache === 'function') {
+            window.PasFotoEditor.clearCache();
+        }
+        resetPasFotoControls(false);
         $('#btnMoveUpdate').removeClass('active');
-        $('#btnCropPhotoProfilUpdate').prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Foto');
+        $('#btnCropPhotoProfilUpdate').prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Simpan Foto');
     });
 
     // Hover preview gambar besar (rasio 3x4) saat mouseover di kolom Foto

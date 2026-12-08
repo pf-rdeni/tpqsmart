@@ -945,62 +945,62 @@
 
 <!-- Modal Crop Photo Profil Update -->
 <div class="modal fade" id="modalCropPhotoProfilUpdate" tabindex="-1" role="dialog" aria-labelledby="modalCropPhotoProfilUpdateLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
+            <div class="modal-header bg-primary text-white py-2">
                 <h5 class="modal-title" id="modalCropPhotoProfilUpdateLabel">
-                    <i class="fas fa-crop"></i> Crop Foto Profil Santri
+                    <i class="fas fa-crop mr-1"></i> Studio Pas Foto Profil Santri (Rasio 3x4)
                 </h5>
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-info" role="alert">
-                    <h5 class="alert-heading mb-2" style="cursor: pointer;" data-toggle="collapse" data-target="#petunjukCropProfilUpdate" aria-expanded="false" aria-controls="petunjukCropProfilUpdate">
-                        <i class="fas fa-info-circle"></i> Petunjuk Crop Foto Profil 
+                <div class="alert alert-info py-2 mb-3" role="alert">
+                    <h6 class="alert-heading mb-1" style="cursor: pointer;" data-toggle="collapse" data-target="#petunjukCropProfilUpdate" aria-expanded="false" aria-controls="petunjukCropProfilUpdate">
+                        <i class="fas fa-info-circle"></i> Petunjuk Studio Pas Foto 3x4
                         <i class="fas fa-chevron-down float-right" id="iconPetunjukCropProfilUpdate"></i>
-                    </h5>
+                    </h6>
                     <div class="collapse" id="petunjukCropProfilUpdate">
-                        <ul class="mb-0">
-                            <li><strong>Geser dan sesuaikan posisi foto</strong> dengan mengklik dan menyeret area crop (kotak biru) atau gunakan tombol kontrol di bawah</li>
-                            <li><strong>Zoom in/out</strong> dengan menggunakan scroll mouse, pinch gesture pada touchscreen, atau tombol zoom</li>
-                            <li><strong>Rasio foto 3:4</strong> - Pastikan wajah berada di tengah dan terlihat jelas</li>
-                            <li><strong>Direkomendasikan:</strong> Foto dengan latar belakang merah, wajah menghadap ke depan, dan pencahayaan yang cukup</li>
+                        <ul class="mb-0 mt-2">
+                            <li><strong>Geser dan sesuaikan posisi foto</strong> dengan mengklik dan menyeret area crop atau gunakan tombol kontrol di bawah</li>
+                            <li><strong>Zoom in/out</strong> dengan scroll mouse, pinch gesture di HP, atau tombol zoom</li>
+                            <li><strong>Ganti Background &amp; Atur Cahaya</strong> di panel kanan untuk membuat pas foto merah/biru dan mencerahkan wajah</li>
                         </ul>
                     </div>
                 </div>
                 <div class="row">
-                    <div class="col-md-12">
-                        <div class="img-container-crop" style="min-height: 400px;">
+                    <div class="col-lg-7 mb-3 mb-lg-0">
+                        <div class="img-container-crop" style="min-height: 340px; max-height: 460px;">
                             <img id="imageToCropProfilUpdate" src="" alt="Foto untuk di-crop" style="max-width: 100%; display: block;">
                         </div>
-                    </div>
-                </div>
-                <div class="row mt-3">
-                    <div class="col-md-12 text-center">
-                        <div class="btn-group" role="group" aria-label="Kontrol Crop">
-                            <button type="button" class="btn btn-outline-primary" id="btnZoomInUpdate" title="Zoom In">
-                                <i class="fas fa-search-plus"></i> Zoom In
-                            </button>
-                            <button type="button" class="btn btn-outline-primary" id="btnZoomOutUpdate" title="Zoom Out">
-                                <i class="fas fa-search-minus"></i> Zoom Out
-                            </button>
-                            <button type="button" class="btn btn-outline-primary" id="btnMoveUpdate" title="Geser Foto">
-                                <i class="fas fa-arrows-alt"></i> Geser
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary" id="btnResetUpdate" title="Reset">
-                                <i class="fas fa-redo"></i> Reset
-                            </button>
+                        <div class="text-center mt-2">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Kontrol Crop">
+                                <button type="button" class="btn btn-outline-primary" id="btnZoomInUpdate" title="Zoom In">
+                                    <i class="fas fa-search-plus"></i> Zoom In
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" id="btnZoomOutUpdate" title="Zoom Out">
+                                    <i class="fas fa-search-minus"></i> Zoom Out
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" id="btnMoveUpdate" title="Geser Foto">
+                                    <i class="fas fa-arrows-alt"></i> Geser
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" id="btnResetUpdate" title="Reset">
+                                    <i class="fas fa-redo"></i> Reset Crop
+                                </button>
+                            </div>
                         </div>
+                    </div>
+                    <div class="col-lg-5">
+                        <div id="pasFotoStudioAturSantri" class="h-100"></div>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">
                     <i class="fas fa-times"></i> Batal
                 </button>
-                <button type="button" class="btn btn-primary" id="btnCropPhotoProfilUpdate">
+                <button type="button" class="btn btn-primary btn-sm font-weight-bold" id="btnCropPhotoProfilUpdate">
                     <i class="fas fa-check"></i> Simpan Foto
                 </button>
             </div>
@@ -1046,12 +1046,18 @@
     .cropper-modal {
         direction: ltr !important;
     }
+
+    .pf-bg-btn.active {
+        box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb;
+        font-weight: 700;
+    }
 </style>
 
 <?= $this->endSection(); ?>
 <?= $this->section('scripts'); ?>
 <!-- Image Upload Helper -->
 <script src="<?= base_url('helpers/js/image-upload-helper.js') ?>"></script>
+<script src="<?= base_url('helpers/js/pas-foto-editor.js') ?>"></script>
 <style>
     /* Styling untuk status badge dan form switch */
     .badge {
@@ -2239,6 +2245,14 @@
     // Fungsi untuk inisialisasi cropper
     function initializeCropperProfilUpdate(imageUrl) {
         const imageElement = document.getElementById('imageToCropProfilUpdate');
+        window.originalAturSantriPhotoUrl = imageUrl;
+
+        if (window.PasFotoEditor && typeof window.PasFotoEditor.clearCache === 'function') {
+            window.PasFotoEditor.clearCache();
+        }
+        if (window.pasFotoStudioAturSantri && typeof window.pasFotoStudioAturSantri.reset === 'function') {
+            window.pasFotoStudioAturSantri.reset(false);
+        }
 
         imageElement.src = imageUrl;
 
@@ -2256,6 +2270,7 @@
             imageElement.src = currentSrc;
 
             imageElement.onload = function() {
+                imageElement.onload = null;
                 setTimeout(function() {
                     if (typeof Cropper === 'undefined') {
                         Swal.fire({
@@ -2293,6 +2308,9 @@
                             minCropBoxHeight: 200,
                             ready: function() {
                                 console.log('Cropper Profil Update initialized successfully');
+                                if (window.pasFotoStudioAturSantri && typeof window.pasFotoStudioAturSantri.applyPreview === 'function') {
+                                    window.pasFotoStudioAturSantri.applyPreview();
+                                }
                             }
                         });
                     } catch (error) {
@@ -2343,14 +2361,14 @@
         const targetWidth = 300;
         const targetHeight = 400;
 
-        const canvas = cropperProfilUpdate.getCroppedCanvas({
+        const rawCanvas = cropperProfilUpdate.getCroppedCanvas({
             width: targetWidth,
             height: targetHeight,
             imageSmoothingEnabled: true,
             imageSmoothingQuality: 'high',
         });
 
-        if (!canvas) {
+        if (!rawCanvas) {
             Swal.close();
             Swal.fire({
                 icon: 'error',
@@ -2359,6 +2377,10 @@
             });
             return;
         }
+
+        const canvas = (window.pasFotoStudioAturSantri && typeof window.pasFotoStudioAturSantri.applyToCanvas === 'function')
+            ? window.pasFotoStudioAturSantri.applyToCanvas(rawCanvas)
+            : rawCanvas;
 
         // Cek apakah helper tersedia
         if (!window.ImageUploadHelper || !window.ImageUploadHelper.resizeImageFile) {
@@ -2562,11 +2584,26 @@
             });
         }
 
+        if (window.PasFotoEditor && typeof window.PasFotoEditor.mountStudio === 'function') {
+            window.pasFotoStudioAturSantri = window.PasFotoEditor.mountStudio({
+                container: '#pasFotoStudioAturSantri',
+                modalSelector: '#modalCropPhotoProfilUpdate',
+                getCropper: function() { return cropperProfilUpdate; },
+                getOriginalSource: function() { return window.originalAturSantriPhotoUrl || ''; }
+            });
+        }
+
         // Cleanup cropper saat modal ditutup
         $('#modalCropPhotoProfilUpdate').on('hidden.bs.modal', function() {
             if (cropperProfilUpdate) {
                 cropperProfilUpdate.destroy();
                 cropperProfilUpdate = null;
+            }
+            if (window.PasFotoEditor && typeof window.PasFotoEditor.clearCache === 'function') {
+                window.PasFotoEditor.clearCache();
+            }
+            if (window.pasFotoStudioAturSantri && typeof window.pasFotoStudioAturSantri.reset === 'function') {
+                window.pasFotoStudioAturSantri.reset(false);
             }
             if (btnMove) {
                 btnMove.classList.remove('active');
