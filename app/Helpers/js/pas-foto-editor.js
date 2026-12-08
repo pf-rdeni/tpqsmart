@@ -113,7 +113,7 @@
         return canvas;
     }
 
-    async function extractForegroundWithImgly(origCanvas) {
+    async function extractForegroundWithImgly(origCanvas, onProgress) {
         const removeBackground = await getImglyRemoveBackground();
         const inputBlob = await new Promise(function(resolve) {
             origCanvas.toBlob(resolve, 'image/png');
@@ -122,12 +122,33 @@
             throw new Error('Gagal menyiapkan gambar untuk pemrosesan AI.');
         }
 
+        if (typeof onProgress === 'function') {
+            onProgress(5, 'Menyiapkan model AI...');
+        }
+
         const resultBlob = await removeBackground(inputBlob, {
+            progress: function(key, current, total) {
+                if (typeof onProgress !== 'function') return;
+                if (key && key.indexOf('fetch') === 0) {
+                    if (total > 0) {
+                        const pct = Math.max(5, Math.min(88, Math.round((current / total) * 88)));
+                        onProgress(pct, 'Mengunduh model AI... ' + pct + '%');
+                    } else {
+                        onProgress(35, 'Mengunduh model AI...');
+                    }
+                } else {
+                    onProgress(94, 'Memproses background...');
+                }
+            },
             output: {
                 format: 'image/png',
                 quality: 1
             }
         });
+
+        if (typeof onProgress === 'function') {
+            onProgress(100, 'Selesai!');
+        }
 
         const objectUrl = URL.createObjectURL(resultBlob);
         try {
@@ -222,7 +243,7 @@
         return fgCanvas;
     }
 
-    async function ensureForeground(sourceUrl) {
+    async function ensureForeground(sourceUrl, onProgress) {
         if (cachedForeground && cachedForeground.sourceUrl === sourceUrl) {
             return cachedForeground.fgCanvas;
         }
@@ -232,9 +253,12 @@
 
         let fgCanvas;
         try {
-            fgCanvas = await extractForegroundWithImgly(origCanvas);
+            fgCanvas = await extractForegroundWithImgly(origCanvas, onProgress);
         } catch (imglyErr) {
             console.warn('IMG.LY background-removal gagal, beralih ke MediaPipe fallback:', imglyErr);
+            if (typeof onProgress === 'function') {
+                onProgress(80, 'Memproses dengan mode cadangan...');
+            }
             fgCanvas = await extractForegroundWithMediaPipe(origCanvas);
         }
 
@@ -253,7 +277,7 @@
         const opts = options || {};
         const edgeSoftness = typeof opts.edgeSoftness === 'number' ? opts.edgeSoftness : 0;
 
-        const fgCanvas = await ensureForeground(sourceUrl);
+        const fgCanvas = await ensureForeground(sourceUrl, opts.onProgress);
         const outCanvas = document.createElement('canvas');
         outCanvas.width = fgCanvas.width;
         outCanvas.height = fgCanvas.height;
@@ -404,9 +428,19 @@
                             '<span class="ml-1 text-muted">Custom</span>' +
                         '</label>' +
                     '</div>' +
-                    '<div class="pf-bg-loading mt-2 text-primary" style="display:none;font-size:0.8rem;">' +
-                        '<i class="fas fa-spinner fa-spin mr-1"></i> Memproses background dengan AI Studio (penggunaan pertama mengunduh model, tunggu sebentar)...' +
+                    '<div class="pf-bg-loading mt-2" style="display:none;">' +
+                        '<div class="d-flex justify-content-between align-items-center mb-1" style="font-size:0.78rem;">' +
+                            '<span class="text-primary font-weight-bold pf-bg-progress-text"><i class="fas fa-spinner fa-spin mr-1"></i> Memproses...</span>' +
+                            '<span class="text-primary font-weight-bold pf-bg-progress-pct">0%</span>' +
+                        '</div>' +
+                        '<div class="progress" style="height:8px;border-radius:999px;">' +
+                            '<div class="progress-bar progress-bar-striped progress-bar-animated bg-primary pf-bg-progress-bar" role="progressbar" style="width:0%;"></div>' +
+                        '</div>' +
                     '</div>' +
+                    '<small class="d-block text-muted mt-2" style="font-size:0.76rem;line-height:1.35;">' +
+                        '<i class="fas fa-lightbulb text-warning mr-1"></i>' +
+                        '<strong>Tips:</strong> Jika hasil background kurang sesuai, usahakan memakai foto dengan latar satu warna (seperti dinding polos).' +
+                    '</small>' +
                     '<div class="pf-edge-wrap mt-2" style="display:none;">' +
                         '<div class="d-flex justify-content-between" style="font-size:0.78rem;">' +
                             '<span class="text-muted">Haluskan Tepi (Jilbab / Kopiah)</span>' +
@@ -507,12 +541,20 @@
                 return;
             }
 
+            $loading.find('.pf-bg-progress-bar').css('width', '5%');
+            $loading.find('.pf-bg-progress-pct').text('5%');
+            $loading.find('.pf-bg-progress-text').html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyiapkan AI...');
             $loading.show();
             $panel.find('.pf-bg-btn, .pf-custom-bg').prop('disabled', true);
 
             try {
                 const newDataUrl = await replaceBackground(origSrc, bgColor, {
-                    edgeSoftness: state.edgeSoftness
+                    edgeSoftness: state.edgeSoftness,
+                    onProgress: function(pct, label) {
+                        $loading.find('.pf-bg-progress-bar').css('width', pct + '%');
+                        $loading.find('.pf-bg-progress-pct').text(pct + '%');
+                        $loading.find('.pf-bg-progress-text').html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + (label || 'Memproses...'));
+                    }
                 });
                 state.bgColor = bgColor;
                 $edgeWrap.show();

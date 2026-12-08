@@ -621,9 +621,20 @@
                                     </label>
                                 </div>
 
-                                <div id="pasFotoBgLoading" class="mt-2 text-primary" style="display: none; font-size: 0.8rem;">
-                                    <i class="fas fa-spinner fa-spin mr-1"></i> Memproses background dengan AI Studio (penggunaan pertama mengunduh model, tunggu sebentar)...
+                                <div id="pasFotoBgLoading" class="mt-2" style="display: none;">
+                                    <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.78rem;">
+                                        <span class="text-primary font-weight-bold" id="pasFotoBgProgressText"><i class="fas fa-spinner fa-spin mr-1"></i> Memproses...</span>
+                                        <span class="text-primary font-weight-bold" id="pasFotoBgProgressPct">0%</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px; border-radius: 999px;">
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="pasFotoBgProgressBar" role="progressbar" style="width: 0%;"></div>
+                                    </div>
                                 </div>
+
+                                <small class="d-block text-muted mt-2" style="font-size: 0.76rem; line-height: 1.35;">
+                                    <i class="fas fa-lightbulb text-warning mr-1"></i>
+                                    <strong>Tips:</strong> Jika hasil background kurang sesuai, usahakan memakai foto dengan latar satu warna (seperti dinding polos).
+                                </small>
 
                                 <div id="pasFotoEdgeWrap" class="mt-2" style="display: none;">
                                     <div class="d-flex justify-content-between" style="font-size: 0.78rem;">
@@ -1294,12 +1305,20 @@
             return;
         }
 
+        $('#pasFotoBgProgressBar').css('width', '5%');
+        $('#pasFotoBgProgressPct').text('5%');
+        $('#pasFotoBgProgressText').html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyiapkan AI...');
         $('#pasFotoBgLoading').show();
         $('.pas-foto-bg-btn, #pasFotoCustomBgColor, #btnCropPhotoProfilUpdate').prop('disabled', true);
 
         try {
             const newDataUrl = await window.PasFotoEditor.replaceBackground(originalCropSourceUrl, bgColor, {
-                edgeSoftness: pasFotoState.edgeSoftness
+                edgeSoftness: pasFotoState.edgeSoftness,
+                onProgress: function(pct, label) {
+                    $('#pasFotoBgProgressBar').css('width', pct + '%');
+                    $('#pasFotoBgProgressPct').text(pct + '%');
+                    $('#pasFotoBgProgressText').html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + (label || 'Memproses...'));
+                }
             });
             pasFotoState.bgColor = bgColor;
             $('#pasFotoEdgeWrap').show();
