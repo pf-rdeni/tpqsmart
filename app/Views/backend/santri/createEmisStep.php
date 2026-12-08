@@ -2169,7 +2169,7 @@ if (ENVIRONMENT === 'production') {
 
 <!-- ============================================= Start Modal Crop Photo ============================================= -->
 <div class="modal fade" id="modalCropPhotoProfil" tabindex="-1" role="dialog" aria-labelledby="modalCropPhotoProfilLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white py-2">
                 <h5 class="modal-title" id="modalCropPhotoProfilLabel">
@@ -2241,6 +2241,24 @@ if (ENVIRONMENT === 'production') {
     .pf-bg-btn.active {
         box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb;
         font-weight: 700;
+    }
+
+    #modalCropPhotoProfil .modal-body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    @media (max-width: 767.98px) {
+        #modalCropPhotoProfil .modal-dialog {
+            margin: 0.4rem;
+            max-height: calc(100vh - 0.8rem);
+        }
+
+        #modalCropPhotoProfil .img-container-crop {
+            min-height: 230px !important;
+            max-height: 290px !important;
+        }
     }
 </style>
 <!-- Image Upload Helper - Load di head untuk memastikan tersedia sebelum script lain -->

@@ -945,7 +945,7 @@
 
 <!-- Modal Crop Photo Profil Update -->
 <div class="modal fade" id="modalCropPhotoProfilUpdate" tabindex="-1" role="dialog" aria-labelledby="modalCropPhotoProfilUpdateLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white py-2">
                 <h5 class="modal-title" id="modalCropPhotoProfilUpdateLabel">
@@ -1050,6 +1050,24 @@
     .pf-bg-btn.active {
         box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb;
         font-weight: 700;
+    }
+
+    #modalCropPhotoProfilUpdate .modal-body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    @media (max-width: 767.98px) {
+        #modalCropPhotoProfilUpdate .modal-dialog {
+            margin: 0.4rem;
+            max-height: calc(100vh - 0.8rem);
+        }
+
+        #modalCropPhotoProfilUpdate .img-container-crop {
+            min-height: 230px !important;
+            max-height: 290px !important;
+        }
     }
 </style>
 
