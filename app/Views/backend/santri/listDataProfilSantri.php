@@ -229,27 +229,16 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <table class="table table-bordered table-striped" id="tableSantri-<?= $kelas->IdKelas ?>">
+                                        <table class="table table-hover table-profil-modern dt-responsive mb-0" id="tableSantri-<?= $kelas->IdKelas ?>">
                                             <thead>
                                                 <tr>
-                                                    <th>No</th>
-                                                    <th>Aksi</th>
-                                                    <th>ID Santri</th>
-                                                    <th>Nama</th>
-                                                    <th>NIK</th>
-                                                    <th>Jenis Kelamin</th>
-                                                    <th>Tempat, Tgl Lahir</th>
-                                                    <th>Alamat</th>
-                                                    <th>No HP / Email</th>
-                                                    <th>Nama Ayah</th>
-                                                    <th>Nama Ibu</th>
-                                                    <th>Pekerjaan Ayah</th>
-                                                    <th>Pekerjaan Ibu</th>
-                                                    <th>No HP Ayah</th>
-                                                    <th>No HP Ibu</th>
-                                                    <th>TPQ</th>
-                                                    <th>Kelas</th>
-                                                    <th>Tahun Ajaran</th>
+                                                    <th class="text-center">No</th>
+                                                    <th class="text-center">Foto</th>
+                                                    <th>Santri</th>
+                                                    <th>Alamat &amp; Kontak</th>
+                                                    <th>Orang Tua</th>
+                                                    <th>Akademik</th>
+                                                    <th class="text-center">Aksi</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -257,12 +246,17 @@
                                                 $no = 1;
                                                 $kelasSantri = $santriPerKelas[$kelas->IdKelas] ?? [];
                                                 foreach ($kelasSantri as $santri) :
-                                                    // Format tanggal lahir
+                                                    // Format tanggal lahir (contoh: 2 Juli 2024)
+                                                    $bulanIndo = [
+                                                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                                                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                                                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+                                                    ];
                                                     $tanggalLahir = '-';
                                                     if (!empty($santri['TanggalLahirSantri'])) {
                                                         try {
                                                             $dateObj = new \DateTime($santri['TanggalLahirSantri']);
-                                                            $tanggalLahir = $dateObj->format('d/m/Y');
+                                                            $tanggalLahir = $dateObj->format('j') . ' ' . ($bulanIndo[(int)$dateObj->format('n')] ?? $dateObj->format('F')) . ' ' . $dateObj->format('Y');
                                                         } catch (\Exception $e) {
                                                             $tanggalLahir = $santri['TanggalLahirSantri'];
                                                         }
@@ -270,7 +264,7 @@
 
                                                     $tempatTglLahir = '';
                                                     if (!empty($santri['TempatLahirSantri'])) {
-                                                        $tempatTglLahir = $santri['TempatLahirSantri'];
+                                                        $tempatTglLahir = ucwords(strtolower($santri['TempatLahirSantri']));
                                                     }
                                                     if (!empty($tempatTglLahir) && $tanggalLahir !== '-') {
                                                         $tempatTglLahir .= ', ' . $tanggalLahir;
@@ -314,33 +308,159 @@
                                                     if (!empty($santri['EmailSantri'])) {
                                                         $noHpEmail[] = $santri['EmailSantri'];
                                                     }
-                                                    $noHpEmailStr = !empty($noHpEmail) ? implode(' / ', $noHpEmail) : '-';
+                                                    $noHpEmailStr = !empty($noHpEmail) ? implode(' · ', $noHpEmail) : '';
+
+                                                    // Jenis kelamin badge
+                                                    $jkRaw = strtolower(trim((string)($santri['JenisKelamin'] ?? '')));
+                                                    $isPerempuan = (strpos($jkRaw, 'p') === 0 || strpos($jkRaw, 'perempuan') !== false || strpos($jkRaw, 'wanita') !== false);
+                                                    $isLaki = (!$isPerempuan && $jkRaw !== '');
+
+                                                    // Data orang tua
+                                                    $namaAyah = !empty($santri['NamaAyah']) ? ucwords(strtolower($santri['NamaAyah'])) : '-';
+                                                    $namaIbu = !empty($santri['NamaIbu']) ? ucwords(strtolower($santri['NamaIbu'])) : '-';
+                                                    $pekAyah = trim((string)($santri['PekerjaanUtamaAyah'] ?? ''));
+                                                    $pekIbu = trim((string)($santri['PekerjaanUtamaIbu'] ?? ''));
+                                                    $hpAyah = trim((string)($santri['NoHpAyah'] ?? ''));
+                                                    $hpIbu = trim((string)($santri['NoHpIbu'] ?? ''));
+
+                                                    // Siapkan inisial 2 huruf (nama depan + nama belakang) untuk fallback avatar
+                                                    $namaRaw = trim((string)($santri['NamaSantri'] ?? ''));
+                                                    $kataNama = $namaRaw !== '' ? preg_split('/\s+/', $namaRaw) : [];
+                                                    if (count($kataNama) >= 2) {
+                                                        $inisial = strtoupper(mb_substr($kataNama[0], 0, 1) . mb_substr(end($kataNama), 0, 1));
+                                                    } elseif (count($kataNama) === 1 && $kataNama[0] !== '') {
+                                                        $inisial = strtoupper(mb_substr($kataNama[0], 0, 2));
+                                                    } else {
+                                                        $inisial = 'SN';
+                                                    }
+
+                                                    // Warna avatar konsisten berdasarkan IdSantri
+                                                    $avatarPalette = ['#2563eb', '#059669', '#0891b2', '#7c3aed', '#db2777', '#ea580c', '#0d9488', '#4f46e5'];
+                                                    $avatarBg = $avatarPalette[abs(crc32((string)($santri['IdSantri'] ?? $namaRaw))) % count($avatarPalette)];
+
+                                                    // Cek foto profil (prioritaskan thumbnail kecil)
+                                                    $photoFile = $santri['PhotoProfil'] ?? '';
+                                                    $thumbUrl = '';
+                                                    $fullPhotoUrl = '';
+                                                    if (!empty($photoFile)) {
+                                                        $thumbDisk = FCPATH . 'uploads/santri/thumbnails/thumb_' . $photoFile;
+                                                        $fullDisk = FCPATH . 'uploads/santri/' . $photoFile;
+                                                        if (file_exists($thumbDisk)) {
+                                                            $thumbUrl = base_url('uploads/santri/thumbnails/thumb_' . $photoFile);
+                                                            $fullPhotoUrl = file_exists($fullDisk) ? base_url('uploads/santri/' . $photoFile) : $thumbUrl;
+                                                        } elseif (file_exists($fullDisk)) {
+                                                            $thumbUrl = base_url('uploads/santri/' . $photoFile);
+                                                            $fullPhotoUrl = $thumbUrl;
+                                                        }
+                                                    }
+
+                                                    $tahunAjaranLabel = isset($santri['IdTahunAjaran']) && !empty($santri['IdTahunAjaran'])
+                                                        ? convertTahunAjaran($santri['IdTahunAjaran'])
+                                                        : '-';
                                                 ?>
                                                     <tr>
-                                                        <td><?= $no++ ?></td>
-                                                        <td>
-                                                            <a href="<?= base_url('backend/santri/generatePDFprofilSantriRaport/' . $santri['IdSantri']); ?>" target="_blank" class="btn btn-primary btn-sm">
-                                                                <i class="fas fa-print"></i><span class="d-none d-md-inline">&nbsp;Print</span>
+                                                        <td class="text-center align-middle text-muted font-weight-semibold"><?= $no++ ?></td>
+                                                        <td class="text-center align-middle">
+                                                            <div class="santri-photo-cell d-inline-flex align-items-center justify-content-center"
+                                                                ondblclick="openEditFotoModal(this)"
+                                                                title="Double click untuk lihat / ganti foto"
+                                                                data-id="<?= esc($santri['id'] ?? '') ?>"
+                                                                data-id-santri="<?= esc($santri['IdSantri'] ?? '') ?>"
+                                                                data-nama="<?= esc(ucwords(strtolower($namaRaw ?: '-'))) ?>"
+                                                                data-photo-url="<?= esc($fullPhotoUrl) ?>"
+                                                                data-initials="<?= esc($inisial) ?>"
+                                                                data-bg="<?= esc($avatarBg) ?>"
+                                                                style="cursor: pointer;">
+                                                                <?php if ($thumbUrl !== ''): ?>
+                                                                    <img src="<?= esc($thumbUrl) ?>"
+                                                                        alt="<?= esc($inisial) ?>"
+                                                                        loading="lazy"
+                                                                        class="santri-thumb-34"
+                                                                        onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                                                                    <span class="santri-avatar-34" style="display: none; background-color: <?= esc($avatarBg) ?>;">
+                                                                        <?= esc($inisial) ?>
+                                                                    </span>
+                                                                <?php else: ?>
+                                                                    <span class="santri-avatar-34" style="display: inline-flex; background-color: <?= esc($avatarBg) ?>;">
+                                                                        <?= esc($inisial) ?>
+                                                                    </span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        </td>
+                                                        <td class="align-middle">
+                                                            <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                                                                <span class="santri-name-title"><?= esc(ucwords(strtolower($namaRaw ?: '-'))) ?></span>
+                                                                <?php if ($isLaki): ?>
+                                                                    <span class="pill-soft pill-blue" title="Laki-laki"><i class="fas fa-mars mr-1"></i>L</span>
+                                                                <?php elseif ($isPerempuan): ?>
+                                                                    <span class="pill-soft pill-pink" title="Perempuan"><i class="fas fa-venus mr-1"></i>P</span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                            <div class="santri-meta-line mt-1">
+                                                                <span class="pill-id"><?= esc($santri['IdSantri'] ?? '-') ?></span>
+                                                                <?php if (!empty($santri['NikSantri'])): ?>
+                                                                    <span class="ml-1 text-muted">NIK: <?= esc($santri['NikSantri']) ?></span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                            <div class="santri-meta-line text-muted mt-1">
+                                                                <i class="far fa-calendar-alt mr-1 text-secondary"></i><?= esc($tempatTglLahir) ?>
+                                                            </div>
+                                                        </td>
+                                                        <td class="align-middle">
+                                                            <div class="alamat-clamp" title="<?= esc($alamatLengkap) ?>">
+                                                                <i class="fas fa-map-marker-alt mr-1 text-danger" style="font-size: 11px;"></i><?= esc($alamatLengkap) ?>
+                                                            </div>
+                                                            <?php if ($noHpEmailStr !== ''): ?>
+                                                                <div class="santri-meta-line text-muted mt-1">
+                                                                    <i class="fas fa-phone-alt mr-1 text-success" style="font-size: 10px;"></i><?= esc($noHpEmailStr) ?>
+                                                                </div>
+                                                            <?php endif; ?>
+                                                        </td>
+                                                        <td class="align-middle">
+                                                            <div class="ortu-line">
+                                                                <span class="ortu-label">Ayah:</span>
+                                                                <span class="font-weight-medium text-dark"><?= esc($namaAyah) ?></span>
+                                                                <?php if ($pekAyah !== ''): ?>
+                                                                    <span class="text-muted">(<?= esc($pekAyah) ?>)</span>
+                                                                <?php endif; ?>
+                                                                <?php if ($hpAyah !== ''): ?>
+                                                                    <span class="text-muted ml-1"><i class="fas fa-phone-alt" style="font-size: 9px;"></i> <?= esc($hpAyah) ?></span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                            <div class="ortu-line mt-1">
+                                                                <span class="ortu-label">Ibu:</span>
+                                                                <span class="font-weight-medium text-dark"><?= esc($namaIbu) ?></span>
+                                                                <?php if ($pekIbu !== ''): ?>
+                                                                    <span class="text-muted">(<?= esc($pekIbu) ?>)</span>
+                                                                <?php endif; ?>
+                                                                <?php if ($hpIbu !== ''): ?>
+                                                                    <span class="text-muted ml-1"><i class="fas fa-phone-alt" style="font-size: 9px;"></i> <?= esc($hpIbu) ?></span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        </td>
+                                                        <td class="align-middle">
+                                                            <div class="d-flex flex-wrap" style="gap: 4px;">
+                                                                <span class="pill-soft pill-emerald"><?= esc($santri['NamaKelas'] ?? '-') ?></span>
+                                                                <span class="pill-soft pill-indigo"><?= esc($tahunAjaranLabel) ?></span>
+                                                            </div>
+                                                            <div class="santri-meta-line text-muted mt-1">
+                                                                <i class="fas fa-mosque mr-1 text-secondary" style="font-size: 10px;"></i><?= esc($santri['NamaTpq'] ?? '-') ?>
+                                                            </div>
+                                                        </td>
+                                                        <td class="text-center align-middle" style="white-space: nowrap;">
+                                                            <a href="<?= base_url('backend/santri/generatePDFprofilSantriRaport/' . $santri['IdSantri']); ?>"
+                                                                target="_blank"
+                                                                class="btn btn-primary btn-xs btn-aksi-modern"
+                                                                title="Cetak Profil Santri">
+                                                                <i class="fas fa-print"></i><span class="d-none d-md-inline ml-1">Print</span>
                                                             </a>
+                                                            <button type="button"
+                                                                class="btn btn-outline-secondary btn-xs btn-aksi-modern ml-1"
+                                                                title="Lihat / Ganti Foto Profil"
+                                                                onclick="openEditFotoModal($('.santri-photo-cell[data-id=\'<?= esc($santri['id'] ?? '') ?>\']')[0])">
+                                                                <i class="fas fa-camera"></i>
+                                                            </button>
                                                         </td>
-                                                        <td style="white-space: nowrap;"><?= esc($santri['IdSantri'] ?? '-') ?></td>
-                                                        <td style="min-width: 150px;">
-                                                            <strong><?= ucwords(strtolower($santri['NamaSantri'] ?? '-')); ?></strong>
-                                                        </td>
-                                                        <td style="white-space: nowrap;"><?= esc($santri['NikSantri'] ?? '-') ?></td>
-                                                        <td style="white-space: nowrap;"><?= esc($santri['JenisKelamin'] ?? '-') ?></td>
-                                                        <td style="min-width: 120px;"><?= esc($tempatTglLahir ?: '-') ?></td>
-                                                        <td style="min-width: 200px; max-width: 250px; word-wrap: break-word;"><?= esc($alamatLengkap) ?></td>
-                                                        <td style="min-width: 120px;"><?= esc($noHpEmailStr) ?></td>
-                                                        <td style="min-width: 120px;"><?= esc($santri['NamaAyah'] ?? '-') ?></td>
-                                                        <td style="min-width: 120px;"><?= esc($santri['NamaIbu'] ?? '-') ?></td>
-                                                        <td style="min-width: 100px;"><?= esc($santri['PekerjaanUtamaAyah'] ?? '-') ?></td>
-                                                        <td style="min-width: 100px;"><?= esc($santri['PekerjaanUtamaIbu'] ?? '-') ?></td>
-                                                        <td style="white-space: nowrap;"><?= esc($santri['NoHpAyah'] ?? '-') ?></td>
-                                                        <td style="white-space: nowrap;"><?= esc($santri['NoHpIbu'] ?? '-') ?></td>
-                                                        <td style="min-width: 120px;"><?= esc($santri['NamaTpq'] ?? '-') ?></td>
-                                                        <td style="white-space: nowrap;"><?= esc($santri['NamaKelas'] ?? '-') ?></td>
-                                                        <td style="white-space: nowrap;"><?= esc(isset($santri['IdTahunAjaran']) && !empty($santri['IdTahunAjaran']) ? convertTahunAjaran($santri['IdTahunAjaran']) : '-') ?></td>
                                                     </tr>
                                                 <?php endforeach; ?>
                                             </tbody>
@@ -359,21 +479,376 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Lihat & Ganti Foto Profil Santri -->
+<div class="modal fade" id="modalEditFotoSantri" tabindex="-1" role="dialog" aria-labelledby="modalEditFotoSantriLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalEditFotoSantriLabel">
+                    <i class="fas fa-camera mr-1"></i> Foto Profil Santri
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="formEditFotoSantri" enctype="multipart/form-data">
+                <input type="hidden" id="fotoSantriPkId" name="idSantri">
+                <input type="hidden" id="fotoSantriId" name="idSantriBaru">
+                <div class="modal-body text-center">
+                    <h6 class="font-weight-bold mb-1" id="fotoSantriNama">-</h6>
+                    <small class="text-muted d-block mb-3">ID Santri: <span id="fotoSantriIdLabel">-</span></small>
+
+                    <div class="mb-3 d-flex justify-content-center">
+                        <img id="fotoPreviewImg" src="" alt="Foto Profil" style="display: none; width: 150px; height: 200px; object-fit: cover; border-radius: 8px; border: 2px solid #dee2e6;">
+                        <div id="fotoPreviewAvatar" style="display: none; width: 150px; height: 200px; border-radius: 8px; color: #fff; font-weight: 700; font-size: 46px; align-items: center; justify-content: center;">
+                            --
+                        </div>
+                    </div>
+
+                    <div class="form-group text-left">
+                        <label for="inputGantiFotoSantri" class="font-weight-bold text-sm">Pilih Foto Baru (JPG/PNG):</label>
+                        <input type="file" class="form-control-file" id="inputGantiFotoSantri" name="photo" accept="image/*">
+                        <small class="form-text text-muted">Setelah memilih foto, Anda dapat menggeser, zoom, dan crop ke rasio 3x4.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-info btn-sm font-weight-bold" id="btnBukaCropSantri" style="display: none;">
+                        <i class="fas fa-crop-alt mr-1"></i> Crop &amp; Sesuaikan 3x4
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crop Photo Profil (3x4) -->
+<div class="modal fade" id="modalCropPhotoProfilUpdate" tabindex="-1" role="dialog" aria-labelledby="modalCropPhotoProfilUpdateLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalCropPhotoProfilUpdateLabel">
+                    <i class="fas fa-crop-alt"></i> Crop Foto Profil (Rasio 3x4)
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info mb-3">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>Petunjuk:</strong> Sesuaikan area crop foto profil dengan rasio 3:4. Gunakan tombol zoom atau geser untuk mengatur posisi foto.
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="img-container-crop" style="max-height: 500px; overflow: hidden;">
+                            <img id="imageToCropProfilUpdate" src="" alt="Preview" style="max-width: 100%; display: block;">
+                        </div>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-12 text-center">
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnZoomInUpdate" title="Zoom In">
+                                <i class="fas fa-search-plus"></i> Zoom In
+                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnZoomOutUpdate" title="Zoom Out">
+                                <i class="fas fa-search-minus"></i> Zoom Out
+                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnMoveUpdate" title="Geser Gambar">
+                                <i class="fas fa-arrows-alt"></i> Geser
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnResetUpdate" title="Reset">
+                                <i class="fas fa-redo"></i> Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btnCropPhotoProfilUpdate">
+                    <i class="fas fa-check"></i> Simpan Foto
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 <?= $this->endSection(); ?>
 <?= $this->section('scripts'); ?>
+<script src="<?= base_url('helpers/js/image-upload-helper.js') ?>"></script>
+<style>
+    .img-container-crop {
+        width: 100%;
+        min-height: 400px;
+        max-height: 500px;
+        background-color: #f4f4f4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .img-container-crop>img {
+        max-width: 100%;
+        max-height: 100%;
+    }
+
+    .cropper-wrap-box,
+    .cropper-canvas,
+    .cropper-drag-box,
+    .cropper-crop-box,
+    .cropper-modal {
+        direction: ltr !important;
+    }
+
+    /* Modern compact table styling */
+    .table-profil-modern {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100% !important;
+        font-size: 0.875rem;
+    }
+
+    .table-profil-modern thead th {
+        background-color: #f8fafc;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-top: 1px solid #e2e8f0;
+        border-bottom: 2px solid #e2e8f0;
+        padding: 11px 10px;
+        vertical-align: middle;
+    }
+
+    .table-profil-modern tbody tr {
+        transition: background-color 0.15s ease;
+    }
+
+    .table-profil-modern tbody tr:hover {
+        background-color: #f8fafc;
+    }
+
+    .table-profil-modern tbody td {
+        padding: 11px 10px;
+        border-top: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .santri-thumb-34 {
+        width: 36px;
+        height: 48px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .santri-avatar-34 {
+        width: 36px;
+        height: 48px;
+        border-radius: 6px;
+        color: #fff;
+        font-weight: 700;
+        font-size: 13px;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .santri-photo-cell:hover .santri-thumb-34,
+    .santri-photo-cell:hover .santri-avatar-34 {
+        transform: scale(1.06);
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+    }
+
+    .santri-name-title {
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 0.92rem;
+        line-height: 1.25;
+    }
+
+    .santri-meta-line {
+        font-size: 0.77rem;
+        line-height: 1.35;
+    }
+
+    .ortu-line {
+        font-size: 0.8rem;
+        line-height: 1.35;
+    }
+
+    .ortu-label {
+        display: inline-block;
+        min-width: 36px;
+        font-size: 0.73rem;
+        font-weight: 600;
+        color: #64748b;
+    }
+
+    .alamat-clamp {
+        font-size: 0.8rem;
+        color: #334155;
+        line-height: 1.35;
+        max-width: 260px;
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .pill-id {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background-color: #f1f5f9;
+        color: #334155;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    .pill-soft {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.71rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .pill-blue {
+        background-color: #e0f2fe;
+        color: #0369a1;
+    }
+
+    .pill-pink {
+        background-color: #fce7f3;
+        color: #be185d;
+    }
+
+    .pill-emerald {
+        background-color: #ecfdf5;
+        color: #047857;
+    }
+
+    .pill-indigo {
+        background-color: #eef2ff;
+        color: #4338ca;
+    }
+
+    .btn-aksi-modern {
+        border-radius: 6px;
+        padding: 4px 9px;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    /* Mobile-friendly DataTables Responsive & zero horizontal scroll */
+    @media (max-width: 767.98px) {
+        .table-profil-modern thead th,
+        .table-profil-modern tbody td {
+            padding: 8px 6px;
+            white-space: normal;
+            word-break: break-word;
+        }
+
+        .santri-thumb-34,
+        .santri-avatar-34 {
+            width: 32px;
+            height: 42px;
+            font-size: 11px;
+        }
+
+        .santri-name-title {
+            font-size: 0.85rem;
+        }
+
+        .btn-aksi-modern {
+            padding: 4px 7px;
+            font-size: 0.75rem;
+        }
+
+        .dataTables_wrapper .dataTables_filter input {
+            width: 100%;
+            max-width: 220px;
+        }
+    }
+
+    table.table-profil-modern tr.child ul.dtr-details {
+        display: block;
+        width: 100%;
+        padding: 4px 0;
+        margin: 0;
+    }
+
+    table.table-profil-modern tr.child ul.dtr-details > li {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 8px 6px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    table.table-profil-modern tr.child ul.dtr-details > li:last-child {
+        border-bottom: none;
+    }
+
+    table.table-profil-modern tr.child span.dtr-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #64748b;
+        min-width: auto;
+    }
+
+    table.table-profil-modern tr.child span.dtr-data {
+        font-size: 0.82rem;
+    }
+
+    table.table-profil-modern tr.child .alamat-clamp {
+        max-width: 100%;
+        -webkit-line-clamp: unset;
+        display: block;
+        overflow: visible;
+    }
+
+    @media (hover: none) {
+        #santriPhotoHoverPreview {
+            display: none !important;
+        }
+    }
+</style>
 <script>
-    // Initialize DataTable untuk setiap kelas
+    // Initialize DataTable untuk setiap kelas dengan prioritas responsif mobile
     <?php if (!empty($dataKelasObject)): ?>
         <?php foreach ($dataKelasObject as $kelas): ?>
-            initializeDataTableUmum("#tableSantri-<?= $kelas->IdKelas ?>", true, true);
+            initializeDataTableUmum("#tableSantri-<?= $kelas->IdKelas ?>", true, true, [], {
+                columnDefs: [
+                    { targets: 0, responsivePriority: 1 },
+                    { targets: 1, responsivePriority: 2, orderable: false, searchable: false },
+                    { targets: 2, responsivePriority: 1 },
+                    { targets: 6, responsivePriority: 3, orderable: false, searchable: false },
+                    { targets: 5, responsivePriority: 4 },
+                    { targets: 3, responsivePriority: 5 },
+                    { targets: 4, responsivePriority: 6 }
+                ]
+            });
         <?php endforeach; ?>
     <?php endif; ?>
 
-    // Simpan tab aktif ke localStorage saat tab diklik
+    // Simpan tab aktif ke localStorage saat tab diklik & hitung ulang responsif DataTable
     $('#kelasTab a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
         const targetTab = $(e.target).attr('href'); // e.g., #kelas-123
         const storageKey = 'profil_santri_active_tab_<?= $currentIdTpq ?>';
         localStorage.setItem(storageKey, targetTab);
+        $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust().responsive.recalc();
     });
 
     // Pulihkan tab aktif dari localStorage saat halaman dimuat
@@ -581,6 +1056,393 @@
                 Swal.close();
             }, 2000);
         }
+    });
+
+    let cropperProfilUpdate = null;
+    let currentCropSourceUrl = '';
+
+    function openEditFotoModal(el) {
+        const $el = $(el);
+        const pkId = $el.data('id');
+        const idSantri = $el.data('id-santri');
+        const nama = $el.data('nama') || '-';
+        const photoUrl = $el.data('photo-url') || '';
+        const initials = $el.data('initials') || 'SN';
+        const bg = $el.data('bg') || '#007bff';
+
+        $('#fotoSantriPkId').val(pkId);
+        $('#fotoSantriId').val(idSantri);
+        $('#fotoSantriNama').text(nama);
+        $('#fotoSantriIdLabel').text(idSantri);
+        $('#inputGantiFotoSantri').val('');
+        currentCropSourceUrl = photoUrl;
+
+        if (photoUrl) {
+            $('#fotoPreviewImg').attr('src', photoUrl).show();
+            $('#fotoPreviewAvatar').hide();
+            $('#btnBukaCropSantri').show();
+        } else {
+            $('#fotoPreviewImg').hide().attr('src', '');
+            $('#fotoPreviewAvatar').text(initials).css('background-color', bg).css('display', 'flex');
+            $('#btnBukaCropSantri').hide();
+        }
+
+        $('#modalEditFotoSantri').modal('show');
+    }
+
+    function openCropModalProfilUpdate(imageUrl) {
+        if (!imageUrl) return;
+        currentCropSourceUrl = imageUrl;
+        $('#modalEditFotoSantri').modal('hide');
+        $('#modalCropPhotoProfilUpdate').modal('show');
+
+        setTimeout(function() {
+            initializeCropperProfilUpdate(imageUrl);
+        }, 300);
+    }
+
+    function initializeCropperProfilUpdate(imageUrl) {
+        const imageElement = document.getElementById('imageToCropProfilUpdate');
+        if (!imageElement) return;
+
+        if (cropperProfilUpdate) {
+            cropperProfilUpdate.destroy();
+            cropperProfilUpdate = null;
+        }
+
+        imageElement.src = imageUrl;
+
+        imageElement.onload = function() {
+            if (typeof Cropper === 'undefined') {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Cropper library tidak ditemukan. Silakan refresh halaman.'
+                });
+                return;
+            }
+
+            try {
+                cropperProfilUpdate = new Cropper(imageElement, {
+                    aspectRatio: 3 / 4,
+                    viewMode: 1,
+                    dragMode: 'move',
+                    autoCropArea: 0.8,
+                    restore: false,
+                    guides: true,
+                    center: true,
+                    highlight: false,
+                    cropBoxMovable: true,
+                    cropBoxResizable: true,
+                    toggleDragModeOnDblclick: false,
+                    responsive: true,
+                    minCropBoxWidth: 150,
+                    minCropBoxHeight: 200
+                });
+            } catch (error) {
+                console.error('Error initializing Cropper:', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Gagal menginisialisasi cropper: ' + error.message
+                });
+            }
+        };
+    }
+
+    function updateSantriPhotoInDom(pkId, photoName) {
+        const cacheBuster = '?t=' + Date.now();
+        const encodedName = encodeURIComponent(photoName);
+        const fullUrl = '<?= base_url('uploads/santri/') ?>' + encodedName + cacheBuster;
+        const thumbUrl = '<?= base_url('uploads/santri/thumbnails/thumb_') ?>' + encodedName + cacheBuster;
+
+        $('.santri-photo-cell').filter(function() {
+            return String($(this).data('id')) === String(pkId);
+        }).each(function() {
+            const $cell = $(this);
+            const initials = $cell.data('initials') || 'SN';
+            $cell.attr('data-photo-url', fullUrl).data('photo-url', fullUrl);
+
+            let $img = $cell.find('img').first();
+            const $avatar = $cell.find('span').first();
+
+            if ($img.length === 0) {
+                $img = $('<img>', {
+                    alt: initials,
+                    loading: 'lazy',
+                    class: 'santri-thumb-34'
+                });
+                $cell.prepend($img);
+            }
+
+            $img.off('error').on('error', function() {
+                if (this.dataset.fallbackTried !== '1') {
+                    this.dataset.fallbackTried = '1';
+                    this.src = fullUrl;
+                } else {
+                    $(this).hide();
+                    $avatar.css('display', 'inline-flex');
+                }
+            });
+
+            $img.removeAttr('data-fallback-tried').attr('src', thumbUrl).show();
+            $avatar.hide();
+        });
+    }
+
+    function uploadCroppedPhotoProfilUpdate() {
+        if (!cropperProfilUpdate) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'Cropper belum diinisialisasi'
+            });
+            return;
+        }
+
+        const pkId = $('#fotoSantriPkId').val();
+        const idSantri = $('#fotoSantriId').val();
+        if (!pkId || !idSantri) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'ID Santri tidak ditemukan'
+            });
+            return;
+        }
+
+        const btnCrop = $('#btnCropPhotoProfilUpdate');
+        btnCrop.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Mengupload...');
+
+        const canvas = cropperProfilUpdate.getCroppedCanvas({
+            width: 300,
+            height: 400,
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high'
+        });
+
+        if (!canvas) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'Gagal memproses gambar'
+            });
+            btnCrop.prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Foto');
+            return;
+        }
+
+        canvas.toBlob(function(blob) {
+            if (!blob) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Gagal mengonversi gambar'
+                });
+                btnCrop.prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Foto');
+                return;
+            }
+
+            const fileName = 'photo_' + idSantri + '.jpg';
+            const initialFile = new File([blob], fileName, {
+                type: 'image/jpeg',
+                lastModified: Date.now()
+            });
+
+            const sendUpload = function(finalFile) {
+                const formData = new FormData();
+                formData.append('photo', finalFile);
+                formData.append('idSantri', pkId);
+                formData.append('idSantriBaru', idSantri);
+
+                fetch('<?= base_url('backend/santri/updatePhotoProfil') ?>', {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            if (data.photoName) {
+                                updateSantriPhotoInDom(pkId, data.photoName);
+                            }
+                            $('#modalCropPhotoProfilUpdate').modal('hide');
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Berhasil',
+                                text: data.message || 'Foto profil berhasil diupdate',
+                                timer: 1500,
+                                showConfirmButton: false
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal',
+                                text: data.message || 'Gagal mengupload foto profil'
+                            });
+                            btnCrop.prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Foto');
+                        }
+                    })
+                    .catch(() => {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Terjadi kesalahan saat mengupload foto'
+                        });
+                        btnCrop.prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Foto');
+                    });
+            };
+
+            if (typeof window.ImageUploadHelper !== 'undefined' && typeof window.ImageUploadHelper.resizeImageFile === 'function') {
+                window.ImageUploadHelper.resizeImageFile(initialFile, {
+                    maxWidth: 300,
+                    maxHeight: 400,
+                    quality: 0.85,
+                    maxFileSize: 500 * 1024
+                })
+                .then(optimizedFile => sendUpload(optimizedFile))
+                .catch(() => sendUpload(initialFile));
+            } else {
+                sendUpload(initialFile);
+            }
+        }, 'image/jpeg', 0.9);
+    }
+
+    $('#inputGantiFotoSantri').on('change', function() {
+        const file = this.files && this.files[0];
+        if (!file) {
+            return;
+        }
+
+        if (!file.type.match('image.*')) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Format Tidak Didukung',
+                text: 'File harus berupa gambar (JPG, PNG, dll)'
+            });
+            $(this).val('');
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Ukuran File Terlalu Besar',
+                text: 'Ukuran file maksimal 10MB'
+            });
+            $(this).val('');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            $('#fotoPreviewAvatar').hide();
+            $('#fotoPreviewImg').attr('src', e.target.result).show();
+            $('#btnBukaCropSantri').show();
+            openCropModalProfilUpdate(e.target.result);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    $('#btnBukaCropSantri').on('click', function() {
+        if (currentCropSourceUrl) {
+            openCropModalProfilUpdate(currentCropSourceUrl);
+        }
+    });
+
+    $('#btnCropPhotoProfilUpdate').on('click', function() {
+        uploadCroppedPhotoProfilUpdate();
+    });
+
+    $('#btnZoomInUpdate').on('click', function() {
+        if (cropperProfilUpdate) {
+            cropperProfilUpdate.zoom(0.1);
+        }
+    });
+
+    $('#btnZoomOutUpdate').on('click', function() {
+        if (cropperProfilUpdate) {
+            cropperProfilUpdate.zoom(-0.1);
+        }
+    });
+
+    $('#btnMoveUpdate').on('click', function() {
+        if (cropperProfilUpdate) {
+            const currentDragMode = cropperProfilUpdate.options.dragMode;
+            if (currentDragMode === 'move') {
+                cropperProfilUpdate.setDragMode('none');
+                $(this).removeClass('active');
+            } else {
+                cropperProfilUpdate.setDragMode('move');
+                $(this).addClass('active');
+            }
+        }
+    });
+
+    $('#btnResetUpdate').on('click', function() {
+        if (cropperProfilUpdate) {
+            cropperProfilUpdate.reset();
+            $('#btnMoveUpdate').removeClass('active');
+        }
+    });
+
+    $('#modalCropPhotoProfilUpdate').on('hidden.bs.modal', function() {
+        if (cropperProfilUpdate) {
+            cropperProfilUpdate.destroy();
+            cropperProfilUpdate = null;
+        }
+        $('#btnMoveUpdate').removeClass('active');
+        $('#btnCropPhotoProfilUpdate').prop('disabled', false).html('<i class="fas fa-check"></i> Simpan Foto');
+    });
+
+    // Hover preview gambar besar (rasio 3x4) saat mouseover di kolom Foto
+    const $photoHoverPreview = $(
+        '<div id="santriPhotoHoverPreview" style="display:none; position:fixed; z-index:9999; pointer-events:none; background:#fff; padding:6px; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.22); border:1px solid #dee2e6; text-align:center;">' +
+            '<img id="santriHoverImg" src="" alt="" style="display:none; width:150px; height:200px; object-fit:cover; border-radius:6px;">' +
+            '<div id="santriHoverAvatar" style="display:none; width:150px; height:200px; border-radius:6px; color:#fff; font-weight:700; font-size:48px; align-items:center; justify-content:center;"></div>' +
+            '<div id="santriHoverNama" style="margin-top:5px; font-size:12px; font-weight:600; color:#333; max-width:150px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>' +
+        '</div>'
+    ).appendTo('body');
+
+    function positionPhotoHoverPreview(e) {
+        const offset = 16;
+        const previewW = $photoHoverPreview.outerWidth() || 164;
+        const previewH = $photoHoverPreview.outerHeight() || 235;
+        let left = e.clientX + offset;
+        let top = e.clientY - Math.round(previewH / 2);
+
+        if (left + previewW > window.innerWidth - 10) {
+            left = e.clientX - previewW - offset;
+        }
+        if (top < 10) {
+            top = 10;
+        } else if (top + previewH > window.innerHeight - 10) {
+            top = window.innerHeight - previewH - 10;
+        }
+
+        $photoHoverPreview.css({ left: left + 'px', top: top + 'px' });
+    }
+
+    $(document).on('mouseenter', '.santri-photo-cell', function(e) {
+        const $el = $(this);
+        const photoUrl = $el.data('photo-url') || '';
+        const nama = $el.data('nama') || '-';
+        const initials = $el.data('initials') || 'SN';
+        const bg = $el.data('bg') || '#007bff';
+
+        $('#santriHoverNama').text(nama);
+        if (photoUrl) {
+            $('#santriHoverImg').attr('src', photoUrl).show();
+            $('#santriHoverAvatar').hide();
+        } else {
+            $('#santriHoverImg').hide().attr('src', '');
+            $('#santriHoverAvatar').text(initials).css('background-color', bg).css('display', 'flex');
+        }
+
+        $photoHoverPreview.show();
+        positionPhotoHoverPreview(e);
+    }).on('mousemove', '.santri-photo-cell', function(e) {
+        positionPhotoHoverPreview(e);
+    }).on('mouseleave mousedown', '.santri-photo-cell', function() {
+        $photoHoverPreview.hide();
     });
 </script>
 <?= $this->endSection(); ?>
