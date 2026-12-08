@@ -446,7 +446,6 @@ class SantriBaruModel extends Model
         $builder->where('UPPER(tbl_kelas.NamaKelas) !=', 'ALUMNI');
 
         if (!empty($IdTahunAjaran)) {
-            $builder->where('ks.Status', 1);
             $builder->select('tbl_santri_baru.*, ks.IdKelas as IdKelas, ks.IdTahunAjaran, tbl_kelas.NamaKelas, tbl_tpq.NamaTpq, tbl_tpq.KelurahanDesa')
                 ->join('tbl_kelas_santri ks', 'ks.IdSantri = tbl_santri_baru.IdSantri AND ks.IdTahunAjaran = "' . $IdTahunAjaran . '"', 'inner')
                 ->join('tbl_kelas', 'tbl_kelas.IdKelas = ks.IdKelas')
