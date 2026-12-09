@@ -271,53 +271,76 @@
 
     /**
      * Mengganti background foto dengan warna solid (mis. merah #db1514, biru #0b5ed7, putih #ffffff).
-     * Mengembalikan Promise<string> berupa dataURL JPEG.
+     * Jika opts.filters diberikan, penyesuaian cahaya & warna hanya diterapkan pada layer objek depan (foreground),
+     * sehingga warna background tetap murni 100%.
      */
     async function replaceBackground(sourceUrl, bgColor, options) {
         const opts = options || {};
         const edgeSoftness = typeof opts.edgeSoftness === 'number' ? opts.edgeSoftness : 0;
 
         const fgCanvas = await ensureForeground(sourceUrl, opts.onProgress);
+        const adjustedFg = opts.filters ? applyFiltersToCanvas(fgCanvas, opts.filters) : fgCanvas;
+
         const outCanvas = document.createElement('canvas');
-        outCanvas.width = fgCanvas.width;
-        outCanvas.height = fgCanvas.height;
+        outCanvas.width = adjustedFg.width;
+        outCanvas.height = adjustedFg.height;
         const outCtx = outCanvas.getContext('2d');
 
         outCtx.fillStyle = bgColor || '#ffffff';
         outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
 
         if (edgeSoftness > 0 && 'filter' in outCtx) {
-            // Feather sangat tipis hanya jika user menggeser slider
             outCtx.filter = 'blur(' + Math.min(1.5, edgeSoftness * 0.25) + 'px)';
         }
-        outCtx.drawImage(fgCanvas, 0, 0);
+        outCtx.drawImage(adjustedFg, 0, 0);
         outCtx.filter = 'none';
 
         // Gambar ulang foreground tajam di tengah agar detail wajah & jilbab tetap 100% tajam
-        outCtx.drawImage(fgCanvas, 0, 0);
+        outCtx.drawImage(adjustedFg, 0, 0);
 
         return outCanvas.toDataURL('image/jpeg', 0.95);
     }
 
+    function hasActiveFilters(filters) {
+        if (!filters) return false;
+        const brightness = typeof filters.brightness === 'number' ? filters.brightness : 100;
+        const contrast = typeof filters.contrast === 'number' ? filters.contrast : 100;
+        const saturate = typeof filters.saturate === 'number' ? filters.saturate : 100;
+        const shadows = typeof filters.shadows === 'number' ? filters.shadows : 0;
+        const highlights = typeof filters.highlights === 'number' ? filters.highlights : 0;
+        const temperature = typeof filters.temperature === 'number' ? filters.temperature : 0;
+        const sharpness = typeof filters.sharpness === 'number' ? filters.sharpness : 0;
+        return brightness !== 100 || contrast !== 100 || saturate !== 100 ||
+            shadows !== 0 || highlights !== 0 || temperature !== 0 || sharpness !== 0;
+    }
+
     /**
-     * Terapkan filter brightness/contrast/saturate ke canvas hasil crop 3x4 secara permanen.
+     * Terapkan filter Basic (brightness/contrast/saturate) & Advance (shadows/highlights/temperature/sharpness)
+     * ke canvas sambil mempertahankan alpha channel (untuk layer objek depan).
      */
     function applyFiltersToCanvas(sourceCanvas, filters) {
         const f = filters || {};
         const brightness = typeof f.brightness === 'number' ? f.brightness : 100;
         const contrast = typeof f.contrast === 'number' ? f.contrast : 100;
         const saturate = typeof f.saturate === 'number' ? f.saturate : 100;
+        const shadows = typeof f.shadows === 'number' ? f.shadows : 0;
+        const highlights = typeof f.highlights === 'number' ? f.highlights : 0;
+        const temperature = typeof f.temperature === 'number' ? f.temperature : 0;
+        const sharpness = typeof f.sharpness === 'number' ? f.sharpness : 0;
 
-        if (brightness === 100 && contrast === 100 && saturate === 100) {
+        if (!hasActiveFilters(f)) {
             return sourceCanvas;
         }
 
+        const w = sourceCanvas.width;
+        const h = sourceCanvas.height;
         const outCanvas = document.createElement('canvas');
-        outCanvas.width = sourceCanvas.width;
-        outCanvas.height = sourceCanvas.height;
+        outCanvas.width = w;
+        outCanvas.height = h;
         const ctx = outCanvas.getContext('2d');
 
-        if ('filter' in ctx) {
+        const onlyBasic = shadows === 0 && highlights === 0 && temperature === 0 && sharpness === 0;
+        if (onlyBasic && 'filter' in ctx) {
             ctx.filter = 'brightness(' + brightness + '%) contrast(' + contrast + '%) saturate(' + saturate + '%)';
             ctx.drawImage(sourceCanvas, 0, 0);
             ctx.filter = 'none';
@@ -325,30 +348,87 @@
         }
 
         ctx.drawImage(sourceCanvas, 0, 0);
-        const imgData = ctx.getImageData(0, 0, outCanvas.width, outCanvas.height);
+        const imgData = ctx.getImageData(0, 0, w, h);
         const d = imgData.data;
         const bFactor = brightness / 100;
         const cFactor = contrast / 100;
         const sFactor = saturate / 100;
+        const tempShift = temperature * 0.75;
+        const shadowAmt = shadows * 0.9;
+        const highlightAmt = highlights * 0.85;
 
         for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] === 0) continue; // Lewati piksel background transparan
+
             let r = d[i] * bFactor;
             let g = d[i + 1] * bFactor;
             let b = d[i + 2] * bFactor;
 
+            // Kontras
             r = (r - 128) * cFactor + 128;
             g = (g - 128) * cFactor + 128;
             b = (b - 128) * cFactor + 128;
 
-            const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-            r = gray + (r - gray) * sFactor;
-            g = gray + (g - gray) * sFactor;
-            b = gray + (b - gray) * sFactor;
+            // Suhu warna (Warm / Cool)
+            if (tempShift !== 0) {
+                r += tempShift;
+                b -= tempShift;
+            }
+
+            // Shadows & Highlights berdasarkan luminansi
+            if (shadowAmt !== 0 || highlightAmt !== 0) {
+                const lum = Math.max(0, Math.min(1, (0.299 * r + 0.587 * g + 0.114 * b) / 255));
+                let delta = 0;
+                if (shadowAmt !== 0 && lum < 0.65) {
+                    const weight = (1 - lum / 0.65);
+                    delta += shadowAmt * weight * weight;
+                }
+                if (highlightAmt !== 0 && lum > 0.35) {
+                    const weight = (lum - 0.35) / 0.65;
+                    delta += highlightAmt * weight * weight;
+                }
+                r += delta;
+                g += delta;
+                b += delta;
+            }
+
+            // Saturasi
+            if (sFactor !== 1) {
+                const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                r = gray + (r - gray) * sFactor;
+                g = gray + (g - gray) * sFactor;
+                b = gray + (b - gray) * sFactor;
+            }
 
             d[i] = Math.max(0, Math.min(255, r));
             d[i + 1] = Math.max(0, Math.min(255, g));
             d[i + 2] = Math.max(0, Math.min(255, b));
         }
+
+        // Ketajaman (3x3 unsharp mask) hanya pada piksel non-transparan
+        if (sharpness > 0) {
+            const amount = (sharpness / 100) * 0.85;
+            const copy = new Uint8ClampedArray(d);
+            const rowStride = w * 4;
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const idx = y * rowStride + x * 4;
+                    if (copy[idx + 3] === 0) continue;
+                    for (let c = 0; c < 3; c++) {
+                        const center = copy[idx + c];
+                        const avg = (
+                            copy[idx - 4 + c] +
+                            copy[idx + 4 + c] +
+                            copy[idx - rowStride + c] +
+                            copy[idx + rowStride + c]
+                        ) * 0.25;
+                        const sharpened = center + (center - avg) * amount;
+                        d[idx + c] = Math.max(0, Math.min(255, sharpened));
+                    }
+                }
+            }
+        }
+
         ctx.putImageData(imgData, 0, 0);
         return outCanvas;
     }
@@ -434,7 +514,11 @@
             edgeSoftness: 1.5,
             brightness: 100,
             contrast: 100,
-            saturate: 100
+            saturate: 100,
+            shadows: 0,
+            highlights: 0,
+            temperature: 0,
+            sharpness: 0
         };
 
         containerEl.innerHTML =
@@ -476,9 +560,17 @@
                 '</div>' +
                 '<hr class="my-2">' +
                 '<div class="mb-3">' +
-                    '<label class="font-weight-bold text-dark d-block mb-2" style="font-size:0.85rem;">' +
-                        '<i class="fas fa-sliders-h text-primary mr-1"></i> Atur Cahaya &amp; Warna' +
-                    '</label>' +
+                    '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                        '<label class="font-weight-bold text-dark mb-0" style="font-size:0.85rem;">' +
+                            '<i class="fas fa-sliders-h text-primary mr-1"></i> Atur Cahaya &amp; Warna' +
+                        '</label>' +
+                        '<button type="button" class="btn btn-xs btn-outline-secondary pf-adv-toggle-btn" title="Pengaturan Warna Lanjutan (Advance)">' +
+                            '<i class="fas fa-cog"></i> Advance' +
+                        '</button>' +
+                    '</div>' +
+                    '<small class="text-success pf-layer-badge mb-2" style="display:none;font-size:0.75rem;">' +
+                        '<i class="fas fa-layer-group mr-1"></i>Layer Terpisah: hanya objek depan yang berubah, background tetap murni.' +
+                    '</small>' +
                     '<div class="mb-2">' +
                         '<div class="d-flex justify-content-between" style="font-size:0.8rem;">' +
                             '<span>Kecerahan (Brightness)</span>' +
@@ -500,7 +592,42 @@
                         '</div>' +
                         '<input type="range" class="custom-range pf-sat-slider" min="50" max="150" step="1" value="100">' +
                     '</div>' +
-                    '<div class="custom-control custom-switch mt-2">' +
+                    '<div class="pf-advance-panel mt-2 p-2 rounded border bg-white" style="display:none;">' +
+                        '<div class="d-flex flex-wrap mb-2" style="gap:4px;">' +
+                            '<button type="button" class="btn btn-xs btn-outline-primary pf-preset-btn" data-preset="bright-face">Cerahkan Wajah</button>' +
+                            '<button type="button" class="btn btn-xs btn-outline-success pf-preset-btn" data-preset="natural-skin">Kulit Natural</button>' +
+                            '<button type="button" class="btn btn-xs btn-outline-info pf-preset-btn" data-preset="crisp-hijab">Jilbab Putih Bersih</button>' +
+                        '</div>' +
+                        '<div class="mb-2">' +
+                            '<div class="d-flex justify-content-between" style="font-size:0.76rem;">' +
+                                '<span>Bayangan (Shadows)</span>' +
+                                '<span class="font-weight-bold pf-shadow-val">0</span>' +
+                            '</div>' +
+                            '<input type="range" class="custom-range pf-shadow-slider" min="-50" max="50" step="1" value="0">' +
+                        '</div>' +
+                        '<div class="mb-2">' +
+                            '<div class="d-flex justify-content-between" style="font-size:0.76rem;">' +
+                                '<span>Sorotan (Highlights)</span>' +
+                                '<span class="font-weight-bold pf-highlight-val">0</span>' +
+                            '</div>' +
+                            '<input type="range" class="custom-range pf-highlight-slider" min="-50" max="50" step="1" value="0">' +
+                        '</div>' +
+                        '<div class="mb-2">' +
+                            '<div class="d-flex justify-content-between" style="font-size:0.76rem;">' +
+                                '<span>Suhu Warna (Cool / Warm)</span>' +
+                                '<span class="font-weight-bold pf-temp-val">0</span>' +
+                            '</div>' +
+                            '<input type="range" class="custom-range pf-temp-slider" min="-50" max="50" step="1" value="0">' +
+                        '</div>' +
+                        '<div class="mb-1">' +
+                            '<div class="d-flex justify-content-between" style="font-size:0.76rem;">' +
+                                '<span>Ketajaman (Sharpness)</span>' +
+                                '<span class="font-weight-bold pf-sharp-val">0%</span>' +
+                            '</div>' +
+                            '<input type="range" class="custom-range pf-sharp-slider" min="0" max="100" step="5" value="0">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="custom-control custom-checkbox mt-2">' +
                         '<input type="checkbox" class="custom-control-input pf-guide-toggle" id="' + (containerEl.id || 'pf') + '_guideToggle">' +
                         '<label class="custom-control-label text-muted" style="font-size:0.8rem;cursor:pointer;" for="' + (containerEl.id || 'pf') + '_guideToggle">' +
                             'Tampilkan Panduan Siluet Wajah 3x4' +
@@ -515,13 +642,62 @@
         const $panel = $(containerEl);
         const $loading = $panel.find('.pf-bg-loading');
         const $edgeWrap = $panel.find('.pf-edge-wrap');
+        const $layerBadge = $panel.find('.pf-layer-badge');
+        let layerRenderTimer = null;
+
+        function syncSliderDisplays() {
+            $panel.find('.pf-bright-slider').val(state.brightness);
+            $panel.find('.pf-bright-val').text(state.brightness + '%');
+            $panel.find('.pf-contrast-slider').val(state.contrast);
+            $panel.find('.pf-contrast-val').text(state.contrast + '%');
+            $panel.find('.pf-sat-slider').val(state.saturate);
+            $panel.find('.pf-sat-val').text(state.saturate + '%');
+            $panel.find('.pf-shadow-slider').val(state.shadows);
+            $panel.find('.pf-shadow-val').text((state.shadows > 0 ? '+' : '') + state.shadows);
+            $panel.find('.pf-highlight-slider').val(state.highlights);
+            $panel.find('.pf-highlight-val').text((state.highlights > 0 ? '+' : '') + state.highlights);
+            $panel.find('.pf-temp-slider').val(state.temperature);
+            $panel.find('.pf-temp-val').text((state.temperature > 0 ? '+' : '') + state.temperature);
+            $panel.find('.pf-sharp-slider').val(state.sharpness);
+            $panel.find('.pf-sharp-val').text(state.sharpness + '%');
+        }
 
         function applyPreview() {
             if (!modalSelector) return;
-            const filterStr = 'brightness(' + state.brightness + '%) contrast(' + state.contrast + '%) saturate(' + state.saturate + '%)';
-            $(modalSelector + ' .cropper-canvas img, ' + modalSelector + ' .cropper-view-box img').css('filter', filterStr);
+            const $imgs = $(modalSelector + ' .cropper-canvas img, ' + modalSelector + ' .cropper-view-box img');
+            if (state.bgColor !== 'original') {
+                // Mode Layer Terpisah: filter sudah diterapkan ke layer foreground, background tetap murni
+                $imgs.css('filter', 'none');
+                $layerBadge.show();
+            } else {
+                const filterStr = 'brightness(' + state.brightness + '%) contrast(' + state.contrast + '%) saturate(' + state.saturate + '%)';
+                $imgs.css('filter', filterStr);
+                $layerBadge.hide();
+            }
             const showGuide = $panel.find('.pf-guide-toggle').is(':checked');
             injectCropGuide(modalSelector, showGuide);
+        }
+
+        function scheduleForegroundLayerRefresh() {
+            if (state.bgColor === 'original') {
+                applyPreview();
+                return;
+            }
+            clearTimeout(layerRenderTimer);
+            layerRenderTimer = setTimeout(async function() {
+                const cropper = getCropper();
+                const origSrc = getOriginalSource();
+                if (!cropper || !origSrc) return;
+                try {
+                    const newDataUrl = await replaceBackground(origSrc, state.bgColor, {
+                        edgeSoftness: state.edgeSoftness,
+                        filters: state
+                    });
+                    replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                } catch (e) {
+                    console.warn('Layer refresh warning:', e);
+                }
+            }, 90);
         }
 
         function reset(restoreOriginalImage) {
@@ -530,16 +706,16 @@
             state.brightness = 100;
             state.contrast = 100;
             state.saturate = 100;
+            state.shadows = 0;
+            state.highlights = 0;
+            state.temperature = 0;
+            state.sharpness = 0;
 
-            $panel.find('.pf-bright-slider').val(100);
-            $panel.find('.pf-bright-val').text('100%');
-            $panel.find('.pf-contrast-slider').val(100);
-            $panel.find('.pf-contrast-val').text('100%');
-            $panel.find('.pf-sat-slider').val(100);
-            $panel.find('.pf-sat-val').text('100%');
+            syncSliderDisplays();
             $panel.find('.pf-edge-slider').val(1.5);
             $panel.find('.pf-edge-val').text('1.5 px');
             $edgeWrap.hide();
+            $layerBadge.hide();
             $loading.hide();
             $panel.find('.pf-bg-btn').removeClass('active');
             $panel.find('.pf-bg-btn[data-bg="original"]').addClass('active');
@@ -575,6 +751,7 @@
             try {
                 const newDataUrl = await replaceBackground(origSrc, bgColor, {
                     edgeSoftness: state.edgeSoftness,
+                    filters: state,
                     onProgress: function(pct, label) {
                         $loading.find('.pf-bg-progress-bar').css('width', pct + '%');
                         $loading.find('.pf-bg-progress-pct').text(pct + '%');
@@ -627,22 +804,67 @@
             }
         });
 
+        $panel.find('.pf-adv-toggle-btn').on('click', function() {
+            $panel.find('.pf-advance-panel').slideToggle(150);
+            $(this).toggleClass('active');
+        });
+
+        $panel.find('.pf-preset-btn').on('click', function() {
+            const preset = $(this).data('preset');
+            if (preset === 'bright-face') {
+                state.brightness = 112; state.contrast = 106; state.saturate = 102;
+                state.shadows = 25; state.highlights = -5; state.temperature = 4; state.sharpness = 20;
+            } else if (preset === 'natural-skin') {
+                state.brightness = 105; state.contrast = 104; state.saturate = 108;
+                state.shadows = 15; state.highlights = 0; state.temperature = 10; state.sharpness = 15;
+            } else if (preset === 'crisp-hijab') {
+                state.brightness = 108; state.contrast = 110; state.saturate = 100;
+                state.shadows = 15; state.highlights = -18; state.temperature = -4; state.sharpness = 25;
+            }
+            syncSliderDisplays();
+            scheduleForegroundLayerRefresh();
+        });
+
         $panel.find('.pf-bright-slider').on('input', function() {
             state.brightness = parseInt($(this).val(), 10) || 100;
             $panel.find('.pf-bright-val').text(state.brightness + '%');
-            applyPreview();
+            scheduleForegroundLayerRefresh();
         });
 
         $panel.find('.pf-contrast-slider').on('input', function() {
             state.contrast = parseInt($(this).val(), 10) || 100;
             $panel.find('.pf-contrast-val').text(state.contrast + '%');
-            applyPreview();
+            scheduleForegroundLayerRefresh();
         });
 
         $panel.find('.pf-sat-slider').on('input', function() {
             state.saturate = parseInt($(this).val(), 10) || 100;
             $panel.find('.pf-sat-val').text(state.saturate + '%');
-            applyPreview();
+            scheduleForegroundLayerRefresh();
+        });
+
+        $panel.find('.pf-shadow-slider').on('input', function() {
+            state.shadows = parseInt($(this).val(), 10) || 0;
+            $panel.find('.pf-shadow-val').text((state.shadows > 0 ? '+' : '') + state.shadows);
+            scheduleForegroundLayerRefresh();
+        });
+
+        $panel.find('.pf-highlight-slider').on('input', function() {
+            state.highlights = parseInt($(this).val(), 10) || 0;
+            $panel.find('.pf-highlight-val').text((state.highlights > 0 ? '+' : '') + state.highlights);
+            scheduleForegroundLayerRefresh();
+        });
+
+        $panel.find('.pf-temp-slider').on('input', function() {
+            state.temperature = parseInt($(this).val(), 10) || 0;
+            $panel.find('.pf-temp-val').text((state.temperature > 0 ? '+' : '') + state.temperature);
+            scheduleForegroundLayerRefresh();
+        });
+
+        $panel.find('.pf-sharp-slider').on('input', function() {
+            state.sharpness = parseInt($(this).val(), 10) || 0;
+            $panel.find('.pf-sharp-val').text(state.sharpness + '%');
+            scheduleForegroundLayerRefresh();
         });
 
         $panel.find('.pf-guide-toggle').on('change', function() {
@@ -657,7 +879,13 @@
             reset: reset,
             applyPreview: applyPreview,
             getFilters: function() { return Object.assign({}, state); },
-            applyToCanvas: function(rawCanvas) { return applyFiltersToCanvas(rawCanvas, state); }
+            applyToCanvas: function(rawCanvas) {
+                // Jika mode layer terpisah aktif, filter sudah diterapkan hanya ke objek depan
+                if (state.bgColor !== 'original') {
+                    return rawCanvas;
+                }
+                return applyFiltersToCanvas(rawCanvas, state);
+            }
         };
     }
 

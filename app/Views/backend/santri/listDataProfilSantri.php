@@ -596,98 +596,7 @@
 
                     <!-- Kolom Kanan: Panel Background & Penyesuaian Cahaya -->
                     <div class="col-lg-5">
-                        <div class="pas-foto-panel p-3 rounded border bg-light h-100">
-                            <!-- Bagian 1: Ganti Background -->
-                            <div class="mb-3">
-                                <label class="font-weight-bold text-dark d-block mb-2" style="font-size: 0.85rem;">
-                                    <i class="fas fa-fill-drip text-primary mr-1"></i> Ganti Background Pas Foto
-                                </label>
-                                <div class="d-flex flex-wrap align-items-center" style="gap: 6px;" id="pasFotoBgSwatches">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary pas-foto-bg-btn active" data-bg="original">
-                                        Asli
-                                    </button>
-                                    <button type="button" class="btn btn-sm pas-foto-bg-btn" data-bg="#db1514" style="background-color: #db1514; color: #fff; border-color: #b91c1c;">
-                                        Merah
-                                    </button>
-                                    <button type="button" class="btn btn-sm pas-foto-bg-btn" data-bg="#0b5ed7" style="background-color: #0b5ed7; color: #fff; border-color: #0a58ca;">
-                                        Biru
-                                    </button>
-                                    <button type="button" class="btn btn-sm pas-foto-bg-btn" data-bg="#ffffff" style="background-color: #ffffff; color: #334155; border: 1px solid #cbd5e1;">
-                                        Putih
-                                    </button>
-                                    <label class="mb-0 d-inline-flex align-items-center px-2 py-1 rounded border bg-white" style="cursor: pointer; font-size: 0.78rem;" title="Pilih warna background bebas">
-                                        <input type="color" id="pasFotoCustomBgColor" value="#db1514" style="width: 22px; height: 22px; border: none; padding: 0; background: transparent; cursor: pointer;">
-                                        <span class="ml-1 text-muted">Custom</span>
-                                    </label>
-                                </div>
-
-                                <div id="pasFotoBgLoading" class="mt-2" style="display: none;">
-                                    <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.78rem;">
-                                        <span class="text-primary font-weight-bold" id="pasFotoBgProgressText"><i class="fas fa-spinner fa-spin mr-1"></i> Memproses...</span>
-                                        <span class="text-primary font-weight-bold" id="pasFotoBgProgressPct">0%</span>
-                                    </div>
-                                    <div class="progress" style="height: 8px; border-radius: 999px;">
-                                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="pasFotoBgProgressBar" role="progressbar" style="width: 0%;"></div>
-                                    </div>
-                                </div>
-
-                                <small class="d-block text-muted mt-2" style="font-size: 0.76rem; line-height: 1.35;">
-                                    <i class="fas fa-lightbulb text-warning mr-1"></i>
-                                    <strong>Tips:</strong> Jika hasil background kurang sesuai, usahakan memakai foto dengan latar satu warna (seperti dinding polos).
-                                </small>
-
-                                <div id="pasFotoEdgeWrap" class="mt-2" style="display: none;">
-                                    <div class="d-flex justify-content-between" style="font-size: 0.78rem;">
-                                        <span class="text-muted">Haluskan Tepi (Jilbab / Kopiah)</span>
-                                        <span class="font-weight-bold" id="valEdgeSoftness">1.5 px</span>
-                                    </div>
-                                    <input type="range" class="custom-range" id="sliderEdgeSoftness" min="0" max="4" step="0.5" value="1.5">
-                                </div>
-                            </div>
-
-                            <hr class="my-2">
-
-                            <!-- Bagian 2: Penyesuaian Cahaya & Warna -->
-                            <div class="mb-3">
-                                <label class="font-weight-bold text-dark d-block mb-2" style="font-size: 0.85rem;">
-                                    <i class="fas fa-sliders-h text-primary mr-1"></i> Atur Cahaya &amp; Warna
-                                </label>
-
-                                <div class="mb-2">
-                                    <div class="d-flex justify-content-between" style="font-size: 0.8rem;">
-                                        <span>Kecerahan (Brightness)</span>
-                                        <span class="font-weight-bold" id="valBrightness">100%</span>
-                                    </div>
-                                    <input type="range" class="custom-range pas-foto-filter-slider" id="sliderBrightness" min="50" max="150" step="1" value="100">
-                                </div>
-
-                                <div class="mb-2">
-                                    <div class="d-flex justify-content-between" style="font-size: 0.8rem;">
-                                        <span>Kontras (Contrast)</span>
-                                        <span class="font-weight-bold" id="valContrast">100%</span>
-                                    </div>
-                                    <input type="range" class="custom-range pas-foto-filter-slider" id="sliderContrast" min="50" max="150" step="1" value="100">
-                                </div>
-
-                                <div class="mb-2">
-                                    <div class="d-flex justify-content-between" style="font-size: 0.8rem;">
-                                        <span>Saturasi Warna</span>
-                                        <span class="font-weight-bold" id="valSaturate">100%</span>
-                                    </div>
-                                    <input type="range" class="custom-range pas-foto-filter-slider" id="sliderSaturate" min="50" max="150" step="1" value="100">
-                                </div>
-                                <div class="custom-control custom-checkbox mt-2">
-                                    <input type="checkbox" class="custom-control-input" id="toggleSiluetWajah">
-                                    <label class="custom-control-label text-muted" style="font-size: 0.8rem; cursor: pointer;" for="toggleSiluetWajah">
-                                        Tampilkan Panduan Siluet Wajah 3x4
-                                    </label>
-                                </div>
-                            </div>
-
-                            <button type="button" class="btn btn-outline-secondary btn-sm btn-block" id="btnResetPasFotoFilter">
-                                <i class="fas fa-undo mr-1"></i> Reset Background &amp; Cahaya
-                            </button>
-                        </div>
+                        <div id="pasFotoStudioProfilSantri" class="h-100"></div>
                     </div>
                 </div>
             </div>
@@ -705,7 +614,7 @@
 <script src="<?= base_url('helpers/js/image-upload-helper.js') ?>"></script>
 <script src="<?= base_url('helpers/js/pas-foto-editor.js') ?>"></script>
 <style>
-    .pas-foto-bg-btn.active {
+    .pf-bg-btn.active {
         box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb;
         font-weight: 700;
     }
@@ -1271,111 +1180,14 @@
     }
 
     let originalCropSourceUrl = '';
-    const pasFotoState = {
-        bgColor: 'original',
-        edgeSoftness: 1.5,
-        brightness: 100,
-        contrast: 100,
-        saturate: 100
-    };
-
-    function applyCropperFilterPreview() {
-        const filterStr = 'brightness(' + pasFotoState.brightness + '%) contrast(' + pasFotoState.contrast + '%) saturate(' + pasFotoState.saturate + '%)';
-        $('#modalCropPhotoProfilUpdate .cropper-canvas img, #modalCropPhotoProfilUpdate .cropper-view-box img').css('filter', filterStr);
-        if (window.PasFotoEditor && typeof window.PasFotoEditor.injectCropGuide === 'function') {
-            window.PasFotoEditor.injectCropGuide('#modalCropPhotoProfilUpdate', $('#toggleSiluetWajah').is(':checked'));
-        }
-    }
-
-    function resetPasFotoControls(restoreOriginalImage) {
-        pasFotoState.bgColor = 'original';
-        pasFotoState.edgeSoftness = 1.5;
-        pasFotoState.brightness = 100;
-        pasFotoState.contrast = 100;
-        pasFotoState.saturate = 100;
-
-        $('#sliderBrightness').val(100);
-        $('#valBrightness').text('100%');
-        $('#sliderContrast').val(100);
-        $('#valContrast').text('100%');
-        $('#sliderSaturate').val(100);
-        $('#valSaturate').text('100%');
-        $('#sliderEdgeSoftness').val(1.5);
-        $('#valEdgeSoftness').text('1.5 px');
-        $('#pasFotoEdgeWrap').hide();
-        $('#pasFotoBgLoading').hide();
-        $('.pas-foto-bg-btn').removeClass('active');
-        $('.pas-foto-bg-btn[data-bg="original"]').addClass('active');
-        $('#toggleSiluetWajah').prop('checked', false);
-
-        if (restoreOriginalImage && cropperProfilUpdate && originalCropSourceUrl) {
-            if (window.PasFotoEditor && typeof window.PasFotoEditor.replaceKeepingPosition === 'function') {
-                window.PasFotoEditor.replaceKeepingPosition(cropperProfilUpdate, originalCropSourceUrl, applyCropperFilterPreview);
-            } else {
-                cropperProfilUpdate.replace(originalCropSourceUrl);
-                applyCropperFilterPreview();
-            }
-        } else {
-            applyCropperFilterPreview();
-        }
-    }
-
-    async function applyPasFotoBackground(bgColor) {
-        if (!originalCropSourceUrl || !cropperProfilUpdate) return;
-
-        if (bgColor === 'original') {
-            pasFotoState.bgColor = 'original';
-            $('#pasFotoEdgeWrap').hide();
-            if (window.PasFotoEditor && typeof window.PasFotoEditor.replaceKeepingPosition === 'function') {
-                window.PasFotoEditor.replaceKeepingPosition(cropperProfilUpdate, originalCropSourceUrl, applyCropperFilterPreview);
-            } else {
-                cropperProfilUpdate.replace(originalCropSourceUrl);
-                setTimeout(applyCropperFilterPreview, 120);
-            }
-            return;
-        }
-
-        if (typeof window.PasFotoEditor === 'undefined') {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Helper Tidak Tersedia',
-                text: 'Helper pengubah background belum dimuat. Fitur crop 3x4 dan pengaturan cahaya tetap dapat digunakan.'
-            });
-            return;
-        }
-
-        $('#pasFotoBgProgressBar').css('width', '5%');
-        $('#pasFotoBgProgressPct').text('5%');
-        $('#pasFotoBgProgressText').html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyiapkan AI...');
-        $('#pasFotoBgLoading').show();
-        $('.pas-foto-bg-btn, #pasFotoCustomBgColor, #btnCropPhotoProfilUpdate').prop('disabled', true);
-
-        try {
-            const newDataUrl = await window.PasFotoEditor.replaceBackground(originalCropSourceUrl, bgColor, {
-                edgeSoftness: pasFotoState.edgeSoftness,
-                onProgress: function(pct, label) {
-                    $('#pasFotoBgProgressBar').css('width', pct + '%');
-                    $('#pasFotoBgProgressPct').text(pct + '%');
-                    $('#pasFotoBgProgressText').html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + (label || 'Memproses...'));
-                }
-            });
-            pasFotoState.bgColor = bgColor;
-            $('#pasFotoEdgeWrap').show();
-            window.PasFotoEditor.replaceKeepingPosition(cropperProfilUpdate, newDataUrl, applyCropperFilterPreview);
-        } catch (err) {
-            console.error('PasFotoEditor error:', err);
-            Swal.fire({
-                icon: 'warning',
-                title: 'Gagal Memproses Background',
-                text: 'Model AI CDN gagal dimuat atau koneksi terganggu. Anda tetap bisa menggunakan crop 3x4 dan pengatur kecerahan.'
-            });
-            $('.pas-foto-bg-btn').removeClass('active');
-            $('.pas-foto-bg-btn[data-bg="' + pasFotoState.bgColor + '"]').addClass('active');
-        } finally {
-            $('#pasFotoBgLoading').hide();
-            $('.pas-foto-bg-btn, #pasFotoCustomBgColor, #btnCropPhotoProfilUpdate').prop('disabled', false);
-        }
-    }
+    const pasFotoStudioProfil = (window.PasFotoEditor && typeof window.PasFotoEditor.mountStudio === 'function')
+        ? window.PasFotoEditor.mountStudio({
+            container: '#pasFotoStudioProfilSantri',
+            modalSelector: '#modalCropPhotoProfilUpdate',
+            getCropper: function() { return cropperProfilUpdate; },
+            getOriginalSource: function() { return originalCropSourceUrl; }
+        })
+        : null;
 
     function openCropModalProfilUpdate(imageUrl) {
         if (!imageUrl) return;
@@ -1384,7 +1196,9 @@
         if (window.PasFotoEditor && typeof window.PasFotoEditor.clearCache === 'function') {
             window.PasFotoEditor.clearCache();
         }
-        resetPasFotoControls(false);
+        if (pasFotoStudioProfil && typeof pasFotoStudioProfil.reset === 'function') {
+            pasFotoStudioProfil.reset(false);
+        }
         $('#modalEditFotoSantri').modal('hide');
         $('#modalCropPhotoProfilUpdate').modal('show');
 
@@ -1430,7 +1244,9 @@
                     minCropBoxWidth: 150,
                     minCropBoxHeight: 200,
                     ready: function() {
-                        applyCropperFilterPreview();
+                        if (pasFotoStudioProfil && typeof pasFotoStudioProfil.applyPreview === 'function') {
+                            pasFotoStudioProfil.applyPreview();
+                        }
                     }
                 });
             } catch (error) {
@@ -1527,8 +1343,8 @@
             return;
         }
 
-        const canvas = (window.PasFotoEditor && typeof window.PasFotoEditor.applyFiltersToCanvas === 'function')
-            ? window.PasFotoEditor.applyFiltersToCanvas(rawCanvas, pasFotoState)
+        const canvas = (pasFotoStudioProfil && typeof pasFotoStudioProfil.applyToCanvas === 'function')
+            ? pasFotoStudioProfil.applyToCanvas(rawCanvas)
             : rawCanvas;
 
         canvas.toBlob(function(blob) {
@@ -1799,67 +1615,12 @@
         }
     });
 
-    $('.pas-foto-bg-btn').on('click', function() {
-        const bg = $(this).data('bg');
-        $('.pas-foto-bg-btn').removeClass('active');
-        $(this).addClass('active');
-        applyPasFotoBackground(bg);
-    });
-
-    $('#pasFotoCustomBgColor').on('change', function() {
-        const customColor = $(this).val();
-        $('.pas-foto-bg-btn').removeClass('active');
-        applyPasFotoBackground(customColor);
-    });
-
-    let edgeSoftnessTimer = null;
-    $('#sliderEdgeSoftness').on('input', function() {
-        const val = parseFloat($(this).val());
-        pasFotoState.edgeSoftness = val;
-        $('#valEdgeSoftness').text(val.toFixed(1) + ' px');
-
-        if (pasFotoState.bgColor !== 'original') {
-            clearTimeout(edgeSoftnessTimer);
-            edgeSoftnessTimer = setTimeout(function() {
-                applyPasFotoBackground(pasFotoState.bgColor);
-            }, 180);
-        }
-    });
-
-    $('#sliderBrightness').on('input', function() {
-        pasFotoState.brightness = parseInt($(this).val(), 10) || 100;
-        $('#valBrightness').text(pasFotoState.brightness + '%');
-        applyCropperFilterPreview();
-    });
-
-    $('#sliderContrast').on('input', function() {
-        pasFotoState.contrast = parseInt($(this).val(), 10) || 100;
-        $('#valContrast').text(pasFotoState.contrast + '%');
-        applyCropperFilterPreview();
-    });
-
-    $('#sliderSaturate').on('input', function() {
-        pasFotoState.saturate = parseInt($(this).val(), 10) || 100;
-        $('#valSaturate').text(pasFotoState.saturate + '%');
-        applyCropperFilterPreview();
-    });
-
-    $('#toggleSiluetWajah').on('change', function() {
-        if (window.PasFotoEditor && typeof window.PasFotoEditor.injectCropGuide === 'function') {
-            window.PasFotoEditor.injectCropGuide('#modalCropPhotoProfilUpdate', $(this).is(':checked'));
-        }
-    });
-
     if (window.PasFotoEditor && typeof window.PasFotoEditor.getSilhouetteSvg === 'function') {
         $('#kameraSiluetOverlay').html(window.PasFotoEditor.getSilhouetteSvg());
     }
 
     $('#toggleSiluetKamera').on('change', function() {
         $('#kameraSiluetOverlay').toggle($(this).is(':checked'));
-    });
-
-    $('#btnResetPasFotoFilter').on('click', function() {
-        resetPasFotoControls(true);
     });
 
     $('#modalCropPhotoProfilUpdate').on('shown.bs.modal', function() {
@@ -1874,7 +1635,9 @@
         if (window.PasFotoEditor && typeof window.PasFotoEditor.clearCache === 'function') {
             window.PasFotoEditor.clearCache();
         }
-        resetPasFotoControls(false);
+        if (pasFotoStudioProfil && typeof pasFotoStudioProfil.reset === 'function') {
+            pasFotoStudioProfil.reset(false);
+        }
         $('#btnMoveUpdate').removeClass('active');
         $('#btnCropPhotoProfilUpdate').prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Simpan Foto');
     });
