@@ -11,15 +11,17 @@
         mediapipeVisionBundleUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
         mediapipeWasmRoot: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
         mediapipeModelPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
-        maxDimension: 1200
+        maxDimension: 1200,
+        maxPreviewDimension: 600
     };
 
     let imglyRemoveBgFn = null;
     let imglyLoadPromise = null;
     let mediapipeSegmenter = null;
     let mediapipeLoadPromise = null;
-    let cachedForeground = null; // { sourceUrl, fgCanvas }
-    let cachedOrigCanvas = null; // { sourceUrl, canvas }
+    let cachedForeground = null; // { sourceUrl, fgCanvas, previewFgCanvas }
+    let cachedOrigCanvas = null; // { sourceUrl, canvas, previewCanvas }
+    const injectedStyleModals = {};
 
     async function getImglyRemoveBackground() {
         if (imglyRemoveBgFn) {
@@ -244,28 +246,47 @@
         return fgCanvas;
     }
 
-    async function ensureOriginalCanvas(sourceUrl) {
-        if (cachedOrigCanvas && cachedOrigCanvas.sourceUrl === sourceUrl) {
-            return cachedOrigCanvas.canvas;
+    function scaleCanvasToMax(sourceCanvas, maxDim) {
+        const w = sourceCanvas.width;
+        const h = sourceCanvas.height;
+        if (w <= maxDim && h <= maxDim) {
+            return sourceCanvas;
         }
-        const img = await loadImage(sourceUrl);
-        const origCanvas = imageToScaledCanvas(img);
-        cachedOrigCanvas = {
-            sourceUrl: sourceUrl,
-            canvas: origCanvas
-        };
-        return origCanvas;
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        const nw = Math.round(w * ratio);
+        const nh = Math.round(h * ratio);
+        const c = document.createElement('canvas');
+        c.width = nw;
+        c.height = nh;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(sourceCanvas, 0, 0, nw, nh);
+        return c;
     }
 
-    async function renderOriginalWithFilters(sourceUrl, filters) {
-        const origCanvas = await ensureOriginalCanvas(sourceUrl);
+    async function ensureOriginalCanvas(sourceUrl, usePreviewScale) {
+        if (!cachedOrigCanvas || cachedOrigCanvas.sourceUrl !== sourceUrl) {
+            const img = await loadImage(sourceUrl);
+            const origCanvas = imageToScaledCanvas(img);
+            cachedOrigCanvas = {
+                sourceUrl: sourceUrl,
+                canvas: origCanvas,
+                previewCanvas: scaleCanvasToMax(origCanvas, CONFIG.maxPreviewDimension)
+            };
+        }
+        return usePreviewScale ? cachedOrigCanvas.previewCanvas : cachedOrigCanvas.canvas;
+    }
+
+    async function renderOriginalWithFilters(sourceUrl, filters, usePreviewScale) {
+        const origCanvas = await ensureOriginalCanvas(sourceUrl, usePreviewScale);
         const filtered = applyFiltersToCanvas(origCanvas, filters);
-        return filtered.toDataURL('image/jpeg', 0.95);
+        return filtered.toDataURL('image/jpeg', usePreviewScale ? 0.88 : 0.95);
     }
 
-    async function renderOriginalForegroundOnly(sourceUrl, filters, onProgress) {
-        const origCanvas = await ensureOriginalCanvas(sourceUrl);
-        const fgCanvas = await ensureForeground(sourceUrl, onProgress);
+    async function renderOriginalForegroundOnly(sourceUrl, filters, onProgress, usePreviewScale) {
+        const origCanvas = await ensureOriginalCanvas(sourceUrl, usePreviewScale);
+        const fgCanvas = await ensureForeground(sourceUrl, onProgress, usePreviewScale);
         const adjustedFg = filters ? applyFiltersToCanvas(fgCanvas, filters) : fgCanvas;
 
         const outCanvas = document.createElement('canvas');
@@ -274,32 +295,31 @@
         const outCtx = outCanvas.getContext('2d');
         outCtx.drawImage(origCanvas, 0, 0);
         outCtx.drawImage(adjustedFg, 0, 0, outCanvas.width, outCanvas.height);
-        return outCanvas.toDataURL('image/jpeg', 0.95);
+        return outCanvas.toDataURL('image/jpeg', usePreviewScale ? 0.88 : 0.95);
     }
 
-    async function ensureForeground(sourceUrl, onProgress) {
-        if (cachedForeground && cachedForeground.sourceUrl === sourceUrl) {
-            return cachedForeground.fgCanvas;
-        }
+    async function ensureForeground(sourceUrl, onProgress, usePreviewScale) {
+        if (!cachedForeground || cachedForeground.sourceUrl !== sourceUrl) {
+            const origCanvas = await ensureOriginalCanvas(sourceUrl, false);
 
-        const origCanvas = await ensureOriginalCanvas(sourceUrl);
-
-        let fgCanvas;
-        try {
-            fgCanvas = await extractForegroundWithImgly(origCanvas, onProgress);
-        } catch (imglyErr) {
-            console.warn('IMG.LY background-removal gagal, beralih ke MediaPipe fallback:', imglyErr);
-            if (typeof onProgress === 'function') {
-                onProgress(80, 'Memproses dengan mode cadangan...');
+            let fgCanvas;
+            try {
+                fgCanvas = await extractForegroundWithImgly(origCanvas, onProgress);
+            } catch (imglyErr) {
+                console.warn('IMG.LY background-removal gagal, beralih ke MediaPipe fallback:', imglyErr);
+                if (typeof onProgress === 'function') {
+                    onProgress(80, 'Memproses dengan mode cadangan...');
+                }
+                fgCanvas = await extractForegroundWithMediaPipe(origCanvas);
             }
-            fgCanvas = await extractForegroundWithMediaPipe(origCanvas);
-        }
 
-        cachedForeground = {
-            sourceUrl: sourceUrl,
-            fgCanvas: fgCanvas
-        };
-        return fgCanvas;
+            cachedForeground = {
+                sourceUrl: sourceUrl,
+                fgCanvas: fgCanvas,
+                previewFgCanvas: scaleCanvasToMax(fgCanvas, CONFIG.maxPreviewDimension)
+            };
+        }
+        return usePreviewScale ? cachedForeground.previewFgCanvas : cachedForeground.fgCanvas;
     }
 
     /**
@@ -310,8 +330,9 @@
     async function replaceBackground(sourceUrl, bgColor, options) {
         const opts = options || {};
         const edgeSoftness = typeof opts.edgeSoftness === 'number' ? opts.edgeSoftness : 0;
+        const usePreviewScale = !!opts.previewScale;
 
-        const fgCanvas = await ensureForeground(sourceUrl, opts.onProgress);
+        const fgCanvas = await ensureForeground(sourceUrl, opts.onProgress, usePreviewScale);
         const adjustedFg = opts.filters ? applyFiltersToCanvas(fgCanvas, opts.filters) : fgCanvas;
 
         const outCanvas = document.createElement('canvas');
@@ -331,7 +352,7 @@
         // Gambar ulang foreground tajam di tengah agar detail wajah & jilbab tetap 100% tajam
         outCtx.drawImage(adjustedFg, 0, 0);
 
-        return outCanvas.toDataURL('image/jpeg', 0.95);
+        return outCanvas.toDataURL('image/jpeg', usePreviewScale ? 0.88 : 0.95);
     }
 
     function hasActiveFilters(filters) {
@@ -552,6 +573,192 @@
         }
     }
 
+    function injectStudioStyles(modalSelector) {
+        if (!modalSelector || injectedStyleModals[modalSelector]) return;
+        injectedStyleModals[modalSelector] = true;
+
+        const css =
+            '.pf-bg-btn.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb; font-weight: 700; }\n' +
+            modalSelector + ' .modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }\n' +
+            '@media (max-width: 767.98px) {\n' +
+            '  ' + modalSelector + ' .modal-dialog { margin: 8px; max-width: calc(100% - 16px); height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }\n' +
+            '  ' + modalSelector + ' .modal-content { height: 100%; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }\n' +
+            '  ' + modalSelector + ' .modal-header, ' + modalSelector + ' .modal-footer { flex: 0 0 auto; background-color: #fff; z-index: 10; }\n' +
+            '  ' + modalSelector + ' .modal-header { background-color: #007bff; }\n' +
+            '  ' + modalSelector + ' .modal-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 0.65rem; }\n' +
+            '  ' + modalSelector + ' .modal-body > .alert { display: none; }\n' +
+            '  ' + modalSelector + ' .modal-body > .row { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; flex-wrap: nowrap; margin-left: 0; margin-right: 0; }\n' +
+            '  ' + modalSelector + ' .modal-body > .row > .col-lg-7 { flex: 0 0 auto; padding-left: 0; padding-right: 0; margin-bottom: 0.5rem !important; }\n' +
+            '  ' + modalSelector + ' .modal-body > .row > .col-lg-5 { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-left: 0; padding-right: 0; }\n' +
+            '  ' + modalSelector + ' .pas-foto-panel { height: auto !important; }\n' +
+            '  ' + modalSelector + ' .img-container-crop { min-height: 185px !important; max-height: 225px !important; }\n' +
+            '}\n';
+
+        const styleEl = document.createElement('style');
+        styleEl.setAttribute('data-pf-studio-style', modalSelector);
+        styleEl.textContent = css;
+        document.head.appendChild(styleEl);
+    }
+
+    /**
+     * Membuka overlay kamera live rasio 3:4 terpadu (Putar Kamera, Mirror Kamera, Siluet Wajah 3x4, Capture 1:1).
+     */
+    function openCameraModal(options) {
+        const opts = options || {};
+        const onCapture = typeof opts.onCapture === 'function' ? opts.onCapture : null;
+        let facingMode = opts.defaultFacingMode || 'environment';
+        let stream = null;
+
+        function triggerNativeFallback() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.capture = facingMode === 'user' ? 'user' : 'environment';
+            input.style.display = 'none';
+            input.onchange = function() {
+                const file = input.files && input.files[0];
+                if (file && onCapture) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        onCapture(e.target.result, file, { fromCamera: false, keepSilhouette: false });
+                    };
+                    reader.readAsDataURL(file);
+                }
+                if (input.parentNode) input.parentNode.removeChild(input);
+            };
+            document.body.appendChild(input);
+            input.click();
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            triggerNativeFallback();
+            return;
+        }
+
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.94);z-index:10050;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:16px;';
+        overlay.innerHTML =
+            '<div style="width:100%;max-width:340px;background:#1e293b;border-radius:12px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,0.45);color:#fff;text-align:center;">' +
+                '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                    '<span class="font-weight-bold" style="font-size:0.9rem;"><i class="fas fa-camera mr-1 text-info"></i> Kamera Pas Foto 3x4</span>' +
+                    '<button type="button" class="btn btn-sm btn-link text-light p-0 pf-cam-close" style="font-size:1.1rem;">&times;</button>' +
+                '</div>' +
+                '<div style="position:relative;width:240px;height:320px;margin:0 auto;border-radius:8px;overflow:hidden;border:2px solid #3b82f6;background:#0f172a;">' +
+                    '<video class="pf-cam-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>' +
+                    '<div class="pf-cam-siluet" style="display:none;position:absolute;inset:0;pointer-events:none;">' + getSilhouetteSvg() + '</div>' +
+                '</div>' +
+                '<div class="mt-2 d-flex justify-content-center flex-wrap" style="gap:12px;">' +
+                    '<div class="custom-control custom-checkbox">' +
+                        '<input type="checkbox" class="custom-control-input pf-cam-siluet-chk" id="pfCamSiluetChk">' +
+                        '<label class="custom-control-label text-light" style="font-size:0.78rem;cursor:pointer;" for="pfCamSiluetChk">Siluet Wajah 3x4</label>' +
+                    '</div>' +
+                    '<div class="custom-control custom-checkbox">' +
+                        '<input type="checkbox" class="custom-control-input pf-cam-mirror-chk" id="pfCamMirrorChk">' +
+                        '<label class="custom-control-label text-light" style="font-size:0.78rem;cursor:pointer;" for="pfCamMirrorChk">Mirror Kamera</label>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="mt-3 d-flex justify-content-center flex-wrap" style="gap:8px;">' +
+                    '<button type="button" class="btn btn-outline-light btn-sm pf-cam-switch"><i class="fas fa-sync-alt mr-1"></i> Putar</button>' +
+                    '<button type="button" class="btn btn-success btn-sm font-weight-bold px-3 pf-cam-capture"><i class="fas fa-camera mr-1"></i> Ambil Foto</button>' +
+                    '<button type="button" class="btn btn-outline-danger btn-sm pf-cam-close"><i class="fas fa-times mr-1"></i> Tutup</button>' +
+                '</div>' +
+            '</div>';
+
+        document.body.appendChild(overlay);
+        const videoEl = overlay.querySelector('.pf-cam-video');
+        const siluetEl = overlay.querySelector('.pf-cam-siluet');
+        const siluetChk = overlay.querySelector('.pf-cam-siluet-chk');
+        const mirrorChk = overlay.querySelector('.pf-cam-mirror-chk');
+
+        function stopStream() {
+            if (stream) {
+                stream.getTracks().forEach(function(t) { t.stop(); });
+                stream = null;
+            }
+            if (videoEl) videoEl.srcObject = null;
+        }
+
+        function closeOverlay() {
+            stopStream();
+            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }
+
+        function applyMirrorStyle() {
+            videoEl.style.transform = mirrorChk.checked ? 'scaleX(-1)' : 'none';
+        }
+
+        async function startStream(mode) {
+            stopStream();
+            facingMode = mode;
+            mirrorChk.checked = (facingMode === 'user');
+            applyMirrorStyle();
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+                    audio: false
+                });
+                videoEl.srcObject = stream;
+            } catch (err) {
+                if (facingMode === 'environment') {
+                    startStream('user');
+                } else {
+                    closeOverlay();
+                    triggerNativeFallback();
+                }
+            }
+        }
+
+        siluetChk.addEventListener('change', function() {
+            siluetEl.style.display = siluetChk.checked ? 'block' : 'none';
+        });
+        mirrorChk.addEventListener('change', applyMirrorStyle);
+        overlay.querySelector('.pf-cam-switch').addEventListener('click', function() {
+            startStream(facingMode === 'environment' ? 'user' : 'environment');
+        });
+        overlay.querySelectorAll('.pf-cam-close').forEach(function(btn) {
+            btn.addEventListener('click', closeOverlay);
+        });
+        overlay.querySelector('.pf-cam-capture').addEventListener('click', function() {
+            if (!videoEl.videoWidth || !videoEl.videoHeight) return;
+            const vw = videoEl.videoWidth;
+            const vh = videoEl.videoHeight;
+            const targetRatio = 3 / 4;
+            let sx = 0, sy = 0, sw = vw, sh = vh;
+            if (vw / vh > targetRatio) {
+                sh = vh;
+                sw = Math.round(vh * targetRatio);
+                sx = Math.round((vw - sw) / 2);
+            } else {
+                sw = vw;
+                sh = Math.round(vw / targetRatio);
+                sy = Math.round((vh - sh) / 2);
+            }
+            const outW = Math.max(600, sw);
+            const outH = Math.round(outW / targetRatio);
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+            if (mirrorChk.checked) {
+                ctx.translate(outW, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, outW, outH);
+
+            const keepSiluet = siluetChk.checked;
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+            canvas.toBlob(function(blob) {
+                const file = blob ? new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' }) : null;
+                closeOverlay();
+                if (onCapture) {
+                    onCapture(dataUrl, file, { fromCamera: true, keepSilhouette: keepSiluet });
+                }
+            }, 'image/jpeg', 0.94);
+        });
+
+        startStream(facingMode);
+    }
+
     /**
      * Memasang panel Studio Pas Foto 3x4 (Background + Brightness/Contrast/Saturate) ke modal CropperJS.
      */
@@ -567,6 +774,7 @@
         if (!containerEl) {
             return null;
         }
+        injectStudioStyles(modalSelector);
 
         const state = {
             bgColor: 'original',
@@ -698,9 +906,14 @@
                         '</label>' +
                     '</div>' +
                 '</div>' +
-                '<button type="button" class="btn btn-outline-secondary btn-sm btn-block pf-reset-btn">' +
-                    '<i class="fas fa-undo mr-1"></i> Reset Background &amp; Cahaya' +
-                '</button>' +
+                '<div class="d-flex" style="gap:6px;">' +
+                    '<button type="button" class="btn btn-outline-info btn-sm flex-fill pf-compare-btn" title="Tekan dan tahan untuk melihat foto asli sebelum diedit">' +
+                        '<i class="fas fa-eye mr-1"></i> Tahan: Asli' +
+                    '</button>' +
+                    '<button type="button" class="btn btn-outline-secondary btn-sm flex-fill pf-reset-btn">' +
+                        '<i class="fas fa-undo mr-1"></i> Reset' +
+                    '</button>' +
+                '</div>' +
             '</div>';
 
         const $panel = $(containerEl);
@@ -709,6 +922,7 @@
         const $layerBadge = $panel.find('.pf-layer-badge');
         let layerRenderTimer = null;
         let originalCanvasPreviewActive = false;
+        let lastEditedDataUrl = '';
 
         function syncSliderDisplays() {
             $panel.find('.pf-bright-slider').val(state.brightness);
@@ -760,9 +974,10 @@
             injectCropGuide(modalSelector, showGuide);
         }
 
-        function scheduleForegroundLayerRefresh() {
+        function scheduleForegroundLayerRefresh(usePreviewScale) {
             const cropper = getCropper();
             const origSrc = getOriginalSource();
+            const isPreview = !!usePreviewScale;
 
             if (state.foregroundOnly) {
                 clearTimeout(layerRenderTimer);
@@ -787,11 +1002,14 @@
                             newDataUrl = await replaceBackground(origSrc, state.bgColor, {
                                 edgeSoftness: state.edgeSoftness,
                                 filters: state,
+                                previewScale: isPreview,
                                 onProgress: onProg
                             });
+                            lastEditedDataUrl = newDataUrl;
                             updateCropperImageInPlace(cropper, modalSelector, newDataUrl, applyPreview);
                         } else {
-                            newDataUrl = await renderOriginalForegroundOnly(origSrc, state, onProg);
+                            newDataUrl = await renderOriginalForegroundOnly(origSrc, state, onProg, isPreview);
+                            lastEditedDataUrl = newDataUrl;
                             if (!originalCanvasPreviewActive) {
                                 originalCanvasPreviewActive = true;
                                 replaceKeepingPosition(cropper, newDataUrl, applyPreview);
@@ -806,7 +1024,7 @@
                             $loading.hide();
                         }
                     }
-                }, 60);
+                }, isPreview ? 50 : 20);
                 return;
             }
 
@@ -814,6 +1032,7 @@
             if (state.bgColor === 'original') {
                 const useAdvanceCanvas = hasAdvanceFilters();
                 if (!useAdvanceCanvas && !originalCanvasPreviewActive) {
+                    lastEditedDataUrl = '';
                     applyPreview();
                     return;
                 }
@@ -824,10 +1043,12 @@
                     try {
                         if (!useAdvanceCanvas && originalCanvasPreviewActive) {
                             originalCanvasPreviewActive = false;
+                            lastEditedDataUrl = '';
                             replaceKeepingPosition(cropper, origSrc, applyPreview);
                             return;
                         }
-                        const newDataUrl = await renderOriginalWithFilters(origSrc, state);
+                        const newDataUrl = await renderOriginalWithFilters(origSrc, state, isPreview);
+                        lastEditedDataUrl = newDataUrl;
                         if (!originalCanvasPreviewActive) {
                             originalCanvasPreviewActive = true;
                             replaceKeepingPosition(cropper, newDataUrl, applyPreview);
@@ -837,7 +1058,7 @@
                     } catch (e) {
                         console.warn('Original filter preview warning:', e);
                     }
-                }, 60);
+                }, isPreview ? 50 : 20);
                 return;
             }
 
@@ -847,26 +1068,30 @@
                 if (!cropper || !origSrc) return;
                 try {
                     const baseDataUrl = await replaceBackground(origSrc, state.bgColor, {
-                        edgeSoftness: state.edgeSoftness
+                        edgeSoftness: state.edgeSoftness,
+                        previewScale: isPreview
                     });
                     if (hasAdvanceFilters()) {
                         const tmpImg = await loadImage(baseDataUrl);
                         const tmpCanvas = imageToScaledCanvas(tmpImg);
                         const filtered = applyFiltersToCanvas(tmpCanvas, state);
                         originalCanvasPreviewActive = true;
-                        updateCropperImageInPlace(cropper, modalSelector, filtered.toDataURL('image/jpeg', 0.95), applyPreview);
+                        lastEditedDataUrl = filtered.toDataURL('image/jpeg', isPreview ? 0.88 : 0.95);
+                        updateCropperImageInPlace(cropper, modalSelector, lastEditedDataUrl, applyPreview);
                     } else {
                         originalCanvasPreviewActive = false;
+                        lastEditedDataUrl = baseDataUrl;
                         updateCropperImageInPlace(cropper, modalSelector, baseDataUrl, applyPreview);
                     }
                 } catch (e) {
                     console.warn('Layer refresh warning:', e);
                 }
-            }, 60);
+            }, isPreview ? 50 : 20);
         }
 
         function reset(restoreOriginalImage) {
             originalCanvasPreviewActive = false;
+            lastEditedDataUrl = '';
             state.bgColor = 'original';
             state.edgeSoftness = 1.5;
             state.foregroundOnly = false;
@@ -943,6 +1168,7 @@
                 const wasOriginal = (state.bgColor === 'original' && !originalCanvasPreviewActive);
                 originalCanvasPreviewActive = false;
                 state.bgColor = bgColor;
+                lastEditedDataUrl = newDataUrl;
                 $edgeWrap.show();
                 if (wasOriginal) {
                     replaceKeepingPosition(cropper, newDataUrl, applyPreview);
@@ -1014,46 +1240,65 @@
             scheduleForegroundLayerRefresh();
         });
 
-        $panel.find('.pf-bright-slider').on('input', function() {
+        $panel.find('.pf-bright-slider').on('input change', function(e) {
             state.brightness = parseInt($(this).val(), 10) || 100;
             $panel.find('.pf-bright-val').text(state.brightness + '%');
-            scheduleForegroundLayerRefresh();
+            scheduleForegroundLayerRefresh(e.type === 'input');
         });
 
-        $panel.find('.pf-contrast-slider').on('input', function() {
+        $panel.find('.pf-contrast-slider').on('input change', function(e) {
             state.contrast = parseInt($(this).val(), 10) || 100;
             $panel.find('.pf-contrast-val').text(state.contrast + '%');
-            scheduleForegroundLayerRefresh();
+            scheduleForegroundLayerRefresh(e.type === 'input');
         });
 
-        $panel.find('.pf-sat-slider').on('input', function() {
+        $panel.find('.pf-sat-slider').on('input change', function(e) {
             state.saturate = parseInt($(this).val(), 10) || 100;
             $panel.find('.pf-sat-val').text(state.saturate + '%');
-            scheduleForegroundLayerRefresh();
+            scheduleForegroundLayerRefresh(e.type === 'input');
         });
 
-        $panel.find('.pf-shadow-slider').on('input', function() {
+        $panel.find('.pf-shadow-slider').on('input change', function(e) {
             state.shadows = parseInt($(this).val(), 10) || 0;
             $panel.find('.pf-shadow-val').text((state.shadows > 0 ? '+' : '') + state.shadows);
-            scheduleForegroundLayerRefresh();
+            scheduleForegroundLayerRefresh(e.type === 'input');
         });
 
-        $panel.find('.pf-highlight-slider').on('input', function() {
+        $panel.find('.pf-highlight-slider').on('input change', function(e) {
             state.highlights = parseInt($(this).val(), 10) || 0;
             $panel.find('.pf-highlight-val').text((state.highlights > 0 ? '+' : '') + state.highlights);
-            scheduleForegroundLayerRefresh();
+            scheduleForegroundLayerRefresh(e.type === 'input');
         });
 
-        $panel.find('.pf-temp-slider').on('input', function() {
+        $panel.find('.pf-temp-slider').on('input change', function(e) {
             state.temperature = parseInt($(this).val(), 10) || 0;
             $panel.find('.pf-temp-val').text((state.temperature > 0 ? '+' : '') + state.temperature);
-            scheduleForegroundLayerRefresh();
+            scheduleForegroundLayerRefresh(e.type === 'input');
         });
 
-        $panel.find('.pf-sharp-slider').on('input', function() {
+        $panel.find('.pf-sharp-slider').on('input change', function(e) {
             state.sharpness = parseInt($(this).val(), 10) || 0;
             $panel.find('.pf-sharp-val').text(state.sharpness + '%');
-            scheduleForegroundLayerRefresh();
+            scheduleForegroundLayerRefresh(e.type === 'input');
+        });
+
+        $panel.find('.pf-compare-btn').on('mousedown touchstart', function(e) {
+            e.preventDefault();
+            const cropper = getCropper();
+            const origSrc = getOriginalSource();
+            if (!cropper || !origSrc) return;
+            $(modalSelector + ' .cropper-canvas img, ' + modalSelector + ' .cropper-view-box img').css('filter', 'none');
+            if (lastEditedDataUrl) {
+                updateCropperImageInPlace(cropper, modalSelector, origSrc);
+            }
+        }).on('mouseup mouseleave touchend touchcancel', function() {
+            const cropper = getCropper();
+            if (!cropper) return;
+            if (lastEditedDataUrl) {
+                updateCropperImageInPlace(cropper, modalSelector, lastEditedDataUrl, applyPreview);
+            } else {
+                applyPreview();
+            }
         });
 
         $panel.find('.pf-fg-only-toggle').on('change', function() {
@@ -1091,6 +1336,7 @@
         mountStudio: mountStudio,
         injectCropGuide: injectCropGuide,
         getSilhouetteSvg: getSilhouetteSvg,
-        replaceKeepingPosition: replaceKeepingPosition
+        replaceKeepingPosition: replaceKeepingPosition,
+        openCameraModal: openCameraModal
     };
 })(window);

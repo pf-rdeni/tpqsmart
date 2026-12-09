@@ -635,87 +635,6 @@
         justify-content: center;
     }
 
-    #modalCropPhotoProfilUpdate .modal-body {
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior: contain;
-    }
-
-    @media (max-width: 767.98px) {
-        #modalCropPhotoProfilUpdate .modal-dialog {
-            margin: 8px;
-            max-width: calc(100% - 16px);
-            height: calc(100vh - 16px);
-            height: calc(100dvh - 16px);
-            max-height: calc(100vh - 16px);
-            max-height: calc(100dvh - 16px);
-        }
-
-        #modalCropPhotoProfilUpdate .modal-content {
-            height: 100%;
-            max-height: 100%;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        #modalCropPhotoProfilUpdate .modal-header,
-        #modalCropPhotoProfilUpdate .modal-footer {
-            flex: 0 0 auto;
-            background-color: #fff;
-            z-index: 10;
-        }
-
-        #modalCropPhotoProfilUpdate .modal-header {
-            background-color: #007bff;
-        }
-
-        #modalCropPhotoProfilUpdate .modal-body {
-            flex: 1 1 auto;
-            min-height: 0;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            padding: 0.65rem;
-        }
-
-        #modalCropPhotoProfilUpdate .modal-body > .row {
-            flex: 1 1 auto;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            flex-wrap: nowrap;
-            margin-left: 0;
-            margin-right: 0;
-        }
-
-        #modalCropPhotoProfilUpdate .modal-body > .row > .col-lg-7 {
-            flex: 0 0 auto;
-            padding-left: 0;
-            padding-right: 0;
-            margin-bottom: 0.5rem !important;
-        }
-
-        #modalCropPhotoProfilUpdate .modal-body > .row > .col-lg-5 {
-            flex: 1 1 auto;
-            min-height: 0;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            overscroll-behavior: contain;
-            padding-left: 0;
-            padding-right: 0;
-        }
-
-        #modalCropPhotoProfilUpdate .pas-foto-panel {
-            height: auto !important;
-        }
-
-        #modalCropPhotoProfilUpdate .img-container-crop {
-            min-height: 185px !important;
-            max-height: 225px !important;
-        }
-    }
-
     .img-container-crop>img {
         max-width: 100%;
         max-height: 100%;
@@ -1344,6 +1263,13 @@
 
             $img.removeAttr('data-fallback-tried').attr('src', thumbUrl).show();
             $avatar.hide();
+
+            // Sinkronkan cache baris DataTables agar pencarian/pengurutan tetap konsisten
+            const $tr = $cell.closest('tr');
+            const $table = $tr.closest('table');
+            if ($table.length && $.fn.DataTable && $.fn.DataTable.isDataTable($table[0])) {
+                $table.DataTable().row($tr[0]).invalidate('dom');
+            }
         });
     }
 

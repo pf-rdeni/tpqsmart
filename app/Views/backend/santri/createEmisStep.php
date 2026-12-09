@@ -2238,95 +2238,7 @@ if (ENVIRONMENT === 'production') {
 <?= $this->section('scripts'); ?>
 <script src="<?= base_url('helpers/js/pas-foto-editor.js') ?>"></script>
 <style>
-    .pf-bg-btn.active {
-        box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb;
-        font-weight: 700;
-    }
-
-    #modalCropPhotoProfil .modal-body {
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior: contain;
-    }
-
-    @media (max-width: 767.98px) {
-        #modalCropPhotoProfil .modal-dialog {
-            margin: 8px;
-            max-width: calc(100% - 16px);
-            height: calc(100vh - 16px);
-            height: calc(100dvh - 16px);
-            max-height: calc(100vh - 16px);
-            max-height: calc(100dvh - 16px);
-        }
-
-        #modalCropPhotoProfil .modal-content {
-            height: 100%;
-            max-height: 100%;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        #modalCropPhotoProfil .modal-header,
-        #modalCropPhotoProfil .modal-footer {
-            flex: 0 0 auto;
-            background-color: #fff;
-            z-index: 10;
-        }
-
-        #modalCropPhotoProfil .modal-header {
-            background-color: #007bff;
-        }
-
-        #modalCropPhotoProfil .modal-body {
-            flex: 1 1 auto;
-            min-height: 0;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            padding: 0.65rem;
-        }
-
-        #modalCropPhotoProfil .modal-body > .alert {
-            display: none;
-        }
-
-        #modalCropPhotoProfil .modal-body > .row {
-            flex: 1 1 auto;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            flex-wrap: nowrap;
-            margin-left: 0;
-            margin-right: 0;
-        }
-
-        #modalCropPhotoProfil .modal-body > .row > .col-lg-7 {
-            flex: 0 0 auto;
-            padding-left: 0;
-            padding-right: 0;
-            margin-bottom: 0.5rem !important;
-        }
-
-        #modalCropPhotoProfil .modal-body > .row > .col-lg-5 {
-            flex: 1 1 auto;
-            min-height: 0;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            overscroll-behavior: contain;
-            padding-left: 0;
-            padding-right: 0;
-        }
-
-        #modalCropPhotoProfil .pas-foto-panel {
-            height: auto !important;
-        }
-
-        #modalCropPhotoProfil .img-container-crop {
-            min-height: 185px !important;
-            max-height: 225px !important;
-        }
-    }
+    /* Modal studio styling & mobile split-pane dikelola otomatis oleh PasFotoEditor.mountStudio */
 </style>
 <!-- Image Upload Helper - Load di head untuk memastikan tersedia sebelum script lain -->
 <script>
@@ -3407,7 +3319,7 @@ if (ENVIRONMENT === 'production') {
                                             aspectRatio: 3 / 4, // 3:4 untuk foto profil santri
                                             viewMode: 1,
                                             dragMode: 'move',
-                                            autoCropArea: 0.8,
+                                            autoCropArea: (window._emisFromCameraOpts && window._emisFromCameraOpts.fromCamera) ? 1.0 : 0.8,
                                             restore: false,
                                             guides: true,
                                             center: true,
@@ -3420,6 +3332,10 @@ if (ENVIRONMENT === 'production') {
                                             minCropBoxHeight: 200,
                                             ready: function() {
                                                 console.log('Cropper Profil initialized successfully');
+                                                if (window._emisFromCameraOpts && window._emisFromCameraOpts.keepSilhouette) {
+                                                    $('#pasFotoStudioEmis .pf-guide-toggle').prop('checked', true);
+                                                }
+                                                window._emisFromCameraOpts = null;
                                                 if (window.pasFotoStudioEmis && typeof window.pasFotoStudioEmis.applyPreview === 'function') {
                                                     window.pasFotoStudioEmis.applyPreview();
                                                 }
@@ -3715,135 +3631,19 @@ if (ENVIRONMENT === 'production') {
      * Membuat elemen video untuk preview kamera
      */
     function openCamera() {
-        // Cek apakah browser mendukung getUserMedia
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            // Buat elemen video untuk preview kamera
-            const videoPreview = document.createElement('video');
-            videoPreview.autoplay = true;
-            videoPreview.playsInline = true;
-            videoPreview.style.cssText = 'max-width: 100%; max-height: 70vh; border-radius: 8px;';
-
-            // Buat modal untuk menampilkan preview kamera
-            const modal = document.createElement('div');
-            modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:9999;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;';
-
-            // Container untuk video dan controls
-            const videoContainer = document.createElement('div');
-            videoContainer.style.cssText = 'position:relative;width:100%;max-width:500px;display:flex;flex-direction:column;align-items:center;';
-            videoContainer.appendChild(videoPreview);
-
-            // Button container
-            const buttonContainer = document.createElement('div');
-            buttonContainer.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:20px;width:100%;max-width:500px;';
-
-            // Switch camera button
-            const switchCameraBtn = document.createElement('button');
-            switchCameraBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Ganti Kamera';
-            switchCameraBtn.className = 'btn btn-info';
-            switchCameraBtn.style.cssText = 'width:100%;max-width:300px;';
-
-            // Tambahkan tombol ambil foto
-            const captureBtn = document.createElement('button');
-            captureBtn.innerHTML = '<i class="fas fa-camera"></i> Ambil Foto';
-            captureBtn.className = 'btn btn-primary';
-            captureBtn.style.cssText = 'width:100%;max-width:300px;';
-
-            // Tambahkan tombol tutup
-            const closeBtn = document.createElement('button');
-            closeBtn.innerHTML = '<i class="fas fa-times"></i> Tutup';
-            closeBtn.className = 'btn btn-secondary';
-            closeBtn.style.cssText = 'width:100%;max-width:300px;';
-
-            buttonContainer.appendChild(switchCameraBtn);
-            buttonContainer.appendChild(captureBtn);
-            buttonContainer.appendChild(closeBtn);
-
-            modal.appendChild(videoContainer);
-            modal.appendChild(buttonContainer);
-
-            // Tambahkan modal ke body
-            document.body.appendChild(modal);
-
-            let currentStream = null;
-            let currentFacingMode = 'environment'; // Default: kamera belakang
-
-            // Fungsi untuk menghentikan stream
-            function stopStream() {
-                if (currentStream) {
-                    currentStream.getTracks().forEach(track => track.stop());
-                    currentStream = null;
-                }
-            }
-
-            // Fungsi untuk memulai kamera
-            function startCamera(facingMode) {
-                stopStream();
-
-                const constraints = {
-                    video: {
-                        facingMode: facingMode
+        if (window.PasFotoEditor && typeof window.PasFotoEditor.openCameraModal === 'function') {
+            window.PasFotoEditor.openCameraModal({
+                defaultFacingMode: 'environment',
+                onCapture: function(dataUrl, file, camOpts) {
+                    window._emisFromCameraOpts = camOpts || null;
+                    if (file) {
+                        showCropModalProfil(file);
                     }
-                };
-
-                navigator.mediaDevices.getUserMedia(constraints)
-                    .then(stream => {
-                        currentStream = stream;
-                        currentFacingMode = facingMode;
-                        videoPreview.srcObject = stream;
-                    })
-                    .catch(error => {
-                        console.error('Error accessing camera:', error);
-                        // Jika kamera belakang gagal, coba kamera depan
-                        if (facingMode === 'environment') {
-                            startCamera('user');
-                        } else {
-                            alert('Gagal mengakses kamera. Pastikan Anda memberikan izin akses kamera.');
-                            document.body.removeChild(modal);
-                        }
-                    });
-            }
-
-            // Mulai dengan kamera belakang (default)
-            startCamera('environment');
-
-            // Switch camera button
-            switchCameraBtn.onclick = () => {
-                const newFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
-                startCamera(newFacingMode);
-            };
-
-            // Handler untuk tombol ambil foto
-            captureBtn.onclick = () => {
-                // Buat canvas untuk mengambil foto
-                const canvas = document.createElement('canvas');
-                canvas.width = videoPreview.videoWidth;
-                canvas.height = videoPreview.videoHeight;
-                canvas.getContext('2d').drawImage(videoPreview, 0, 0);
-
-                // Konversi ke blob
-                canvas.toBlob(blob => {
-                    // Buat file dari blob
-                    const file = new File([blob], "camera-photo.jpg", {
-                        type: "image/jpeg"
-                    });
-
-                    // Hentikan stream kamera dan tutup modal kamera
-                    stopStream();
-                    document.body.removeChild(modal);
-
-                    // Tampilkan modal crop
-                    showCropModalProfil(file);
-                }, 'image/jpeg');
-            };
-
-            // Handler untuk tombol tutup
-            closeBtn.onclick = () => {
-                stopStream();
-                document.body.removeChild(modal);
-            };
-        } else {
-            alert('Browser Anda tidak mendukung akses kamera');
+                }
+            });
+            return;
         }
+        alert('Helper kamera belum dimuat. Silakan refresh halaman.');
     }
     /* ===== End Region: Membuka kamera ===== */
 
