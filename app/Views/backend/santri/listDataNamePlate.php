@@ -45,20 +45,35 @@ if (!empty($santriPerKelas)) {
         </div>
     </div>
 
-    <!-- Card Pengaturan & Live Preview (Header Terpadu) -->
-    <div class="card card-outline card-primary">
-        <div class="card-header py-2 d-flex align-items-center justify-content-between">
-            <h3 class="card-title mb-0">
-                <i class="fas fa-sliders-h"></i> Pengaturan &amp; Live Preview Name Plate
-            </h3>
-            <div class="card-tools ml-auto">
+    <!-- Card Pengaturan & Live Preview (Mode Tab: Name Plate & Cetak Pas Foto) -->
+    <div class="card card-primary card-outline card-outline-tabs">
+        <div class="card-header p-0 border-bottom-0 d-flex flex-wrap align-items-center justify-content-between">
+            <ul class="nav nav-tabs" id="printModeTabs" role="tablist">
+                <li class="nav-item">
+                    <a class="nav-link active font-weight-bold" id="tab-mode-nameplate" data-toggle="pill" href="#panel-mode-nameplate" role="tab" data-mode="nameplate">
+                        <i class="fas fa-id-card mr-1"></i> Cetak Name Plate
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link font-weight-bold" id="tab-mode-pasfoto" data-toggle="pill" href="#panel-mode-pasfoto" role="tab" data-mode="pasfoto">
+                        <i class="fas fa-portrait mr-1"></i> Cetak Pas Foto (2x3 / 3x4 / 4x6)
+                    </a>
+                </li>
+            </ul>
+            <div class="pr-2 py-1 ml-auto">
                 <button type="button" id="btnResetNamePlateSetting" class="btn btn-primary btn-xs">
                     <i class="fas fa-undo"></i> Set ke Default (10 &times; 3.8 cm | A4)
+                </button>
+                <button type="button" id="btnResetPasFotoSetting" class="btn btn-info btn-xs" style="display: none;">
+                    <i class="fas fa-undo"></i> Set ke Default (3 &times; 4 cm | 4 pcs | A4)
                 </button>
             </div>
         </div>
         <div class="card-body py-3">
-            <div class="row align-items-center">
+            <div class="tab-content" id="printModeTabsContent">
+                <!-- TAB 1: NAME PLATE (EKSISTING) -->
+                <div class="tab-pane fade show active" id="panel-mode-nameplate" role="tabpanel">
+                    <div class="row align-items-center">
                 <!-- Kolom Kiri: Pengaturan -->
                 <div class="col-lg-7">
                     <div class="row">
@@ -142,6 +157,120 @@ if (!empty($santriPerKelas)) {
                         </div>
                         <div id="livePreviewViewport" class="d-flex justify-content-center align-items-center" style="min-height: 175px; overflow: hidden; cursor: grab; user-select: none;">
                             <div id="livePreviewCard"></div>
+                        </div>
+                    </div>
+                </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: CETAK PAS FOTO -->
+                <div class="tab-pane fade" id="panel-mode-pasfoto" role="tabpanel">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <div class="row">
+                                <div class="col-md-4 col-sm-6 mb-2">
+                                    <label for="pfPresetSelect" class="mb-1 text-xs font-weight-bold">Ukuran Pas Foto</label>
+                                    <select id="pfPresetSelect" class="form-control form-control-sm pf-setting-input">
+                                        <option value="2x3">2 &times; 3 cm (2.0 &times; 3.0)</option>
+                                        <option value="3x4" selected>3 &times; 4 cm (3.0 &times; 4.0)</option>
+                                        <option value="4x6">4 &times; 6 cm (4.0 &times; 6.0)</option>
+                                        <option value="custom">Custom (cm)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 col-sm-6 mb-2">
+                                    <label for="pfPaperSizeSelect" class="mb-1 text-xs font-weight-bold">Ukuran Kertas</label>
+                                    <select id="pfPaperSizeSelect" class="form-control form-control-sm pf-setting-input">
+                                        <option value="a4" selected>A4 (21 &times; 29.7)</option>
+                                        <option value="folio">F4 / Folio (21.5 &times; 33)</option>
+                                        <option value="letter">Letter (21.6 &times; 27.9)</option>
+                                        <option value="4r">Kertas Foto 4R (10.2 &times; 15.2)</option>
+                                        <option value="custom">Custom (cm)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 col-sm-6 mb-2">
+                                    <label for="pfOrientationSelect" class="mb-1 text-xs font-weight-bold">Orientasi</label>
+                                    <select id="pfOrientationSelect" class="form-control form-control-sm pf-setting-input">
+                                        <option value="portrait" selected>Portrait</option>
+                                        <option value="landscape">Landscape</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-3 col-6 mb-2 pf-custom-photo-group" style="display: none;">
+                                    <label for="pfPhotoWidthInput" class="mb-1 text-xs font-weight-bold">Lebar Foto (cm)</label>
+                                    <input type="number" id="pfPhotoWidthInput" class="form-control form-control-sm pf-setting-input" value="3.0" min="1.5" max="15" step="0.1">
+                                </div>
+                                <div class="col-md-3 col-6 mb-2 pf-custom-photo-group" style="display: none;">
+                                    <label for="pfPhotoHeightInput" class="mb-1 text-xs font-weight-bold">Tinggi Foto (cm)</label>
+                                    <input type="number" id="pfPhotoHeightInput" class="form-control form-control-sm pf-setting-input" value="4.0" min="2.0" max="20" step="0.1">
+                                </div>
+
+                                <div class="col-md-3 col-6 mb-2 pf-custom-paper-group" style="display: none;">
+                                    <label for="pfPaperWidthInput" class="mb-1 text-xs font-weight-bold">Lebar Kertas (cm)</label>
+                                    <input type="number" id="pfPaperWidthInput" class="form-control form-control-sm pf-setting-input" value="21.0" min="8" max="50" step="0.1">
+                                </div>
+                                <div class="col-md-3 col-6 mb-2 pf-custom-paper-group" style="display: none;">
+                                    <label for="pfPaperHeightInput" class="mb-1 text-xs font-weight-bold">Tinggi Kertas (cm)</label>
+                                    <input type="number" id="pfPaperHeightInput" class="form-control form-control-sm pf-setting-input" value="29.7" min="8" max="50" step="0.1">
+                                </div>
+
+                                <div class="col-md-5 col-sm-7 mb-2">
+                                    <label for="pfQtyInput" class="mb-1 text-xs font-weight-bold">Duplikasi per Santri (pcs)</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" id="pfQtyInput" class="form-control pf-setting-input" value="4" min="1" max="60" step="1">
+                                        <div class="input-group-append">
+                                            <button type="button" class="btn btn-outline-secondary pf-qty-quick" data-qty="2">2</button>
+                                            <button type="button" class="btn btn-outline-secondary pf-qty-quick" data-qty="4">4</button>
+                                            <button type="button" class="btn btn-outline-secondary pf-qty-quick" data-qty="6">6</button>
+                                            <button type="button" class="btn btn-outline-secondary pf-qty-quick" data-qty="8">8</button>
+                                            <button type="button" class="btn btn-outline-secondary pf-qty-quick" data-qty="12">12</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3 col-sm-5 mb-2">
+                                    <label for="pfGapInput" class="mb-1 text-xs font-weight-bold">Jarak Foto (mm)</label>
+                                    <input type="number" id="pfGapInput" class="form-control form-control-sm pf-setting-input" value="3" min="1" max="15" step="0.5">
+                                </div>
+                                <div class="col-md-4 col-12 mb-2 d-flex flex-column justify-content-end">
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" class="custom-control-input pf-setting-input" id="pfShowCutLine" checked>
+                                        <label class="custom-control-label text-xs font-weight-bold" for="pfShowCutLine">Garis Bantu Potong</label>
+                                    </div>
+                                    <div class="custom-control custom-checkbox mt-1">
+                                        <input type="checkbox" class="custom-control-input pf-setting-input" id="pfShowNameLabel">
+                                        <label class="custom-control-label text-xs font-weight-bold" for="pfShowNameLabel">Tampilkan Nama Santri</label>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-12 mb-1">
+                                    <div class="alert alert-light border mb-0 py-1 px-2 d-flex flex-wrap justify-content-between align-items-center text-xs">
+                                        <span id="pfLayoutEstimateInfo">Estimasi: <strong>6 kolom &times; 6 baris = 36 foto</strong> / lembar</span>
+                                        <span class="text-primary font-weight-bold" id="pfOutputDpiInfo">Output PDF Siap Cetak (300 DPI)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kolom Kanan: Live Preview Ilustrasi 1 Baris Kertas -->
+                        <div class="col-lg-5 mt-2 mt-lg-0">
+                            <div class="border rounded bg-light p-2">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="text-xs font-weight-bold text-secondary">
+                                        <i class="fas fa-th"></i> Ilustrasi Baris Kertas (<span id="pfPreviewDimText">3.0 &times; 4.0 cm | A4</span>)
+                                    </span>
+                                    <div class="btn-group btn-group-xs">
+                                        <button type="button" id="pfBtnPreviewPrev" class="btn btn-outline-secondary btn-xs" title="Santri Sebelumnya">
+                                            <i class="fas fa-chevron-left"></i>
+                                        </button>
+                                        <span id="pfPreviewCounter" class="btn btn-default btn-xs disabled" style="min-width: 56px; font-size: 11px;">0 / 0</span>
+                                        <button type="button" id="pfBtnPreviewNext" class="btn btn-outline-secondary btn-xs" title="Santri Berikutnya">
+                                            <i class="fas fa-chevron-right"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="pfLivePreviewViewport" class="bg-white border rounded p-2 text-center" style="min-height: 155px; overflow-x: auto;">
+                                    <div id="pfLivePreviewRow"></div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -294,6 +423,22 @@ if (!empty($santriPerKelas)) {
     <input type="hidden" name="foto_height" id="selectedFotoHeight" value="3.0">
     <input type="hidden" name="variant" id="selectedVariant" value="1">
 </form>
+
+<form id="formSelectedPasFoto" action="<?= base_url('backend/santri/generatePDFSelectedPasFoto') ?>" method="POST" target="_blank" style="display: none;">
+    <?= csrf_field() ?>
+    <input type="hidden" name="santri_ids" id="pfSelectedSantriIds">
+    <input type="hidden" name="photo_preset" id="pfSelectedPreset" value="3x4">
+    <input type="hidden" name="photo_width" id="pfSelectedPhotoWidth" value="3.0">
+    <input type="hidden" name="photo_height" id="pfSelectedPhotoHeight" value="4.0">
+    <input type="hidden" name="qty" id="pfSelectedQty" value="4">
+    <input type="hidden" name="paper" id="pfSelectedPaperSize" value="a4">
+    <input type="hidden" name="orientation" id="pfSelectedOrientation" value="portrait">
+    <input type="hidden" name="paper_width" id="pfSelectedPaperWidth" value="21.0">
+    <input type="hidden" name="paper_height" id="pfSelectedPaperHeight" value="29.7">
+    <input type="hidden" name="gap_mm" id="pfSelectedGapMm" value="3">
+    <input type="hidden" name="show_cut_line" id="pfSelectedShowCutLine" value="1">
+    <input type="hidden" name="show_name_label" id="pfSelectedShowNameLabel" value="0">
+</form>
 <?= $this->endSection(); ?>
 
 <?= $this->section('scripts'); ?>
@@ -320,6 +465,9 @@ if (!empty($santriPerKelas)) {
         activeKelasId = $(e.target).data('kelas-id');
         previewIndex = 0;
         renderLivePreview();
+        if (typeof renderPasFotoRowPreview === 'function') {
+            renderPasFotoRowPreview();
+        }
     });
 
     const savedNpTab = localStorage.getItem(npTabStorageKey);
@@ -567,6 +715,234 @@ if (!empty($santriPerKelas)) {
         updateSettingsUI();
     });
 
+    // === MODE TAB: NAME PLATE vs CETAK PAS FOTO ===
+    const pfSettingKey = 'pasfoto_print_settings_v1';
+    const printModeKey = 'nameplate_print_mode_v1';
+    let activePrintMode = localStorage.getItem(printModeKey) || 'nameplate';
+
+    function syncPrintModeButtons() {
+        const isPasFoto = (activePrintMode === 'pasfoto');
+        $('#btnResetNamePlateSetting').toggle(!isPasFoto);
+        $('#btnResetPasFotoSetting').toggle(isPasFoto);
+
+        $('.btn-print-all-nameplate').each(function() {
+            const $btn = $(this);
+            const html = $btn.html();
+            if (isPasFoto) {
+                $btn.html(html.replace('Cetak Semua Name Plate', 'Cetak Semua Pas Foto'));
+            } else {
+                $btn.html(html.replace('Cetak Semua Pas Foto', 'Cetak Semua Name Plate'));
+            }
+        });
+        $('.btn-print-selected-nameplate').each(function() {
+            const $btn = $(this);
+            $btn.html(isPasFoto ? '<i class="fas fa-check-square"></i> Cetak Pas Foto Terpilih' : '<i class="fas fa-check-square"></i> Cetak Terpilih');
+        });
+    }
+
+    function getPasFotoSettings() {
+        const preset = $('#pfPresetSelect').val() || '3x4';
+        const presetDims = { '2x3': [2.0, 3.0], '3x4': [3.0, 4.0], '4x6': [4.0, 6.0] };
+        let photoW = parseFloat($('#pfPhotoWidthInput').val()) || 3.0;
+        let photoH = parseFloat($('#pfPhotoHeightInput').val()) || 4.0;
+        if (presetDims[preset]) {
+            photoW = presetDims[preset][0];
+            photoH = presetDims[preset][1];
+        }
+
+        const paper = $('#pfPaperSizeSelect').val() || 'a4';
+        const orientation = $('#pfOrientationSelect').val() || 'portrait';
+        const paperMap = { a4: [21.0, 29.7], folio: [21.5, 33.0], letter: [21.59, 27.94], '4r': [10.2, 15.2] };
+        const basePaper = paper === 'custom'
+            ? [parseFloat($('#pfPaperWidthInput').val()) || 21.0, parseFloat($('#pfPaperHeightInput').val()) || 29.7]
+            : (paperMap[paper] || paperMap.a4);
+        const effW = orientation === 'landscape' ? basePaper[1] : basePaper[0];
+        const effH = orientation === 'landscape' ? basePaper[0] : basePaper[1];
+
+        const qty = Math.max(1, Math.min(60, parseInt($('#pfQtyInput').val(), 10) || 4));
+        const gapMm = Math.max(1.0, Math.min(15.0, parseFloat($('#pfGapInput').val()) || 3.0));
+        const gapCm = gapMm / 10.0;
+        const showCutLine = $('#pfShowCutLine').is(':checked');
+        const showNameLabel = $('#pfShowNameLabel').is(':checked');
+        const captionCm = showNameLabel ? 0.42 : 0.0;
+
+        const cols = Math.max(1, Math.floor((Math.max(1, effW - 0.8) + gapCm) / (photoW + gapCm)));
+        const rows = Math.max(1, Math.floor((Math.max(1, effH - 1.0) + gapCm) / (photoH + captionCm + gapCm)));
+
+        return {
+            preset: preset,
+            photoWidth: photoW,
+            photoHeight: photoH,
+            qty: qty,
+            paper: paper,
+            orientation: orientation,
+            paperWidth: basePaper[0],
+            paperHeight: basePaper[1],
+            effPaperW: effW,
+            gapMm: gapMm,
+            showCutLine: showCutLine ? 1 : 0,
+            showNameLabel: showNameLabel ? 1 : 0,
+            cols: cols,
+            rows: rows
+        };
+    }
+
+    function buildPasFotoQueryString() {
+        const s = getPasFotoSettings();
+        return $.param({
+            photo_preset: s.preset,
+            photo_width: s.photoWidth,
+            photo_height: s.photoHeight,
+            qty: s.qty,
+            paper: s.paper,
+            orientation: s.orientation,
+            paper_width: s.paperWidth,
+            paper_height: s.paperHeight,
+            gap_mm: s.gapMm,
+            show_cut_line: s.showCutLine,
+            show_name_label: s.showNameLabel
+        });
+    }
+
+    function renderPasFotoRowPreview() {
+        const s = getPasFotoSettings();
+        const list = (activeKelasId && previewDataByKelas[activeKelasId]) ? previewDataByKelas[activeKelasId] : [];
+        const total = list.length;
+        const idx = total > 0 ? Math.min(previewIndex, total - 1) : 0;
+        const item = total > 0 ? list[idx] : { nama: 'Nama Santri', fotoUrl: '' };
+
+        $('#pfPreviewCounter').text(total > 0 ? ((idx + 1) + ' / ' + total) : '0 / 0');
+        $('#pfPreviewDimText').text(s.photoWidth.toFixed(1) + ' \u00d7 ' + s.photoHeight.toFixed(1) + ' cm | ' + s.paper.toUpperCase());
+        $('#pfLayoutEstimateInfo').html(
+            'Estimasi: <strong>' + s.cols + ' kolom \u00d7 ' + s.rows + ' baris = ' + (s.cols * s.rows) + ' foto</strong> / lembar' +
+            ' <span class="text-muted">(cetak ' + s.qty + ' pcs/santri)</span>'
+        );
+
+        const paperPxW = Math.min(340, Math.max(190, Math.round(s.effPaperW * 12)));
+        const pxPerCm = (paperPxW - 16) / Math.max(1, s.effPaperW - 0.8);
+        const boxW = Math.max(20, Math.round(s.photoWidth * pxPerCm));
+        const boxH = Math.max(26, Math.round(s.photoHeight * pxPerCm));
+        const gapPx = Math.max(2, Math.round((s.gapMm / 10) * pxPerCm));
+        const borderCss = s.showCutLine ? '1px dashed #94a3b8' : '1px solid #e2e8f0';
+
+        let rowHtml = '<div style="display:inline-block;width:' + paperPxW + 'px;padding:8px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.06);">';
+        rowHtml += '<div style="font-size:10px;color:#64748b;margin-bottom:6px;text-align:left;">Ilustrasi Baris 1 (' + s.cols + ' foto muat ke samping):</div>';
+        rowHtml += '<div style="display:flex;justify-content:center;gap:' + gapPx + 'px;flex-wrap:nowrap;">';
+
+        for (let c = 0; c < s.cols; c++) {
+            const isDimmed = (c >= s.qty);
+            rowHtml += '<div style="width:' + boxW + 'px;flex:0 0 auto;opacity:' + (isDimmed ? '0.28' : '1') + ';">';
+            rowHtml += '<div style="width:' + boxW + 'px;height:' + boxH + 'px;border:' + borderCss + ';overflow:hidden;background:#f1f5f9;display:flex;align-items:center;justify-content:center;">';
+            if (item.fotoUrl) {
+                rowHtml += '<img src="' + item.fotoUrl + '" style="width:100%;height:100%;object-fit:cover;display:block;">';
+            } else {
+                rowHtml += '<span style="font-size:9px;color:#94a3b8;">Foto</span>';
+            }
+            rowHtml += '</div>';
+            if (s.showNameLabel) {
+                rowHtml += '<div style="font-size:8px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">' + $('<div>').text(item.nama || 'Santri').html() + '</div>';
+            }
+            rowHtml += '</div>';
+        }
+        rowHtml += '</div></div>';
+        $('#pfLivePreviewRow').html(rowHtml);
+    }
+
+    function updatePasFotoSettingsUI() {
+        const preset = $('#pfPresetSelect').val();
+        $('.pf-custom-photo-group').toggle(preset === 'custom');
+        const paper = $('#pfPaperSizeSelect').val();
+        $('.pf-custom-paper-group').toggle(paper === 'custom');
+
+        const s = getPasFotoSettings();
+        localStorage.setItem(pfSettingKey, JSON.stringify({
+            preset: s.preset,
+            photoWidth: s.photoWidth,
+            photoHeight: s.photoHeight,
+            qty: s.qty,
+            paper: s.paper,
+            orientation: s.orientation,
+            paperWidth: s.paperWidth,
+            paperHeight: s.paperHeight,
+            gapMm: s.gapMm,
+            showCutLine: s.showCutLine === 1,
+            showNameLabel: s.showNameLabel === 1
+        }));
+        renderPasFotoRowPreview();
+    }
+
+    (function initPasFotoSettings() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(pfSettingKey) || 'null');
+            if (saved) {
+                if (saved.preset) $('#pfPresetSelect').val(saved.preset);
+                if (saved.photoWidth) $('#pfPhotoWidthInput').val(saved.photoWidth);
+                if (saved.photoHeight) $('#pfPhotoHeightInput').val(saved.photoHeight);
+                if (saved.qty) $('#pfQtyInput').val(saved.qty);
+                if (saved.paper) $('#pfPaperSizeSelect').val(saved.paper);
+                if (saved.orientation) $('#pfOrientationSelect').val(saved.orientation);
+                if (saved.paperWidth) $('#pfPaperWidthInput').val(saved.paperWidth);
+                if (saved.paperHeight) $('#pfPaperHeightInput').val(saved.paperHeight);
+                if (saved.gapMm) $('#pfGapInput').val(saved.gapMm);
+                if (typeof saved.showCutLine === 'boolean') $('#pfShowCutLine').prop('checked', saved.showCutLine);
+                if (typeof saved.showNameLabel === 'boolean') $('#pfShowNameLabel').prop('checked', saved.showNameLabel);
+            }
+        } catch (e) {}
+        updatePasFotoSettingsUI();
+
+        if (activePrintMode === 'pasfoto') {
+            $('#tab-mode-pasfoto').tab('show');
+        }
+        syncPrintModeButtons();
+    })();
+
+    $('#printModeTabs a[data-toggle="pill"]').on('shown.bs.tab', function(e) {
+        activePrintMode = $(e.target).data('mode') || 'nameplate';
+        localStorage.setItem(printModeKey, activePrintMode);
+        syncPrintModeButtons();
+        if (activePrintMode === 'pasfoto') {
+            renderPasFotoRowPreview();
+        } else {
+            renderLivePreview();
+        }
+    });
+
+    $(document).on('input change', '.pf-setting-input', updatePasFotoSettingsUI);
+
+    $(document).on('click', '.pf-qty-quick', function() {
+        $('#pfQtyInput').val($(this).data('qty'));
+        updatePasFotoSettingsUI();
+    });
+
+    $('#pfBtnPreviewPrev').on('click', function() {
+        const list = (activeKelasId && previewDataByKelas[activeKelasId]) ? previewDataByKelas[activeKelasId] : [];
+        if (list.length === 0) return;
+        previewIndex = (previewIndex - 1 + list.length) % list.length;
+        renderPasFotoRowPreview();
+    });
+
+    $('#pfBtnPreviewNext').on('click', function() {
+        const list = (activeKelasId && previewDataByKelas[activeKelasId]) ? previewDataByKelas[activeKelasId] : [];
+        if (list.length === 0) return;
+        previewIndex = (previewIndex + 1) % list.length;
+        renderPasFotoRowPreview();
+    });
+
+    $('#btnResetPasFotoSetting').on('click', function() {
+        $('#pfPresetSelect').val('3x4');
+        $('#pfPhotoWidthInput').val('3.0');
+        $('#pfPhotoHeightInput').val('4.0');
+        $('#pfQtyInput').val('4');
+        $('#pfPaperSizeSelect').val('a4');
+        $('#pfOrientationSelect').val('portrait');
+        $('#pfPaperWidthInput').val('21.0');
+        $('#pfPaperHeightInput').val('29.7');
+        $('#pfGapInput').val('3');
+        $('#pfShowCutLine').prop('checked', true);
+        $('#pfShowNameLabel').prop('checked', false);
+        updatePasFotoSettingsUI();
+    });
+
     $(document).on('change', '.check-all-np', function() {
         const kelasId = $(this).data('kelas');
         $('.check-item-np-' + kelasId).prop('checked', $(this).is(':checked'));
@@ -575,6 +951,11 @@ if (!empty($santriPerKelas)) {
     $(document).on('click', '.btn-print-single-np', function(e) {
         e.preventDefault();
         const idSantri = $(this).data('id');
+        if (activePrintMode === 'pasfoto') {
+            const url = '<?= base_url('backend/santri/generatePDFPasFoto') ?>/' + encodeURIComponent(idSantri) + '?' + buildPasFotoQueryString();
+            window.open(url, '_blank');
+            return;
+        }
         const url = '<?= base_url('backend/santri/generatePDFNamePlate') ?>/' + encodeURIComponent(idSantri) + '?' + buildSettingsQueryString();
         window.open(url, '_blank');
     });
@@ -582,6 +963,11 @@ if (!empty($santriPerKelas)) {
     $(document).on('click', '.btn-print-all-nameplate', function() {
         const idTpq = $(this).data('tpq') || '';
         const idKelas = $(this).data('kelas') || '';
+        if (activePrintMode === 'pasfoto') {
+            const url = '<?= base_url('backend/santri/generatePDFAllPasFoto') ?>?filterIdTpq=' + encodeURIComponent(idTpq) + '&filterIdKelas=' + encodeURIComponent(idKelas) + '&' + buildPasFotoQueryString();
+            window.open(url, '_blank');
+            return;
+        }
         const url = '<?= base_url('backend/santri/generatePDFAllNamePlate') ?>?filterIdTpq=' + encodeURIComponent(idTpq) + '&filterIdKelas=' + encodeURIComponent(idKelas) + '&' + buildSettingsQueryString();
         window.open(url, '_blank');
     });
@@ -599,6 +985,24 @@ if (!empty($santriPerKelas)) {
                 title: 'Belum ada santri dipilih',
                 text: 'Centang minimal satu santri terlebih dahulu untuk dicetak.'
             });
+            return;
+        }
+
+        if (activePrintMode === 'pasfoto') {
+            const s = getPasFotoSettings();
+            $('#pfSelectedSantriIds').val(ids.join(','));
+            $('#pfSelectedPreset').val(s.preset);
+            $('#pfSelectedPhotoWidth').val(s.photoWidth);
+            $('#pfSelectedPhotoHeight').val(s.photoHeight);
+            $('#pfSelectedQty').val(s.qty);
+            $('#pfSelectedPaperSize').val(s.paper);
+            $('#pfSelectedOrientation').val(s.orientation);
+            $('#pfSelectedPaperWidth').val(s.paperWidth);
+            $('#pfSelectedPaperHeight').val(s.paperHeight);
+            $('#pfSelectedGapMm').val(s.gapMm);
+            $('#pfSelectedShowCutLine').val(s.showCutLine);
+            $('#pfSelectedShowNameLabel').val(s.showNameLabel);
+            $('#formSelectedPasFoto').submit();
             return;
         }
 
