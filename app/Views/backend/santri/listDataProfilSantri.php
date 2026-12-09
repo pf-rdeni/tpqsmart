@@ -232,13 +232,13 @@
                                         <table class="table table-hover table-profil-modern dt-responsive mb-0" id="tableSantri-<?= $kelas->IdKelas ?>">
                                             <thead>
                                                 <tr>
-                                                    <th class="text-center">No</th>
-                                                    <th class="text-center">Foto</th>
-                                                    <th>Santri</th>
-                                                    <th>Alamat &amp; Kontak</th>
-                                                    <th>Orang Tua</th>
-                                                    <th>Akademik</th>
-                                                    <th class="text-center">Aksi</th>
+                                                    <th class="text-center min-tablet">No</th>
+                                                    <th class="text-center all">Foto</th>
+                                                    <th class="all">Santri</th>
+                                                    <th class="min-tablet">Alamat &amp; Kontak</th>
+                                                    <th class="min-tablet">Orang Tua</th>
+                                                    <th class="min-tablet">Akademik</th>
+                                                    <th class="text-center all">Aksi</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -799,25 +799,40 @@
     @media (max-width: 767.98px) {
         .table-profil-modern thead th,
         .table-profil-modern tbody td {
-            padding: 8px 6px;
+            padding: 10px 6px;
             white-space: normal;
             word-break: break-word;
         }
 
+        table.dataTable.dtr-inline.collapsed > tbody > tr > td.dtr-control,
+        table.dataTable.dtr-inline.collapsed > tbody > tr > th.dtr-control {
+            padding-left: 26px !important;
+        }
+
         .santri-thumb-34,
         .santri-avatar-34 {
-            width: 32px;
-            height: 42px;
-            font-size: 11px;
+            width: 36px;
+            height: 48px;
+            font-size: 12px;
         }
 
         .santri-name-title {
-            font-size: 0.85rem;
+            font-size: 0.88rem;
+        }
+
+        .table-profil-modern tbody td:last-child {
+            width: 52px;
         }
 
         .btn-aksi-modern {
-            padding: 4px 7px;
-            font-size: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 30px;
+            padding: 0;
+            margin: 2px 0 !important;
+            font-size: 0.78rem;
         }
 
         .dataTables_wrapper .dataTables_filter input {
@@ -877,10 +892,10 @@
         <?php foreach ($dataKelasObject as $kelas): ?>
             initializeDataTableUmum("#tableSantri-<?= $kelas->IdKelas ?>", true, true, [], {
                 columnDefs: [
-                    { targets: 0, responsivePriority: 1 },
-                    { targets: 1, responsivePriority: 2, orderable: false, searchable: false },
+                    { targets: 1, responsivePriority: 1, orderable: false, searchable: false },
                     { targets: 2, responsivePriority: 1 },
-                    { targets: 6, responsivePriority: 3, orderable: false, searchable: false },
+                    { targets: 6, responsivePriority: 2, orderable: false, searchable: false },
+                    { targets: 0, responsivePriority: 10 },
                     { targets: 5, responsivePriority: 4 },
                     { targets: 3, responsivePriority: 5 },
                     { targets: 4, responsivePriority: 6 }
