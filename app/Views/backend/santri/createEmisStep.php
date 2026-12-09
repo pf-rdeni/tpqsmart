@@ -2251,13 +2251,42 @@ if (ENVIRONMENT === 'production') {
 
     @media (max-width: 767.98px) {
         #modalCropPhotoProfil .modal-dialog {
-            margin: 0.4rem;
-            max-height: calc(100vh - 0.8rem);
+            margin: 8px;
+            max-width: calc(100% - 16px);
+            height: calc(100vh - 16px);
+            height: calc(100dvh - 16px);
+            max-height: calc(100vh - 16px);
+            max-height: calc(100dvh - 16px);
+        }
+
+        #modalCropPhotoProfil .modal-content {
+            height: 100%;
+            max-height: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #modalCropPhotoProfil .modal-header,
+        #modalCropPhotoProfil .modal-footer {
+            flex: 0 0 auto;
+            background-color: #fff;
+            z-index: 10;
+        }
+
+        #modalCropPhotoProfil .modal-header {
+            background-color: #007bff;
+        }
+
+        #modalCropPhotoProfil .modal-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
         }
 
         #modalCropPhotoProfil .img-container-crop {
-            min-height: 230px !important;
-            max-height: 290px !important;
+            min-height: 210px !important;
+            max-height: 260px !important;
         }
     }
 </style>
