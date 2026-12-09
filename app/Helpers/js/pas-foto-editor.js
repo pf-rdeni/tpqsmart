@@ -19,6 +19,7 @@
     let mediapipeSegmenter = null;
     let mediapipeLoadPromise = null;
     let cachedForeground = null; // { sourceUrl, fgCanvas }
+    let cachedOrigCanvas = null; // { sourceUrl, canvas }
 
     async function getImglyRemoveBackground() {
         if (imglyRemoveBgFn) {
@@ -243,13 +244,45 @@
         return fgCanvas;
     }
 
+    async function ensureOriginalCanvas(sourceUrl) {
+        if (cachedOrigCanvas && cachedOrigCanvas.sourceUrl === sourceUrl) {
+            return cachedOrigCanvas.canvas;
+        }
+        const img = await loadImage(sourceUrl);
+        const origCanvas = imageToScaledCanvas(img);
+        cachedOrigCanvas = {
+            sourceUrl: sourceUrl,
+            canvas: origCanvas
+        };
+        return origCanvas;
+    }
+
+    async function renderOriginalWithFilters(sourceUrl, filters) {
+        const origCanvas = await ensureOriginalCanvas(sourceUrl);
+        const filtered = applyFiltersToCanvas(origCanvas, filters);
+        return filtered.toDataURL('image/jpeg', 0.95);
+    }
+
+    async function renderOriginalForegroundOnly(sourceUrl, filters, onProgress) {
+        const origCanvas = await ensureOriginalCanvas(sourceUrl);
+        const fgCanvas = await ensureForeground(sourceUrl, onProgress);
+        const adjustedFg = filters ? applyFiltersToCanvas(fgCanvas, filters) : fgCanvas;
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = origCanvas.width;
+        outCanvas.height = origCanvas.height;
+        const outCtx = outCanvas.getContext('2d');
+        outCtx.drawImage(origCanvas, 0, 0);
+        outCtx.drawImage(adjustedFg, 0, 0, outCanvas.width, outCanvas.height);
+        return outCanvas.toDataURL('image/jpeg', 0.95);
+    }
+
     async function ensureForeground(sourceUrl, onProgress) {
         if (cachedForeground && cachedForeground.sourceUrl === sourceUrl) {
             return cachedForeground.fgCanvas;
         }
 
-        const img = await loadImage(sourceUrl);
-        const origCanvas = imageToScaledCanvas(img);
+        const origCanvas = await ensureOriginalCanvas(sourceUrl);
 
         let fgCanvas;
         try {
@@ -466,6 +499,7 @@
 
     function clearCache() {
         cachedForeground = null;
+        cachedOrigCanvas = null;
     }
 
     function replaceKeepingPosition(cropper, url, onReady) {
@@ -537,6 +571,7 @@
         const state = {
             bgColor: 'original',
             edgeSoftness: 1.5,
+            foregroundOnly: false,
             brightness: 100,
             contrast: 100,
             saturate: 100,
@@ -593,9 +628,13 @@
                             '<i class="fas fa-cog"></i> Advance' +
                         '</button>' +
                     '</div>' +
-                    '<small class="text-success pf-layer-badge mb-2" style="display:none;font-size:0.75rem;">' +
-                        '<i class="fas fa-layer-group mr-1"></i>Layer Terpisah: hanya objek depan yang berubah, background tetap murni.' +
-                    '</small>' +
+                    '<div class="custom-control custom-checkbox mb-1">' +
+                        '<input type="checkbox" class="custom-control-input pf-fg-only-toggle" id="' + (containerEl.id || 'pf') + '_fgOnlyToggle">' +
+                        '<label class="custom-control-label font-weight-semibold text-dark" style="font-size:0.78rem;cursor:pointer;" for="' + (containerEl.id || 'pf') + '_fgOnlyToggle">' +
+                            'Hanya Objek Depan (Background Tetap)' +
+                        '</label>' +
+                    '</div>' +
+                    '<small class="d-block pf-layer-badge mb-2" style="font-size:0.73rem;line-height:1.3;"></small>' +
                     '<div class="mb-2">' +
                         '<div class="d-flex justify-content-between" style="font-size:0.8rem;">' +
                             '<span>Kecerahan (Brightness)</span>' +
@@ -669,6 +708,7 @@
         const $edgeWrap = $panel.find('.pf-edge-wrap');
         const $layerBadge = $panel.find('.pf-layer-badge');
         let layerRenderTimer = null;
+        let originalCanvasPreviewActive = false;
 
         function syncSliderDisplays() {
             $panel.find('.pf-bright-slider').val(state.brightness);
@@ -687,38 +727,138 @@
             $panel.find('.pf-sharp-val').text(state.sharpness + '%');
         }
 
+        function hasAdvanceFilters() {
+            return state.shadows !== 0 || state.highlights !== 0 || state.temperature !== 0 || state.sharpness !== 0;
+        }
+
+        function updateLayerBadge() {
+            if (state.foregroundOnly) {
+                $layerBadge
+                    .removeClass('text-muted')
+                    .addClass('text-success')
+                    .html('<i class="fas fa-layer-group mr-1"></i><strong>Mode Objek Depan:</strong> perubahan cahaya/warna hanya pada wajah &amp; baju, background tidak ikut berubah.');
+            } else {
+                $layerBadge
+                    .removeClass('text-success')
+                    .addClass('text-muted')
+                    .html('<i class="fas fa-image mr-1"></i><strong>Mode Seluruh Foto:</strong> perubahan cahaya/warna berlaku ke objek dan background.');
+            }
+        }
+
         function applyPreview() {
             if (!modalSelector) return;
             const $imgs = $(modalSelector + ' .cropper-canvas img, ' + modalSelector + ' .cropper-view-box img');
-            if (state.bgColor !== 'original') {
-                // Mode Layer Terpisah: filter sudah diterapkan ke layer foreground, background tetap murni
+            if (state.foregroundOnly || originalCanvasPreviewActive) {
+                // Filter sudah diterapkan langsung ke gambar canvas (tanpa CSS filter ganda)
                 $imgs.css('filter', 'none');
-                $layerBadge.show();
             } else {
                 const filterStr = 'brightness(' + state.brightness + '%) contrast(' + state.contrast + '%) saturate(' + state.saturate + '%)';
                 $imgs.css('filter', filterStr);
-                $layerBadge.hide();
             }
+            updateLayerBadge();
             const showGuide = $panel.find('.pf-guide-toggle').is(':checked');
             injectCropGuide(modalSelector, showGuide);
         }
 
         function scheduleForegroundLayerRefresh() {
-            if (state.bgColor === 'original') {
-                applyPreview();
+            const cropper = getCropper();
+            const origSrc = getOriginalSource();
+
+            if (state.foregroundOnly) {
+                clearTimeout(layerRenderTimer);
+                layerRenderTimer = setTimeout(async function() {
+                    if (!cropper || !origSrc) return;
+                    const needsAiProgress = !cachedForeground || cachedForeground.sourceUrl !== origSrc;
+                    if (needsAiProgress) {
+                        $loading.find('.pf-bg-progress-bar').css('width', '5%');
+                        $loading.find('.pf-bg-progress-pct').text('5%');
+                        $loading.find('.pf-bg-progress-text').html('<i class="fas fa-spinner fa-spin mr-1"></i> Memisahkan objek depan...');
+                        $loading.show();
+                    }
+                    try {
+                        const onProg = needsAiProgress ? function(pct, label) {
+                            $loading.find('.pf-bg-progress-bar').css('width', pct + '%');
+                            $loading.find('.pf-bg-progress-pct').text(pct + '%');
+                            $loading.find('.pf-bg-progress-text').html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + (label || 'Memproses...'));
+                        } : null;
+
+                        let newDataUrl;
+                        if (state.bgColor !== 'original') {
+                            newDataUrl = await replaceBackground(origSrc, state.bgColor, {
+                                edgeSoftness: state.edgeSoftness,
+                                filters: state,
+                                onProgress: onProg
+                            });
+                            updateCropperImageInPlace(cropper, modalSelector, newDataUrl, applyPreview);
+                        } else {
+                            newDataUrl = await renderOriginalForegroundOnly(origSrc, state, onProg);
+                            if (!originalCanvasPreviewActive) {
+                                originalCanvasPreviewActive = true;
+                                replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                            } else {
+                                updateCropperImageInPlace(cropper, modalSelector, newDataUrl, applyPreview);
+                            }
+                        }
+                    } catch (e) {
+                        console.warn('Foreground layer refresh warning:', e);
+                    } finally {
+                        if (needsAiProgress) {
+                            $loading.hide();
+                        }
+                    }
+                }, 60);
                 return;
             }
+
+            // Mode Seluruh Foto (foregroundOnly = false)
+            if (state.bgColor === 'original') {
+                const useAdvanceCanvas = hasAdvanceFilters();
+                if (!useAdvanceCanvas && !originalCanvasPreviewActive) {
+                    applyPreview();
+                    return;
+                }
+
+                clearTimeout(layerRenderTimer);
+                layerRenderTimer = setTimeout(async function() {
+                    if (!cropper || !origSrc) return;
+                    try {
+                        if (!useAdvanceCanvas && originalCanvasPreviewActive) {
+                            originalCanvasPreviewActive = false;
+                            replaceKeepingPosition(cropper, origSrc, applyPreview);
+                            return;
+                        }
+                        const newDataUrl = await renderOriginalWithFilters(origSrc, state);
+                        if (!originalCanvasPreviewActive) {
+                            originalCanvasPreviewActive = true;
+                            replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                        } else {
+                            updateCropperImageInPlace(cropper, modalSelector, newDataUrl, applyPreview);
+                        }
+                    } catch (e) {
+                        console.warn('Original filter preview warning:', e);
+                    }
+                }, 60);
+                return;
+            }
+
+            // bgColor !== 'original' dan foregroundOnly === false -> filter berlaku ke seluruh foto (termasuk background baru)
             clearTimeout(layerRenderTimer);
             layerRenderTimer = setTimeout(async function() {
-                const cropper = getCropper();
-                const origSrc = getOriginalSource();
                 if (!cropper || !origSrc) return;
                 try {
-                    const newDataUrl = await replaceBackground(origSrc, state.bgColor, {
-                        edgeSoftness: state.edgeSoftness,
-                        filters: state
+                    const baseDataUrl = await replaceBackground(origSrc, state.bgColor, {
+                        edgeSoftness: state.edgeSoftness
                     });
-                    updateCropperImageInPlace(cropper, modalSelector, newDataUrl, applyPreview);
+                    if (hasAdvanceFilters()) {
+                        const tmpImg = await loadImage(baseDataUrl);
+                        const tmpCanvas = imageToScaledCanvas(tmpImg);
+                        const filtered = applyFiltersToCanvas(tmpCanvas, state);
+                        originalCanvasPreviewActive = true;
+                        updateCropperImageInPlace(cropper, modalSelector, filtered.toDataURL('image/jpeg', 0.95), applyPreview);
+                    } else {
+                        originalCanvasPreviewActive = false;
+                        updateCropperImageInPlace(cropper, modalSelector, baseDataUrl, applyPreview);
+                    }
                 } catch (e) {
                     console.warn('Layer refresh warning:', e);
                 }
@@ -726,8 +866,10 @@
         }
 
         function reset(restoreOriginalImage) {
+            originalCanvasPreviewActive = false;
             state.bgColor = 'original';
             state.edgeSoftness = 1.5;
+            state.foregroundOnly = false;
             state.brightness = 100;
             state.contrast = 100;
             state.saturate = 100;
@@ -740,11 +882,11 @@
             $panel.find('.pf-edge-slider').val(1.5);
             $panel.find('.pf-edge-val').text('1.5 px');
             $edgeWrap.hide();
-            $layerBadge.hide();
             $loading.hide();
             $panel.find('.pf-bg-btn').removeClass('active');
             $panel.find('.pf-bg-btn[data-bg="original"]').addClass('active');
             $panel.find('.pf-guide-toggle').prop('checked', false);
+            $panel.find('.pf-fg-only-toggle').prop('checked', false);
 
             const cropper = getCropper();
             const origSrc = getOriginalSource();
@@ -763,7 +905,18 @@
             if (bgColor === 'original') {
                 state.bgColor = 'original';
                 $edgeWrap.hide();
-                replaceKeepingPosition(cropper, origSrc, applyPreview);
+                if (state.foregroundOnly) {
+                    originalCanvasPreviewActive = true;
+                    const newDataUrl = await renderOriginalForegroundOnly(origSrc, state);
+                    replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                } else if (hasAdvanceFilters()) {
+                    originalCanvasPreviewActive = true;
+                    const newDataUrl = await renderOriginalWithFilters(origSrc, state);
+                    replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                } else {
+                    originalCanvasPreviewActive = false;
+                    replaceKeepingPosition(cropper, origSrc, applyPreview);
+                }
                 return;
             }
 
@@ -774,16 +927,21 @@
             $panel.find('.pf-bg-btn, .pf-custom-bg').prop('disabled', true);
 
             try {
+                // Otomatis aktifkan mode Objek Depan saat ganti background agar warna background baru tetap murni
+                state.foregroundOnly = true;
+                $panel.find('.pf-fg-only-toggle').prop('checked', true);
+
                 const newDataUrl = await replaceBackground(origSrc, bgColor, {
                     edgeSoftness: state.edgeSoftness,
-                    filters: state,
+                    filters: state.foregroundOnly ? state : null,
                     onProgress: function(pct, label) {
                         $loading.find('.pf-bg-progress-bar').css('width', pct + '%');
                         $loading.find('.pf-bg-progress-pct').text(pct + '%');
                         $loading.find('.pf-bg-progress-text').html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + (label || 'Memproses...'));
                     }
                 });
-                const wasOriginal = (state.bgColor === 'original');
+                const wasOriginal = (state.bgColor === 'original' && !originalCanvasPreviewActive);
+                originalCanvasPreviewActive = false;
                 state.bgColor = bgColor;
                 $edgeWrap.show();
                 if (wasOriginal) {
@@ -898,6 +1056,11 @@
             scheduleForegroundLayerRefresh();
         });
 
+        $panel.find('.pf-fg-only-toggle').on('change', function() {
+            state.foregroundOnly = $(this).is(':checked');
+            scheduleForegroundLayerRefresh();
+        });
+
         $panel.find('.pf-guide-toggle').on('change', function() {
             injectCropGuide(modalSelector, $(this).is(':checked'));
         });
@@ -911,8 +1074,8 @@
             applyPreview: applyPreview,
             getFilters: function() { return Object.assign({}, state); },
             applyToCanvas: function(rawCanvas) {
-                // Jika mode layer terpisah aktif, filter sudah diterapkan hanya ke objek depan
-                if (state.bgColor !== 'original') {
+                // Jika mode Objek Depan aktif atau preview canvas Advance aktif, filter sudah diterapkan ke gambar
+                if (state.foregroundOnly || originalCanvasPreviewActive) {
                     return rawCanvas;
                 }
                 return applyFiltersToCanvas(rawCanvas, state);
