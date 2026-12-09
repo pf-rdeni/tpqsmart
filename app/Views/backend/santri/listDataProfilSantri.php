@@ -880,10 +880,8 @@
         overflow: visible;
     }
 
-    @media (hover: none) {
-        #santriPhotoHoverPreview {
-            display: none !important;
-        }
+    .santri-photo-cell {
+        touch-action: manipulation;
     }
 </style>
 <script>
@@ -1661,24 +1659,45 @@
         $('#btnCropPhotoProfilUpdate').prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Simpan Foto');
     });
 
-    // Hover preview gambar besar (rasio 3x4) saat mouseover di kolom Foto
+    // Hover / Tap preview gambar besar (rasio 3x4) di kolom Foto
     const $photoHoverPreview = $(
         '<div id="santriPhotoHoverPreview" style="display:none; position:fixed; z-index:9999; pointer-events:none; background:#fff; padding:6px; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.22); border:1px solid #dee2e6; text-align:center;">' +
             '<img id="santriHoverImg" src="" alt="" style="display:none; width:150px; height:200px; object-fit:cover; border-radius:6px;">' +
             '<div id="santriHoverAvatar" style="display:none; width:150px; height:200px; border-radius:6px; color:#fff; font-weight:700; font-size:48px; align-items:center; justify-content:center;"></div>' +
             '<div id="santriHoverNama" style="margin-top:5px; font-size:12px; font-weight:600; color:#333; max-width:150px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>' +
+            '<div id="santriHoverHint" style="display:none; margin-top:2px; font-size:10px; color:#64748b;">Tap 2x untuk edit</div>' +
         '</div>'
     ).appendTo('body');
 
-    function positionPhotoHoverPreview(e) {
+    function populatePhotoHoverPreview($el, showTouchHint) {
+        const photoUrl = $el.data('photo-url') || '';
+        const nama = $el.data('nama') || '-';
+        const initials = $el.data('initials') || 'SN';
+        const bg = $el.data('bg') || '#007bff';
+
+        $('#santriHoverNama').text(nama);
+        $('#santriHoverHint').toggle(!!showTouchHint);
+        if (photoUrl) {
+            $('#santriHoverImg').attr('src', photoUrl).show();
+            $('#santriHoverAvatar').hide();
+        } else {
+            $('#santriHoverImg').hide().attr('src', '');
+            $('#santriHoverAvatar').text(initials).css('background-color', bg).css('display', 'flex');
+        }
+    }
+
+    function positionPhotoHoverPreview(clientX, clientY) {
         const offset = 16;
         const previewW = $photoHoverPreview.outerWidth() || 164;
-        const previewH = $photoHoverPreview.outerHeight() || 235;
-        let left = e.clientX + offset;
-        let top = e.clientY - Math.round(previewH / 2);
+        const previewH = $photoHoverPreview.outerHeight() || 245;
+        let left = clientX + offset;
+        let top = clientY - Math.round(previewH / 2);
 
         if (left + previewW > window.innerWidth - 10) {
-            left = e.clientX - previewW - offset;
+            left = clientX - previewW - offset;
+        }
+        if (left < 10) {
+            left = Math.max(10, Math.round((window.innerWidth - previewW) / 2));
         }
         if (top < 10) {
             top = 10;
@@ -1689,28 +1708,67 @@
         $photoHoverPreview.css({ left: left + 'px', top: top + 'px' });
     }
 
+    let lastTouchEndAt = 0;
+    let touchStartPos = null;
+    let lastPhotoTapAt = 0;
+    let lastPhotoTapEl = null;
+    let singleTapPreviewTimer = null;
+
     $(document).on('mouseenter', '.santri-photo-cell', function(e) {
-        const $el = $(this);
-        const photoUrl = $el.data('photo-url') || '';
-        const nama = $el.data('nama') || '-';
-        const initials = $el.data('initials') || 'SN';
-        const bg = $el.data('bg') || '#007bff';
-
-        $('#santriHoverNama').text(nama);
-        if (photoUrl) {
-            $('#santriHoverImg').attr('src', photoUrl).show();
-            $('#santriHoverAvatar').hide();
-        } else {
-            $('#santriHoverImg').hide().attr('src', '');
-            $('#santriHoverAvatar').text(initials).css('background-color', bg).css('display', 'flex');
-        }
-
+        if (Date.now() - lastTouchEndAt < 650) return;
+        populatePhotoHoverPreview($(this), false);
         $photoHoverPreview.show();
-        positionPhotoHoverPreview(e);
+        positionPhotoHoverPreview(e.clientX, e.clientY);
     }).on('mousemove', '.santri-photo-cell', function(e) {
-        positionPhotoHoverPreview(e);
+        if (Date.now() - lastTouchEndAt < 650) return;
+        positionPhotoHoverPreview(e.clientX, e.clientY);
     }).on('mouseleave mousedown', '.santri-photo-cell', function() {
         $photoHoverPreview.hide();
+    });
+
+    $(document).on('touchstart', '.santri-photo-cell', function(e) {
+        const t = e.originalEvent.touches && e.originalEvent.touches[0];
+        touchStartPos = t ? { x: t.clientX, y: t.clientY } : null;
+    }).on('touchend', '.santri-photo-cell', function(e) {
+        lastTouchEndAt = Date.now();
+        const t = e.originalEvent.changedTouches && e.originalEvent.changedTouches[0];
+        if (touchStartPos && t) {
+            const dx = Math.abs(t.clientX - touchStartPos.x);
+            const dy = Math.abs(t.clientY - touchStartPos.y);
+            if (dx > 12 || dy > 12) return; // Abaikan jika gesture scroll
+        }
+
+        e.preventDefault();
+        const self = this;
+        const now = Date.now();
+
+        if (lastPhotoTapEl === self && (now - lastPhotoTapAt) < 280) {
+            // Tap dua kali -> buka modal edit foto
+            clearTimeout(singleTapPreviewTimer);
+            lastPhotoTapAt = 0;
+            lastPhotoTapEl = null;
+            $photoHoverPreview.hide();
+            openEditFotoModal(self);
+            return;
+        }
+
+        lastPhotoTapAt = now;
+        lastPhotoTapEl = self;
+        clearTimeout(singleTapPreviewTimer);
+        const tapX = t ? t.clientX : Math.round(window.innerWidth / 2);
+        const tapY = t ? t.clientY : Math.round(window.innerHeight / 2);
+
+        singleTapPreviewTimer = setTimeout(function() {
+            populatePhotoHoverPreview($(self), true);
+            $photoHoverPreview.show();
+            positionPhotoHoverPreview(tapX, tapY);
+        }, 260);
+    });
+
+    $(document).on('touchstart scroll', function(e) {
+        if (!$(e.target).closest('.santri-photo-cell').length) {
+            $photoHoverPreview.hide();
+        }
     });
 </script>
 <?= $this->endSection(); ?>
