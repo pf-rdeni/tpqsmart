@@ -6,11 +6,7 @@
     <title>Cetak Pas Foto Santri</title>
     <style>
         <?php
-        $photoW = isset($photoWidth) ? (float) $photoWidth : 3.0;
-        $photoH = isset($photoHeight) ? (float) $photoHeight : 4.0;
         $gapCm = isset($gapCm) ? (float) $gapCm : 0.3;
-        $cols = isset($colsPerPage) ? max(1, (int) $colsPerPage) : 5;
-        $rows = isset($rowsPerPage) ? max(1, (int) $rowsPerPage) : 5;
         $showCut = !empty($showCutLine);
         $showName = !empty($showNameLabel);
         $labelHeightCm = $showName ? 0.38 : 0.0;
@@ -26,12 +22,12 @@
             color: #1e293b;
         }
 
-        .page-wrap {
-            page-break-after: always;
+        .group-wrap {
+            margin-bottom: <?= number_format($gapCm, 2, '.', '') ?>cm;
         }
 
-        .page-wrap:last-child {
-            page-break-after: auto;
+        .group-wrap:last-child {
+            margin-bottom: 0;
         }
 
         table.pasfoto-grid {
@@ -40,17 +36,18 @@
             margin: 0 auto;
         }
 
+        table.pasfoto-grid tr {
+            page-break-inside: avoid;
+        }
+
         table.pasfoto-grid td.pasfoto-cell {
             padding: 0;
             margin: 0;
             vertical-align: top;
             text-align: center;
-            width: <?= number_format($photoW, 2, '.', '') ?>cm;
         }
 
         .pasfoto-box {
-            width: <?= number_format($photoW, 2, '.', '') ?>cm;
-            height: <?= number_format($photoH, 2, '.', '') ?>cm;
             overflow: hidden;
             box-sizing: border-box;
             <?php if ($showCut): ?>
@@ -62,15 +59,11 @@
         }
 
         .pasfoto-box img {
-            width: <?= number_format($photoW, 2, '.', '') ?>cm;
-            height: <?= number_format($photoH, 2, '.', '') ?>cm;
             object-fit: cover;
             display: block;
         }
 
         .pasfoto-empty {
-            width: <?= number_format($photoW, 2, '.', '') ?>cm;
-            height: <?= number_format($photoH, 2, '.', '') ?>cm;
             display: table;
             background-color: #f1f5f9;
             color: #64748b;
@@ -85,7 +78,6 @@
         }
 
         .pasfoto-caption {
-            width: <?= number_format($photoW, 2, '.', '') ?>cm;
             height: <?= number_format($labelHeightCm, 2, '.', '') ?>cm;
             line-height: <?= number_format($labelHeightCm, 2, '.', '') ?>cm;
             font-size: 6.5pt;
@@ -99,36 +91,37 @@
 </head>
 
 <body>
-    <?php
-    $perPage = max(1, $cols * $rows);
-    $pages = array_chunk($items ?? [], $perPage);
-    ?>
-    <?php foreach ($pages as $pageItems): ?>
-        <div class="page-wrap">
+    <?php foreach ($sizeGroups ?? [] as $group): ?>
+        <?php
+        $w = number_format((float) ($group['w'] ?? 3.0), 2, '.', '');
+        $h = number_format((float) ($group['h'] ?? 4.0), 2, '.', '');
+        $cols = max(1, (int) ($group['cols'] ?? 5));
+        $pageRows = array_chunk($group['items'] ?? [], $cols);
+        ?>
+        <div class="group-wrap">
             <table class="pasfoto-grid">
-                <?php $pageRows = array_chunk($pageItems, $cols); ?>
                 <?php foreach ($pageRows as $rowItems): ?>
                     <tr>
                         <?php foreach ($rowItems as $item): ?>
-                            <td class="pasfoto-cell">
-                                <div class="pasfoto-box">
+                            <td class="pasfoto-cell" style="width: <?= $w ?>cm;">
+                                <div class="pasfoto-box" style="width: <?= $w ?>cm; height: <?= $h ?>cm;">
                                     <?php if (!empty($item['fotoBase64'])): ?>
-                                        <img src="<?= $item['fotoBase64'] ?>" alt="Pas Foto">
+                                        <img src="<?= $item['fotoBase64'] ?>" alt="Pas Foto" style="width: <?= $w ?>cm; height: <?= $h ?>cm;">
                                     <?php else: ?>
-                                        <div class="pasfoto-empty">
+                                        <div class="pasfoto-empty" style="width: <?= $w ?>cm; height: <?= $h ?>cm;">
                                             <div class="pasfoto-empty-inner">Belum ada foto</div>
                                         </div>
                                     <?php endif; ?>
                                 </div>
                                 <?php if ($showName): ?>
-                                    <div class="pasfoto-caption">
+                                    <div class="pasfoto-caption" style="width: <?= $w ?>cm;">
                                         <?= esc(ucwords(strtolower((string) ($item['namaSantri'] ?? '-')))) ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
                         <?php endforeach; ?>
                         <?php for ($e = count($rowItems); $e < $cols; $e++): ?>
-                            <td class="pasfoto-cell"></td>
+                            <td class="pasfoto-cell" style="width: <?= $w ?>cm;"></td>
                         <?php endfor; ?>
                     </tr>
                 <?php endforeach; ?>

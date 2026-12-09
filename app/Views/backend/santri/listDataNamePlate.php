@@ -168,16 +168,16 @@ if (!empty($santriPerKelas)) {
                     <div class="row align-items-center">
                         <div class="col-lg-7">
                             <div class="row">
-                                <div class="col-md-4 col-sm-6 mb-2">
-                                    <label for="pfPresetSelect" class="mb-1 text-xs font-weight-bold">Ukuran Pas Foto</label>
-                                    <select id="pfPresetSelect" class="form-control form-control-sm pf-setting-input">
+                                <div class="col-md-6 col-sm-12 mb-2">
+                                    <label for="pfPresetSelect" class="mb-1 text-xs font-weight-bold">Ukuran Pas Foto (Multi-Select)</label>
+                                    <select id="pfPresetSelect" class="form-control form-control-sm select2 pf-setting-input" multiple="multiple" data-placeholder="Pilih ukuran (bisa lebih dari satu)" style="width: 100%;">
                                         <option value="2x3">2 &times; 3 cm (2.0 &times; 3.0)</option>
                                         <option value="3x4" selected>3 &times; 4 cm (3.0 &times; 4.0)</option>
                                         <option value="4x6">4 &times; 6 cm (4.0 &times; 6.0)</option>
                                         <option value="custom">Custom (cm)</option>
                                     </select>
                                 </div>
-                                <div class="col-md-4 col-sm-6 mb-2">
+                                <div class="col-md-3 col-sm-6 mb-2">
                                     <label for="pfPaperSizeSelect" class="mb-1 text-xs font-weight-bold">Ukuran Kertas</label>
                                     <select id="pfPaperSizeSelect" class="form-control form-control-sm pf-setting-input">
                                         <option value="a4" selected>A4 (21 &times; 29.7)</option>
@@ -187,7 +187,7 @@ if (!empty($santriPerKelas)) {
                                         <option value="custom">Custom (cm)</option>
                                     </select>
                                 </div>
-                                <div class="col-md-4 col-sm-6 mb-2">
+                                <div class="col-md-3 col-sm-6 mb-2">
                                     <label for="pfOrientationSelect" class="mb-1 text-xs font-weight-bold">Orientasi</label>
                                     <select id="pfOrientationSelect" class="form-control form-control-sm pf-setting-input">
                                         <option value="portrait" selected>Portrait</option>
@@ -427,7 +427,7 @@ if (!empty($santriPerKelas)) {
 <form id="formSelectedPasFoto" action="<?= base_url('backend/santri/generatePDFSelectedPasFoto') ?>" method="POST" target="_blank" style="display: none;">
     <?= csrf_field() ?>
     <input type="hidden" name="santri_ids" id="pfSelectedSantriIds">
-    <input type="hidden" name="photo_preset" id="pfSelectedPreset" value="3x4">
+    <input type="hidden" name="photo_presets" id="pfSelectedPreset" value="3x4">
     <input type="hidden" name="photo_width" id="pfSelectedPhotoWidth" value="3.0">
     <input type="hidden" name="photo_height" id="pfSelectedPhotoHeight" value="4.0">
     <input type="hidden" name="qty" id="pfSelectedQty" value="4">
@@ -741,14 +741,13 @@ if (!empty($santriPerKelas)) {
     }
 
     function getPasFotoSettings() {
-        const preset = $('#pfPresetSelect').val() || '3x4';
-        const presetDims = { '2x3': [2.0, 3.0], '3x4': [3.0, 4.0], '4x6': [4.0, 6.0] };
-        let photoW = parseFloat($('#pfPhotoWidthInput').val()) || 3.0;
-        let photoH = parseFloat($('#pfPhotoHeightInput').val()) || 4.0;
-        if (presetDims[preset]) {
-            photoW = presetDims[preset][0];
-            photoH = presetDims[preset][1];
+        let presets = $('#pfPresetSelect').val();
+        if (!Array.isArray(presets) || presets.length === 0) {
+            presets = ['3x4'];
         }
+        const presetDims = { '2x3': [2.0, 3.0], '3x4': [3.0, 4.0], '4x6': [4.0, 6.0] };
+        const customW = Math.max(1.5, Math.min(15.0, parseFloat($('#pfPhotoWidthInput').val()) || 3.0));
+        const customH = Math.max(2.0, Math.min(20.0, parseFloat($('#pfPhotoHeightInput').val()) || 4.0));
 
         const paper = $('#pfPaperSizeSelect').val() || 'a4';
         const orientation = $('#pfOrientationSelect').val() || 'portrait';
@@ -766,13 +765,21 @@ if (!empty($santriPerKelas)) {
         const showNameLabel = $('#pfShowNameLabel').is(':checked');
         const captionCm = showNameLabel ? 0.42 : 0.0;
 
-        const cols = Math.max(1, Math.floor((Math.max(1, effW - 0.8) + gapCm) / (photoW + gapCm)));
-        const rows = Math.max(1, Math.floor((Math.max(1, effH - 1.0) + gapCm) / (photoH + captionCm + gapCm)));
+        const sizeList = presets.map(function(key) {
+            const dims = presetDims[key] || [customW, customH];
+            const w = dims[0];
+            const h = dims[1];
+            const cols = Math.max(1, Math.floor((Math.max(1, effW - 0.8) + gapCm) / (w + gapCm)));
+            const rows = Math.max(1, Math.floor((Math.max(1, effH - 1.0) + gapCm) / (h + captionCm + gapCm)));
+            return { key: key, w: w, h: h, cols: cols, rows: rows };
+        });
 
         return {
-            preset: preset,
-            photoWidth: photoW,
-            photoHeight: photoH,
+            presets: presets,
+            presetsStr: presets.join(','),
+            sizeList: sizeList,
+            photoWidth: customW,
+            photoHeight: customH,
             qty: qty,
             paper: paper,
             orientation: orientation,
@@ -781,16 +788,14 @@ if (!empty($santriPerKelas)) {
             effPaperW: effW,
             gapMm: gapMm,
             showCutLine: showCutLine ? 1 : 0,
-            showNameLabel: showNameLabel ? 1 : 0,
-            cols: cols,
-            rows: rows
+            showNameLabel: showNameLabel ? 1 : 0
         };
     }
 
     function buildPasFotoQueryString() {
         const s = getPasFotoSettings();
         return $.param({
-            photo_preset: s.preset,
+            photo_presets: s.presetsStr,
             photo_width: s.photoWidth,
             photo_height: s.photoHeight,
             qty: s.qty,
@@ -812,51 +817,65 @@ if (!empty($santriPerKelas)) {
         const item = total > 0 ? list[idx] : { nama: 'Nama Santri', fotoUrl: '' };
 
         $('#pfPreviewCounter').text(total > 0 ? ((idx + 1) + ' / ' + total) : '0 / 0');
-        $('#pfPreviewDimText').text(s.photoWidth.toFixed(1) + ' \u00d7 ' + s.photoHeight.toFixed(1) + ' cm | ' + s.paper.toUpperCase());
-        $('#pfLayoutEstimateInfo').html(
-            'Estimasi: <strong>' + s.cols + ' kolom \u00d7 ' + s.rows + ' baris = ' + (s.cols * s.rows) + ' foto</strong> / lembar' +
-            ' <span class="text-muted">(cetak ' + s.qty + ' pcs/santri)</span>'
-        );
+        const dimLabels = s.sizeList.map(function(sz) { return sz.w.toFixed(1) + '\u00d7' + sz.h.toFixed(1); }).join(', ');
+        $('#pfPreviewDimText').text(dimLabels + ' cm | ' + s.paper.toUpperCase());
+
+        if (s.sizeList.length === 1) {
+            const sz0 = s.sizeList[0];
+            $('#pfLayoutEstimateInfo').html(
+                'Estimasi: <strong>' + sz0.cols + ' kolom \u00d7 ' + sz0.rows + ' baris = ' + (sz0.cols * sz0.rows) + ' foto</strong> / lembar' +
+                ' <span class="text-muted">(cetak ' + s.qty + ' pcs/santri)</span>'
+            );
+        } else {
+            $('#pfLayoutEstimateInfo').html(
+                'Multi-Ukuran: <strong>' + dimLabels + ' cm</strong>' +
+                ' <span class="text-muted">(' + s.qty + ' pcs/ukuran/santri)</span>'
+            );
+        }
 
         const paperPxW = Math.min(340, Math.max(190, Math.round(s.effPaperW * 12)));
         const pxPerCm = (paperPxW - 16) / Math.max(1, s.effPaperW - 0.8);
-        const boxW = Math.max(20, Math.round(s.photoWidth * pxPerCm));
-        const boxH = Math.max(26, Math.round(s.photoHeight * pxPerCm));
         const gapPx = Math.max(2, Math.round((s.gapMm / 10) * pxPerCm));
         const borderCss = s.showCutLine ? '1px dashed #94a3b8' : '1px solid #e2e8f0';
 
         let rowHtml = '<div style="display:inline-block;width:' + paperPxW + 'px;padding:8px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.06);">';
-        rowHtml += '<div style="font-size:10px;color:#64748b;margin-bottom:6px;text-align:left;">Ilustrasi Baris 1 (' + s.cols + ' foto muat ke samping):</div>';
-        rowHtml += '<div style="display:flex;justify-content:center;gap:' + gapPx + 'px;flex-wrap:nowrap;">';
+        s.sizeList.forEach(function(sz, gIdx) {
+            const boxW = Math.max(18, Math.round(sz.w * pxPerCm));
+            const boxH = Math.max(24, Math.round(sz.h * pxPerCm));
+            rowHtml += '<div style="' + (gIdx > 0 ? 'margin-top:8px;padding-top:6px;border-top:1px dotted #e2e8f0;' : '') + '">';
+            rowHtml += '<div style="font-size:10px;color:#64748b;margin-bottom:5px;text-align:left;">Ukuran <strong>' + sz.w.toFixed(1) + '\u00d7' + sz.h.toFixed(1) + ' cm</strong> (' + sz.cols + ' foto/baris):</div>';
+            rowHtml += '<div style="display:flex;justify-content:center;gap:' + gapPx + 'px;flex-wrap:nowrap;">';
 
-        for (let c = 0; c < s.cols; c++) {
-            const isDimmed = (c >= s.qty);
-            rowHtml += '<div style="width:' + boxW + 'px;flex:0 0 auto;opacity:' + (isDimmed ? '0.28' : '1') + ';">';
-            rowHtml += '<div style="width:' + boxW + 'px;height:' + boxH + 'px;border:' + borderCss + ';overflow:hidden;background:#f1f5f9;display:flex;align-items:center;justify-content:center;">';
-            if (item.fotoUrl) {
-                rowHtml += '<img src="' + item.fotoUrl + '" style="width:100%;height:100%;object-fit:cover;display:block;">';
-            } else {
-                rowHtml += '<span style="font-size:9px;color:#94a3b8;">Foto</span>';
+            for (let c = 0; c < sz.cols; c++) {
+                const isDimmed = (c >= s.qty);
+                rowHtml += '<div style="width:' + boxW + 'px;flex:0 0 auto;opacity:' + (isDimmed ? '0.28' : '1') + ';">';
+                rowHtml += '<div style="width:' + boxW + 'px;height:' + boxH + 'px;border:' + borderCss + ';overflow:hidden;background:#f1f5f9;display:flex;align-items:center;justify-content:center;">';
+                if (item.fotoUrl) {
+                    rowHtml += '<img src="' + item.fotoUrl + '" style="width:100%;height:100%;object-fit:cover;display:block;">';
+                } else {
+                    rowHtml += '<span style="font-size:9px;color:#94a3b8;">Foto</span>';
+                }
+                rowHtml += '</div>';
+                if (s.showNameLabel) {
+                    rowHtml += '<div style="font-size:8px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">' + $('<div>').text(item.nama || 'Santri').html() + '</div>';
+                }
+                rowHtml += '</div>';
             }
-            rowHtml += '</div>';
-            if (s.showNameLabel) {
-                rowHtml += '<div style="font-size:8px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">' + $('<div>').text(item.nama || 'Santri').html() + '</div>';
-            }
-            rowHtml += '</div>';
-        }
-        rowHtml += '</div></div>';
+            rowHtml += '</div></div>';
+        });
+        rowHtml += '</div>';
         $('#pfLivePreviewRow').html(rowHtml);
     }
 
     function updatePasFotoSettingsUI() {
-        const preset = $('#pfPresetSelect').val();
-        $('.pf-custom-photo-group').toggle(preset === 'custom');
+        const presets = $('#pfPresetSelect').val() || [];
+        $('.pf-custom-photo-group').toggle(Array.isArray(presets) && presets.indexOf('custom') !== -1);
         const paper = $('#pfPaperSizeSelect').val();
         $('.pf-custom-paper-group').toggle(paper === 'custom');
 
         const s = getPasFotoSettings();
         localStorage.setItem(pfSettingKey, JSON.stringify({
-            preset: s.preset,
+            presets: s.presets,
             photoWidth: s.photoWidth,
             photoHeight: s.photoHeight,
             qty: s.qty,
@@ -872,10 +891,22 @@ if (!empty($santriPerKelas)) {
     }
 
     (function initPasFotoSettings() {
+        if ($.fn.select2) {
+            $('#pfPresetSelect').select2({
+                theme: 'bootstrap4',
+                width: '100%',
+                closeOnSelect: false,
+                placeholder: 'Pilih ukuran (bisa lebih dari satu)'
+            });
+        }
         try {
             const saved = JSON.parse(localStorage.getItem(pfSettingKey) || 'null');
             if (saved) {
-                if (saved.preset) $('#pfPresetSelect').val(saved.preset);
+                if (Array.isArray(saved.presets) && saved.presets.length > 0) {
+                    $('#pfPresetSelect').val(saved.presets).trigger('change.select2');
+                } else if (saved.preset) {
+                    $('#pfPresetSelect').val([saved.preset]).trigger('change.select2');
+                }
                 if (saved.photoWidth) $('#pfPhotoWidthInput').val(saved.photoWidth);
                 if (saved.photoHeight) $('#pfPhotoHeightInput').val(saved.photoHeight);
                 if (saved.qty) $('#pfQtyInput').val(saved.qty);
@@ -929,7 +960,7 @@ if (!empty($santriPerKelas)) {
     });
 
     $('#btnResetPasFotoSetting').on('click', function() {
-        $('#pfPresetSelect').val('3x4');
+        $('#pfPresetSelect').val(['3x4']).trigger('change.select2');
         $('#pfPhotoWidthInput').val('3.0');
         $('#pfPhotoHeightInput').val('4.0');
         $('#pfQtyInput').val('4');
@@ -991,7 +1022,7 @@ if (!empty($santriPerKelas)) {
         if (activePrintMode === 'pasfoto') {
             const s = getPasFotoSettings();
             $('#pfSelectedSantriIds').val(ids.join(','));
-            $('#pfSelectedPreset').val(s.preset);
+            $('#pfSelectedPreset').val(s.presetsStr);
             $('#pfSelectedPhotoWidth').val(s.photoWidth);
             $('#pfSelectedPhotoHeight').val(s.photoHeight);
             $('#pfSelectedQty').val(s.qty);

@@ -4145,18 +4145,38 @@ class Santri extends BaseController
         $paperWidth = max(8.0, min(50.0, (float) ($this->request->getVar('paper_width') ?? 21.0)));
         $paperHeight = max(8.0, min(50.0, (float) ($this->request->getVar('paper_height') ?? 29.7)));
 
-        $preset = strtolower((string) ($this->request->getVar('photo_preset') ?? '3x4'));
         $presetDims = [
             '2x3' => [2.0, 3.0],
             '3x4' => [3.0, 4.0],
             '4x6' => [4.0, 6.0],
         ];
-        if (isset($presetDims[$preset])) {
-            [$photoW, $photoH] = $presetDims[$preset];
-        } else {
-            $preset = 'custom';
-            $photoW = max(1.5, min(15.0, (float) ($this->request->getVar('photo_width') ?? 3.0)));
-            $photoH = max(2.0, min(20.0, (float) ($this->request->getVar('photo_height') ?? 4.0)));
+        $customW = max(1.5, min(15.0, (float) ($this->request->getVar('photo_width') ?? 3.0)));
+        $customH = max(2.0, min(20.0, (float) ($this->request->getVar('photo_height') ?? 4.0)));
+
+        $rawPresets = $this->request->getVar('photo_presets') ?? $this->request->getVar('photo_preset') ?? '3x4';
+        if (is_string($rawPresets)) {
+            $rawPresets = array_filter(array_map('trim', explode(',', $rawPresets)));
+        } elseif (!is_array($rawPresets)) {
+            $rawPresets = ['3x4'];
+        }
+
+        $sizeList = [];
+        $seenKeys = [];
+        foreach ($rawPresets as $p) {
+            $key = strtolower((string) $p);
+            if ($key === '' || isset($seenKeys[$key])) {
+                continue;
+            }
+            $seenKeys[$key] = true;
+            if (isset($presetDims[$key])) {
+                [$w, $h] = $presetDims[$key];
+                $sizeList[] = ['key' => $key, 'w' => $w, 'h' => $h];
+            } elseif ($key === 'custom') {
+                $sizeList[] = ['key' => 'custom', 'w' => round($customW, 2), 'h' => round($customH, 2)];
+            }
+        }
+        if (empty($sizeList)) {
+            $sizeList[] = ['key' => '3x4', 'w' => 3.0, 'h' => 4.0];
         }
 
         $qty = max(1, min(60, (int) ($this->request->getVar('qty') ?? 4)));
@@ -4169,9 +4189,8 @@ class Santri extends BaseController
             'orientation' => $orientation,
             'paper_width' => $paperWidth,
             'paper_height' => $paperHeight,
-            'photo_preset' => $preset,
-            'photo_width' => round($photoW, 2),
-            'photo_height' => round($photoH, 2),
+            'photo_preset' => implode('_', array_column($sizeList, 'key')),
+            'size_list' => $sizeList,
             'qty' => $qty,
             'gap_mm' => round($gapMm, 1),
             'show_cut_line' => $showCutLine,
@@ -4194,18 +4213,17 @@ class Santri extends BaseController
     }
 
     /**
-     * Render daftar item Pas Foto ke PDF Dompdf resolusi tinggi (300 DPI).
+     * Render daftar item Pas Foto (mendukung multi-ukuran sekaligus) ke PDF Dompdf resolusi tinggi (300 DPI).
      */
-    private function renderPasFotoPdf(array $items, string $filename, array $printOptions = [])
+    private function renderPasFotoPdf(array $rawItems, string $filename, array $printOptions = [])
     {
         $paper = $printOptions['paper'] ?? 'a4';
         $orientation = $printOptions['orientation'] ?? 'portrait';
-        $photoW = (float) ($printOptions['photo_width'] ?? 3.0);
-        $photoH = (float) ($printOptions['photo_height'] ?? 4.0);
+        $sizeList = $printOptions['size_list'] ?? [['key' => '3x4', 'w' => 3.0, 'h' => 4.0]];
+        $qty = max(1, (int) ($printOptions['qty'] ?? 4));
         $gapCm = ((float) ($printOptions['gap_mm'] ?? 3.0)) / 10.0;
         $showCutLine = !empty($printOptions['show_cut_line']);
         $showNameLabel = !empty($printOptions['show_name_label']);
-        $captionCm = $showNameLabel ? 0.42 : 0.0;
 
         $paperSizesCm = [
             'a4' => [21.0, 29.7],
@@ -4219,21 +4237,25 @@ class Santri extends BaseController
         ];
         [$baseW, $baseH] = $paperSizesCm[$paper] ?? $paperSizesCm['a4'];
         $effectiveW = ($orientation === 'landscape') ? $baseH : $baseW;
-        $effectiveH = ($orientation === 'landscape') ? $baseW : $baseH;
-
         $printableW = max(1.0, $effectiveW - 0.8);
-        $printableH = max(1.0, $effectiveH - 1.0);
 
-        $colsPerPage = max(1, (int) floor(($printableW + $gapCm) / ($photoW + $gapCm)));
-        $rowsPerPage = max(1, (int) floor(($printableH + $gapCm) / ($photoH + $captionCm + $gapCm)));
+        $expandedItems = $this->expandPasFotoItems($rawItems, $qty);
+        $sizeGroups = [];
+        foreach ($sizeList as $sz) {
+            $w = (float) ($sz['w'] ?? 3.0);
+            $h = (float) ($sz['h'] ?? 4.0);
+            $cols = max(1, (int) floor(($printableW + $gapCm) / ($w + $gapCm)));
+            $sizeGroups[] = [
+                'w' => $w,
+                'h' => $h,
+                'cols' => $cols,
+                'items' => $expandedItems,
+            ];
+        }
 
         $html = view('backend/santri/pdftemplatepasfoto', [
-            'items' => $items,
-            'photoWidth' => $photoW,
-            'photoHeight' => $photoH,
+            'sizeGroups' => $sizeGroups,
             'gapCm' => $gapCm,
-            'colsPerPage' => $colsPerPage,
-            'rowsPerPage' => $rowsPerPage,
             'showCutLine' => $showCutLine,
             'showNameLabel' => $showNameLabel,
         ]);
@@ -4261,7 +4283,7 @@ class Santri extends BaseController
     }
 
     /**
-     * Generate PDF Pas Foto untuk 1 santri (diduplikasi sesuai qty).
+     * Generate PDF Pas Foto untuk 1 santri (diduplikasi sesuai qty dan ukuran terpilih).
      */
     public function generatePDFPasFoto($IdSantri = null)
     {
@@ -4273,10 +4295,9 @@ class Santri extends BaseController
 
             $printOptions = $this->getPasFotoPrintOptions();
             $item = $this->buildNamePlateItem($dataSantri);
-            $items = $this->expandPasFotoItems([$item], $printOptions['qty']);
             $filename = 'Pas_Foto_' . ($dataSantri['IdSantri'] ?? 'Santri') . '_' . $printOptions['photo_preset'] . '.pdf';
 
-            return $this->renderPasFotoPdf($items, $filename, $printOptions);
+            return $this->renderPasFotoPdf([$item], $filename, $printOptions);
         } catch (\Exception $e) {
             log_message('error', 'Santri: generatePDFPasFoto - Error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Gagal membuat PDF Pas Foto: ' . $e->getMessage());
@@ -4314,10 +4335,9 @@ class Santri extends BaseController
             }
 
             $printOptions = $this->getPasFotoPrintOptions();
-            $items = $this->expandPasFotoItems($rawItems, $printOptions['qty']);
             $filename = 'Pas_Foto_All_' . date('YmdHis') . '.pdf';
 
-            return $this->renderPasFotoPdf($items, $filename, $printOptions);
+            return $this->renderPasFotoPdf($rawItems, $filename, $printOptions);
         } catch (\Exception $e) {
             log_message('error', 'Santri: generatePDFAllPasFoto - Error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Gagal membuat PDF Pas Foto: ' . $e->getMessage());
@@ -4352,10 +4372,9 @@ class Santri extends BaseController
             }
 
             $printOptions = $this->getPasFotoPrintOptions();
-            $items = $this->expandPasFotoItems($rawItems, $printOptions['qty']);
             $filename = 'Pas_Foto_Terpilih_' . date('YmdHis') . '.pdf';
 
-            return $this->renderPasFotoPdf($items, $filename, $printOptions);
+            return $this->renderPasFotoPdf($rawItems, $filename, $printOptions);
         } catch (\Exception $e) {
             log_message('error', 'Santri: generatePDFSelectedPasFoto - Error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Gagal membuat PDF Pas Foto: ' . $e->getMessage());
