@@ -388,6 +388,31 @@
         cachedForeground = null;
     }
 
+    function replaceKeepingPosition(cropper, url, onReady) {
+        if (!cropper || !url) return;
+        let savedCanvas = null;
+        let savedCropBox = null;
+        try {
+            savedCanvas = cropper.getCanvasData();
+            savedCropBox = cropper.getCropBoxData();
+        } catch (e) {}
+
+        if (cropper.element) {
+            $(cropper.element).one('ready', function() {
+                if (savedCanvas) {
+                    cropper.setCanvasData(savedCanvas);
+                }
+                if (savedCropBox) {
+                    cropper.setCropBoxData(savedCropBox);
+                }
+                if (typeof onReady === 'function') {
+                    onReady();
+                }
+            });
+        }
+        cropper.replace(url);
+    }
+
     /**
      * Memasang panel Studio Pas Foto 3x4 (Background + Brightness/Contrast/Saturate) ke modal CropperJS.
      */
@@ -523,9 +548,10 @@
             const cropper = getCropper();
             const origSrc = getOriginalSource();
             if (restoreOriginalImage && cropper && origSrc) {
-                cropper.replace(origSrc);
+                replaceKeepingPosition(cropper, origSrc, applyPreview);
+            } else {
+                applyPreview();
             }
-            applyPreview();
         }
 
         async function applyBg(bgColor) {
@@ -536,8 +562,7 @@
             if (bgColor === 'original') {
                 state.bgColor = 'original';
                 $edgeWrap.hide();
-                cropper.replace(origSrc);
-                setTimeout(applyPreview, 120);
+                replaceKeepingPosition(cropper, origSrc, applyPreview);
                 return;
             }
 
@@ -558,8 +583,7 @@
                 });
                 state.bgColor = bgColor;
                 $edgeWrap.show();
-                cropper.replace(newDataUrl);
-                setTimeout(applyPreview, 120);
+                replaceKeepingPosition(cropper, newDataUrl, applyPreview);
             } catch (err) {
                 console.error('PasFotoEditor error:', err);
                 if (typeof Swal !== 'undefined') {
@@ -644,6 +668,7 @@
         clearCache: clearCache,
         mountStudio: mountStudio,
         injectCropGuide: injectCropGuide,
-        getSilhouetteSvg: getSilhouetteSvg
+        getSilhouetteSvg: getSilhouetteSvg,
+        replaceKeepingPosition: replaceKeepingPosition
     };
 })(window);

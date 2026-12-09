@@ -1309,9 +1309,15 @@
         $('#toggleSiluetWajah').prop('checked', false);
 
         if (restoreOriginalImage && cropperProfilUpdate && originalCropSourceUrl) {
-            cropperProfilUpdate.replace(originalCropSourceUrl);
+            if (window.PasFotoEditor && typeof window.PasFotoEditor.replaceKeepingPosition === 'function') {
+                window.PasFotoEditor.replaceKeepingPosition(cropperProfilUpdate, originalCropSourceUrl, applyCropperFilterPreview);
+            } else {
+                cropperProfilUpdate.replace(originalCropSourceUrl);
+                applyCropperFilterPreview();
+            }
+        } else {
+            applyCropperFilterPreview();
         }
-        applyCropperFilterPreview();
     }
 
     async function applyPasFotoBackground(bgColor) {
@@ -1320,8 +1326,12 @@
         if (bgColor === 'original') {
             pasFotoState.bgColor = 'original';
             $('#pasFotoEdgeWrap').hide();
-            cropperProfilUpdate.replace(originalCropSourceUrl);
-            setTimeout(applyCropperFilterPreview, 120);
+            if (window.PasFotoEditor && typeof window.PasFotoEditor.replaceKeepingPosition === 'function') {
+                window.PasFotoEditor.replaceKeepingPosition(cropperProfilUpdate, originalCropSourceUrl, applyCropperFilterPreview);
+            } else {
+                cropperProfilUpdate.replace(originalCropSourceUrl);
+                setTimeout(applyCropperFilterPreview, 120);
+            }
             return;
         }
 
@@ -1351,8 +1361,7 @@
             });
             pasFotoState.bgColor = bgColor;
             $('#pasFotoEdgeWrap').show();
-            cropperProfilUpdate.replace(newDataUrl);
-            setTimeout(applyCropperFilterPreview, 120);
+            window.PasFotoEditor.replaceKeepingPosition(cropperProfilUpdate, newDataUrl, applyCropperFilterPreview);
         } catch (err) {
             console.error('PasFotoEditor error:', err);
             Swal.fire({
