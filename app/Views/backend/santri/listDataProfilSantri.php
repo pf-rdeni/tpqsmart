@@ -513,11 +513,17 @@
                                 <div id="kameraSiluetOverlay" style="display: none; position: absolute; inset: 0; pointer-events: none;"></div>
                             </div>
                         </div>
-                        <div class="mt-2 d-flex justify-content-center">
+                        <div class="mt-2 d-flex justify-content-center flex-wrap" style="gap: 12px;">
                             <div class="custom-control custom-checkbox">
                                 <input type="checkbox" class="custom-control-input" id="toggleSiluetKamera">
                                 <label class="custom-control-label text-muted" style="font-size: 0.78rem; cursor: pointer;" for="toggleSiluetKamera">
-                                    Tampilkan Siluet Wajah 3x4
+                                    Siluet Wajah 3x4
+                                </label>
+                            </div>
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" id="toggleMirrorKamera" checked>
+                                <label class="custom-control-label text-muted" style="font-size: 0.78rem; cursor: pointer;" for="toggleMirrorKamera">
+                                    Mirror Kamera
                                 </label>
                             </div>
                         </div>
@@ -1189,8 +1195,9 @@
         })
         : null;
 
-    function openCropModalProfilUpdate(imageUrl) {
+    function openCropModalProfilUpdate(imageUrl, opts) {
         if (!imageUrl) return;
+        const cropOpts = opts || {};
         currentCropSourceUrl = imageUrl;
         originalCropSourceUrl = imageUrl;
         if (window.PasFotoEditor && typeof window.PasFotoEditor.clearCache === 'function') {
@@ -1199,17 +1206,21 @@
         if (pasFotoStudioProfil && typeof pasFotoStudioProfil.reset === 'function') {
             pasFotoStudioProfil.reset(false);
         }
+        if (cropOpts.keepSilhouette) {
+            $('#pasFotoStudioProfilSantri .pf-guide-toggle').prop('checked', true);
+        }
         $('#modalEditFotoSantri').modal('hide');
         $('#modalCropPhotoProfilUpdate').modal('show');
 
         setTimeout(function() {
-            initializeCropperProfilUpdate(imageUrl);
+            initializeCropperProfilUpdate(imageUrl, cropOpts);
         }, 300);
     }
 
-    function initializeCropperProfilUpdate(imageUrl) {
+    function initializeCropperProfilUpdate(imageUrl, cropOpts) {
         const imageElement = document.getElementById('imageToCropProfilUpdate');
         if (!imageElement) return;
+        const opts = cropOpts || {};
 
         if (cropperProfilUpdate) {
             cropperProfilUpdate.destroy();
@@ -1232,7 +1243,7 @@
                     aspectRatio: 3 / 4,
                     viewMode: 1,
                     dragMode: 'move',
-                    autoCropArea: 0.8,
+                    autoCropArea: opts.fromCamera ? 1.0 : 0.8,
                     restore: false,
                     guides: true,
                     center: true,
@@ -1468,7 +1479,8 @@
             const video = document.getElementById('kameraSantriVideo');
             if (video) {
                 video.srcObject = kameraStream;
-                video.style.transform = (kameraFacingMode === 'user') ? 'scaleX(-1)' : 'none';
+                const isMirrored = $('#toggleMirrorKamera').is(':checked');
+                video.style.transform = isMirrored ? 'scaleX(-1)' : 'none';
             }
             $('#fotoPreviewWrap').removeClass('d-flex').hide();
             $('#fotoUploadInputWrap').hide();
@@ -1493,23 +1505,47 @@
             return;
         }
 
+        // Ambil potongan persis rasio 3:4 sesuai area object-fit:cover di preview kamera
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const targetRatio = 3 / 4;
+        const videoRatio = vw / vh;
+
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (videoRatio > targetRatio) {
+            sh = vh;
+            sw = Math.round(vh * targetRatio);
+            sx = Math.round((vw - sw) / 2);
+        } else {
+            sw = vw;
+            sh = Math.round(vw / targetRatio);
+            sy = Math.round((vh - sh) / 2);
+        }
+
+        const outWidth = Math.max(600, sw);
+        const outHeight = Math.round(outWidth / targetRatio);
+
         const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        canvas.width = outWidth;
+        canvas.height = outHeight;
         const ctx = canvas.getContext('2d');
 
-        if (kameraFacingMode === 'user') {
+        if ($('#toggleMirrorKamera').is(':checked')) {
             ctx.translate(canvas.width, 0);
             ctx.scale(-1, 1);
         }
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        const keepSilhouette = $('#toggleSiluetKamera').is(':checked');
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
         stopSantriCamera();
         $('#fotoPreviewAvatar').hide();
         $('#fotoPreviewImg').attr('src', dataUrl).show();
         $('#btnBukaCropSantri').show();
-        openCropModalProfilUpdate(dataUrl);
+        openCropModalProfilUpdate(dataUrl, {
+            fromCamera: true,
+            keepSilhouette: keepSilhouette
+        });
     }
 
     function handleSelectedPhotoFile(file, inputEl) {
@@ -1558,7 +1594,15 @@
 
     $('#btnSwitchKameraSantri').on('click', function() {
         kameraFacingMode = (kameraFacingMode === 'user') ? 'environment' : 'user';
+        $('#toggleMirrorKamera').prop('checked', kameraFacingMode === 'user');
         startSantriCamera();
+    });
+
+    $('#toggleMirrorKamera').on('change', function() {
+        const video = document.getElementById('kameraSantriVideo');
+        if (video) {
+            video.style.transform = $(this).is(':checked') ? 'scaleX(-1)' : 'none';
+        }
     });
 
     $('#btnAmbilFotoKamera').on('click', function() {
