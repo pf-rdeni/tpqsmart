@@ -4213,6 +4213,77 @@ class Santri extends BaseController
     }
 
     /**
+     * Crop proporsional (cover) foto base64 ke rasio target (mis. 3:4 -> 2:3 atau 4:6)
+     * agar wajah di PDF Dompdf tidak tertarik/gepeng.
+     */
+    private function cropBase64ToAspect(?string $dataUri, float $targetW, float $targetH): ?string
+    {
+        if (empty($dataUri) || !function_exists('imagecreatefromstring') || $targetW <= 0 || $targetH <= 0) {
+            return $dataUri;
+        }
+
+        $parts = explode(',', $dataUri, 2);
+        if (count($parts) !== 2) {
+            return $dataUri;
+        }
+        $binary = base64_decode($parts[1], true);
+        if ($binary === false) {
+            return $dataUri;
+        }
+
+        $srcImg = @imagecreatefromstring($binary);
+        if (!$srcImg) {
+            return $dataUri;
+        }
+
+        $srcW = imagesx($srcImg);
+        $srcH = imagesy($srcImg);
+        if ($srcW <= 0 || $srcH <= 0) {
+            imagedestroy($srcImg);
+            return $dataUri;
+        }
+
+        $targetRatio = $targetW / $targetH;
+        $srcRatio = $srcW / $srcH;
+        if (abs($srcRatio - $targetRatio) < 0.01) {
+            imagedestroy($srcImg);
+            return $dataUri;
+        }
+
+        if ($srcRatio > $targetRatio) {
+            // Sumber lebih lebar (mis. 3:4 -> 2:3 / 4:6): potong sisi kiri & kanan seimbang
+            $cropH = $srcH;
+            $cropW = max(1, (int) round($srcH * $targetRatio));
+            $cropX = max(0, (int) round(($srcW - $cropW) / 2));
+            $cropY = 0;
+        } else {
+            // Sumber lebih tinggi: potong atas-bawah dengan bias 25% dari atas agar kepala tidak terpotong
+            $cropW = $srcW;
+            $cropH = max(1, (int) round($srcW / $targetRatio));
+            $cropX = 0;
+            $cropY = max(0, (int) round(($srcH - $cropH) * 0.25));
+        }
+
+        $dstImg = imagecreatetruecolor($cropW, $cropH);
+        $white = imagecolorallocate($dstImg, 255, 255, 255);
+        imagefill($dstImg, 0, 0, $white);
+        imagecopyresampled($dstImg, $srcImg, 0, 0, $cropX, $cropY, $cropW, $cropH, $cropW, $cropH);
+
+        ob_start();
+        imagejpeg($dstImg, null, 95);
+        $jpegBinary = ob_get_clean();
+
+        imagedestroy($srcImg);
+        imagedestroy($dstImg);
+
+        if ($jpegBinary === false || $jpegBinary === '') {
+            return $dataUri;
+        }
+
+        return 'data:image/jpeg;base64,' . base64_encode($jpegBinary);
+    }
+
+    /**
      * Render daftar item Pas Foto (mendukung multi-ukuran sekaligus) ke PDF Dompdf resolusi tinggi (300 DPI).
      */
     private function renderPasFotoPdf(array $rawItems, string $filename, array $printOptions = [])
@@ -4239,17 +4310,30 @@ class Santri extends BaseController
         $effectiveW = ($orientation === 'landscape') ? $baseH : $baseW;
         $printableW = max(1.0, $effectiveW - 0.8);
 
-        $expandedItems = $this->expandPasFotoItems($rawItems, $qty);
+        $cropCache = [];
         $sizeGroups = [];
         foreach ($sizeList as $sz) {
             $w = (float) ($sz['w'] ?? 3.0);
             $h = (float) ($sz['h'] ?? 4.0);
+            $ratioKey = number_format($w / max(0.1, $h), 4, '.', '');
             $cols = max(1, (int) floor(($printableW + $gapCm) / ($w + $gapCm)));
+
+            $adaptedRawItems = [];
+            foreach ($rawItems as $rawItem) {
+                $itemCopy = $rawItem;
+                $cacheKey = ($rawItem['idSantri'] ?? '') . '_' . $ratioKey;
+                if (!array_key_exists($cacheKey, $cropCache)) {
+                    $cropCache[$cacheKey] = $this->cropBase64ToAspect($rawItem['fotoBase64'] ?? null, $w, $h);
+                }
+                $itemCopy['fotoBase64'] = $cropCache[$cacheKey];
+                $adaptedRawItems[] = $itemCopy;
+            }
+
             $sizeGroups[] = [
                 'w' => $w,
                 'h' => $h,
                 'cols' => $cols,
-                'items' => $expandedItems,
+                'items' => $this->expandPasFotoItems($adaptedRawItems, $qty),
             ];
         }
 

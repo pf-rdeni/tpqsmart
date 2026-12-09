@@ -851,7 +851,7 @@ if (!empty($santriPerKelas)) {
                 rowHtml += '<div style="width:' + boxW + 'px;flex:0 0 auto;opacity:' + (isDimmed ? '0.28' : '1') + ';">';
                 rowHtml += '<div style="width:' + boxW + 'px;height:' + boxH + 'px;border:' + borderCss + ';overflow:hidden;background:#f1f5f9;display:flex;align-items:center;justify-content:center;">';
                 if (item.fotoUrl) {
-                    rowHtml += '<img src="' + item.fotoUrl + '" style="width:100%;height:100%;object-fit:cover;display:block;">';
+                    rowHtml += '<img src="' + item.fotoUrl + '" style="width:100%;height:100%;object-fit:cover;object-position:center 25%;display:block;">';
                 } else {
                     rowHtml += '<span style="font-size:9px;color:#94a3b8;">Foto</span>';
                 }
