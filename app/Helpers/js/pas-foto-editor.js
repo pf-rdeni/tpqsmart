@@ -494,6 +494,31 @@
     }
 
     /**
+     * Memperbarui src gambar CropperJS secara langsung (in-place) tanpa memanggil cropper.replace(),
+     * sehingga viewer tidak berkedip atau bergerak zoom-in/zoom-out saat slider digeser.
+     */
+    function updateCropperImageInPlace(cropper, modalSelector, url, onDone) {
+        if (!cropper || !url) return;
+        if (cropper.element) {
+            cropper.element.onload = null;
+            cropper.element.src = url;
+        }
+        if (cropper.image) {
+            cropper.image.onload = null;
+            cropper.image.src = url;
+        }
+        if (modalSelector) {
+            $(modalSelector + ' .cropper-canvas img, ' + modalSelector + ' .cropper-view-box img').each(function() {
+                this.onload = null;
+                this.src = url;
+            });
+        }
+        if (typeof onDone === 'function') {
+            onDone();
+        }
+    }
+
+    /**
      * Memasang panel Studio Pas Foto 3x4 (Background + Brightness/Contrast/Saturate) ke modal CropperJS.
      */
     function mountStudio(options) {
@@ -693,11 +718,11 @@
                         edgeSoftness: state.edgeSoftness,
                         filters: state
                     });
-                    replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                    updateCropperImageInPlace(cropper, modalSelector, newDataUrl, applyPreview);
                 } catch (e) {
                     console.warn('Layer refresh warning:', e);
                 }
-            }, 90);
+            }, 60);
         }
 
         function reset(restoreOriginalImage) {
@@ -758,9 +783,15 @@
                         $loading.find('.pf-bg-progress-text').html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + (label || 'Memproses...'));
                     }
                 });
+                const wasOriginal = (state.bgColor === 'original');
                 state.bgColor = bgColor;
                 $edgeWrap.show();
-                replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                if (wasOriginal) {
+                    replaceKeepingPosition(cropper, newDataUrl, applyPreview);
+                } else {
+                    // Dimensi sudah sama dengan layer foreground sebelumnya -> update in-place tanpa kedipan zoom
+                    updateCropperImageInPlace(cropper, modalSelector, newDataUrl, applyPreview);
+                }
             } catch (err) {
                 console.error('PasFotoEditor error:', err);
                 if (typeof Swal !== 'undefined') {
