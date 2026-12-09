@@ -1090,12 +1090,50 @@
         #modalCropPhotoProfilUpdate .modal-body {
             flex: 1 1 auto;
             min-height: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            padding: 0.65rem;
+        }
+
+        #modalCropPhotoProfilUpdate .modal-body > .alert {
+            display: none;
+        }
+
+        #modalCropPhotoProfilUpdate .modal-body > .row {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            flex-wrap: nowrap;
+            margin-left: 0;
+            margin-right: 0;
+        }
+
+        #modalCropPhotoProfilUpdate .modal-body > .row > .col-lg-7 {
+            flex: 0 0 auto;
+            padding-left: 0;
+            padding-right: 0;
+            margin-bottom: 0.5rem !important;
+        }
+
+        #modalCropPhotoProfilUpdate .modal-body > .row > .col-lg-5 {
+            flex: 1 1 auto;
+            min-height: 0;
             overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        #modalCropPhotoProfilUpdate .pas-foto-panel {
+            height: auto !important;
         }
 
         #modalCropPhotoProfilUpdate .img-container-crop {
-            min-height: 210px !important;
-            max-height: 260px !important;
+            min-height: 185px !important;
+            max-height: 225px !important;
         }
     }
 </style>

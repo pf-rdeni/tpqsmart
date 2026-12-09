@@ -2281,12 +2281,50 @@ if (ENVIRONMENT === 'production') {
         #modalCropPhotoProfil .modal-body {
             flex: 1 1 auto;
             min-height: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            padding: 0.65rem;
+        }
+
+        #modalCropPhotoProfil .modal-body > .alert {
+            display: none;
+        }
+
+        #modalCropPhotoProfil .modal-body > .row {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            flex-wrap: nowrap;
+            margin-left: 0;
+            margin-right: 0;
+        }
+
+        #modalCropPhotoProfil .modal-body > .row > .col-lg-7 {
+            flex: 0 0 auto;
+            padding-left: 0;
+            padding-right: 0;
+            margin-bottom: 0.5rem !important;
+        }
+
+        #modalCropPhotoProfil .modal-body > .row > .col-lg-5 {
+            flex: 1 1 auto;
+            min-height: 0;
             overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        #modalCropPhotoProfil .pas-foto-panel {
+            height: auto !important;
         }
 
         #modalCropPhotoProfil .img-container-crop {
-            min-height: 210px !important;
-            max-height: 260px !important;
+            min-height: 185px !important;
+            max-height: 225px !important;
         }
     }
 </style>
