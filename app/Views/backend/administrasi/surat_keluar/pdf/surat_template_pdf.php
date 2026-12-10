@@ -134,8 +134,7 @@
         }
 
         .isi-surat p {
-            margin: 6px 0;
-            text-indent: 25px;
+            margin: 0 0 6pt 0;
         }
 
         .isi-surat table {
@@ -307,7 +306,7 @@
             <?php endif; ?>
 
             <div>
-                <?= $renderedIsiSurat ?>
+                <?= str_replace('<!-- pagebreak -->', '<div style="page-break-before: always;"></div>', $renderedIsiSurat) ?>
             </div>
 
             <?php if (!empty($template['ShowPenutup']) && !empty($surat['Penutup'])): ?>

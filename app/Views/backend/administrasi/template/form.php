@@ -422,40 +422,28 @@
     </form>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js" referrerpolicy="origin"></script>
+<?= $this->include('backend/administrasi/_partials/tinymce_surat') ?>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize TinyMCE for Isi Surat
-    if (typeof tinymce !== 'undefined') {
-        tinymce.init({
+    // Initialize TinyMCE for Isi Surat (MS Word-like)
+    if (typeof window.initSuratTinyMce === 'function') {
+        window.initSuratTinyMce({
             selector: '#editorIsiSurat',
-            height: 380,
-            menubar: false,
-            plugins: 'table lists link code searchreplace',
-            toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table | insertPlaceholder | code',
-            content_style: 'body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.5; }',
-            setup: function(editor) {
-                editor.ui.registry.addMenuButton('insertPlaceholder', {
-                    text: '{ Variabel Dinamis }',
-                    icon: 'code',
-                    fetch: function(callback) {
-                        var items = [
-                            { type: 'menuitem', text: '{{NOMOR_SURAT}} - Nomor Surat', onAction: function() { editor.insertContent('{{NOMOR_SURAT}}'); } },
-                            { type: 'menuitem', text: '{{TANGGAL_SURAT}} - Tanggal Surat', onAction: function() { editor.insertContent('{{TANGGAL_SURAT}}'); } },
-                            { type: 'menuitem', text: '{{HAL}} - Perihal Surat', onAction: function() { editor.insertContent('{{HAL}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_TUJUAN}} - Nama Penerima', onAction: function() { editor.insertContent('{{NAMA_TUJUAN}}'); } },
-                            { type: 'menuitem', text: '{{JABATAN_TUJUAN}} - Jabatan Penerima', onAction: function() { editor.insertContent('{{JABATAN_TUJUAN}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_SANTRI}} - Nama Santri', onAction: function() { editor.insertContent('{{NAMA_SANTRI}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_WALI}} - Nama Wali Santri', onAction: function() { editor.insertContent('{{NAMA_WALI}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_KELAS}} - Nama Kelas', onAction: function() { editor.insertContent('{{NAMA_KELAS}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_GURU}} - Nama Guru', onAction: function() { editor.insertContent('{{NAMA_GURU}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_TPQ}} - Nama Lembaga', onAction: function() { editor.insertContent('{{NAMA_TPQ}}'); } },
-                            { type: 'menuitem', text: '{{ALAMAT_TPQ}} - Alamat Lembaga', onAction: function() { editor.insertContent('{{ALAMAT_TPQ}}'); } }
-                        ];
-                        callback(items);
-                    }
-                });
-            }
+            height: 400,
+            placeholderLabel: '{ Variabel Dinamis }',
+            placeholders: [
+                { text: '{{NOMOR_SURAT}} - Nomor Surat', value: '{{NOMOR_SURAT}}' },
+                { text: '{{TANGGAL_SURAT}} - Tanggal Surat', value: '{{TANGGAL_SURAT}}' },
+                { text: '{{HAL}} - Perihal Surat', value: '{{HAL}}' },
+                { text: '{{NAMA_TUJUAN}} - Nama Penerima', value: '{{NAMA_TUJUAN}}' },
+                { text: '{{JABATAN_TUJUAN}} - Jabatan Penerima', value: '{{JABATAN_TUJUAN}}' },
+                { text: '{{NAMA_SANTRI}} - Nama Santri', value: '{{NAMA_SANTRI}}' },
+                { text: '{{NAMA_WALI}} - Nama Wali Santri', value: '{{NAMA_WALI}}' },
+                { text: '{{NAMA_KELAS}} - Nama Kelas', value: '{{NAMA_KELAS}}' },
+                { text: '{{NAMA_GURU}} - Nama Guru', value: '{{NAMA_GURU}}' },
+                { text: '{{NAMA_TPQ}} - Nama Lembaga', value: '{{NAMA_TPQ}}' },
+                { text: '{{ALAMAT_TPQ}} - Alamat Lembaga', value: '{{ALAMAT_TPQ}}' }
+            ]
         });
     }
 

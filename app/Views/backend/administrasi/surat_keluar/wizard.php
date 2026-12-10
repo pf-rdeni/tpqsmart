@@ -769,6 +769,7 @@
                         <label>Isi Pokok Surat <span class="text-danger">*</span></label>
                         <textarea name="IsiSurat" id="inputIsiSurat" class="form-control" rows="7" placeholder="Ketik isi surat di sini..."><?= esc($surat['IsiSurat'] ?? '') ?></textarea>
                         <small class="text-muted d-block mt-1">
+                            Tips mengetik: <strong>Enter</strong> = paragraf baru, <strong>Shift+Enter</strong> = baris baru rapat, <strong>Tab</strong> = menjorok ke dalam (<em>indent</em>).
                             Placeholder otomatis: <code>{{NAMA_TUJUAN}}</code>, <code>{{NOMOR_SURAT}}</code>, <code>{{TANGGAL_SURAT}}</code>, <code>{{NAMA_SANTRI}}</code>, <code>{{NAMA_GURU}}</code>, <code>{{NAMA_KELAS}}</code>
                         </small>
                     </div>
@@ -1579,7 +1580,7 @@
     </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js" referrerpolicy="origin"></script>
+<?= $this->include('backend/administrasi/_partials/tinymce_surat') ?>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     let currentStep = 1;
@@ -1694,33 +1695,22 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Initialize TinyMCE for Wizard Isi Surat
-    if (typeof tinymce !== 'undefined') {
-        tinymce.init({
+    // Initialize TinyMCE for Wizard Isi Surat (MS Word-like)
+    if (typeof window.initSuratTinyMce === 'function') {
+        window.initSuratTinyMce({
             selector: '#inputIsiSurat',
-            height: 300,
-            menubar: false,
-            plugins: 'table lists link code searchreplace',
-            toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table | insertPlaceholder | code',
-            content_style: 'body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.5; }',
-            setup: function(editor) {
-                editor.ui.registry.addMenuButton('insertPlaceholder', {
-                    text: '{ Variabel }',
-                    fetch: function(callback) {
-                        var items = [
-                            { type: 'menuitem', text: '{{NAMA_TUJUAN}} - Nama Penerima', onAction: function() { editor.insertContent('{{NAMA_TUJUAN}}'); } },
-                            { type: 'menuitem', text: '{{JABATAN_TUJUAN}} - Jabatan Penerima', onAction: function() { editor.insertContent('{{JABATAN_TUJUAN}}'); } },
-                            { type: 'menuitem', text: '{{NOMOR_SURAT}} - Nomor Surat', onAction: function() { editor.insertContent('{{NOMOR_SURAT}}'); } },
-                            { type: 'menuitem', text: '{{TANGGAL_SURAT}} - Tanggal Surat', onAction: function() { editor.insertContent('{{TANGGAL_SURAT}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_SANTRI}} - Nama Santri', onAction: function() { editor.insertContent('{{NAMA_SANTRI}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_WALI}} - Nama Orang Tua/Wali', onAction: function() { editor.insertContent('{{NAMA_WALI}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_KELAS}} - Nama Kelas', onAction: function() { editor.insertContent('{{NAMA_KELAS}}'); } },
-                            { type: 'menuitem', text: '{{NAMA_GURU}} - Nama Guru', onAction: function() { editor.insertContent('{{NAMA_GURU}}'); } }
-                        ];
-                        callback(items);
-                    }
-                });
-            }
+            height: 360,
+            placeholderLabel: '{ Variabel }',
+            placeholders: [
+                { text: '{{NAMA_TUJUAN}} - Nama Penerima', value: '{{NAMA_TUJUAN}}' },
+                { text: '{{JABATAN_TUJUAN}} - Jabatan Penerima', value: '{{JABATAN_TUJUAN}}' },
+                { text: '{{NOMOR_SURAT}} - Nomor Surat', value: '{{NOMOR_SURAT}}' },
+                { text: '{{TANGGAL_SURAT}} - Tanggal Surat', value: '{{TANGGAL_SURAT}}' },
+                { text: '{{NAMA_SANTRI}} - Nama Santri', value: '{{NAMA_SANTRI}}' },
+                { text: '{{NAMA_WALI}} - Nama Orang Tua/Wali', value: '{{NAMA_WALI}}' },
+                { text: '{{NAMA_KELAS}} - Nama Kelas', value: '{{NAMA_KELAS}}' },
+                { text: '{{NAMA_GURU}} - Nama Guru', value: '{{NAMA_GURU}}' }
+            ]
         });
     }
 
