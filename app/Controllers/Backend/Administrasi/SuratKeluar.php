@@ -534,7 +534,7 @@ class SuratKeluar extends BaseController
         try {
 
         $postTpq    = $this->request->getPost('IdTpq');
-        $targetTpq  = $isAdmin ? (($postTpq !== null && $postTpq !== '') ? (int)$postTpq : 0) : (int)$idTpq;
+        $targetTpq  = $isAdmin ? (($postTpq !== null && $postTpq !== '') ? (string)$postTpq : '0') : (string)$idTpq;
         $idTemplate = (int)$this->request->getPost('IdTemplate');
         $template   = $this->templateModel->find($idTemplate);
         $idKategori = (int)($template['IdKategori'] ?? $this->request->getPost('IdKategori') ?? 1);

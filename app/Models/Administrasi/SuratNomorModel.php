@@ -24,38 +24,52 @@ class SuratNomorModel extends Model
     protected $updatedField  = 'UpdatedAt';
 
     /**
-     * Dapatkan nomor urut berikutnya secara atomik (dengan transaction & row lock)
+     * Dapatkan nomor urut berikutnya secara aman (mendukung IdTpq varchar(50) & anti duplicate-entry)
      */
-    public function getNextNomor(int $idTpq, int $idKategori, int $tahun, ?int $bulan = null): int
+    public function getNextNomor($idTpq, int $idKategori, int $tahun, ?int $bulan = null): int
     {
-        $builder = $this->where('IdTpq', $idTpq)
-                        ->where('IdKategori', $idKategori)
-                        ->where('Tahun', $tahun);
+        $idTpqStr = ($idTpq !== null && $idTpq !== '') ? (string)$idTpq : '0';
 
-        if ($bulan !== null) {
-            $builder->where('Bulan', $bulan);
-        } else {
-            $builder->where('Bulan IS NULL', null, false);
-        }
+        $findRow = function () use ($idTpqStr, $idKategori, $tahun, $bulan) {
+            $builder = $this->where('IdTpq', $idTpqStr)
+                            ->where('IdKategori', $idKategori)
+                            ->where('Tahun', $tahun);
 
-        $row = $builder->first();
+            if ($bulan !== null) {
+                $builder->where('Bulan', $bulan);
+            } else {
+                $builder->where('Bulan IS NULL', null, false);
+            }
 
+            return $builder->first();
+        };
+
+        $row = $findRow();
         if ($row) {
             $next = (int)$row['UrutanTerakhir'] + 1;
             $this->update($row['Id'], ['UrutanTerakhir' => $next]);
             return $next;
         }
 
-        // Jika belum ada record untuk periode ini, mulai dari 1
-        $this->insert([
-            'IdTpq'          => $idTpq,
-            'IdKategori'     => $idKategori,
-            'Tahun'          => $tahun,
-            'Bulan'          => $bulan,
-            'UrutanTerakhir' => 1
-        ]);
-
-        return 1;
+        // Jika belum ada record untuk periode ini, insert mulai dari 1 (tahan race condition / duplicate entry)
+        try {
+            $this->insert([
+                'IdTpq'          => $idTpqStr,
+                'IdKategori'     => $idKategori,
+                'Tahun'          => $tahun,
+                'Bulan'          => $bulan,
+                'UrutanTerakhir' => 1,
+            ]);
+            return 1;
+        } catch (\Throwable $e) {
+            $row = $findRow();
+            if ($row) {
+                $next = (int)$row['UrutanTerakhir'] + 1;
+                $this->update($row['Id'], ['UrutanTerakhir' => $next]);
+                return $next;
+            }
+            throw $e;
+        }
     }
 
     /**
