@@ -72,17 +72,11 @@
                                 <tr>
                                     <td class="text-center"><?= $no++ ?></td>
                                     <td class="text-center">
-                                        <div class="btn-group">
-                                            <?php if ($s['Status'] === 'Draft'): ?>
-                                                <button type="button" class="btn btn-success btn-sm shadow-sm btn-wa-review" data-id="<?= $s['Id'] ?>" title="Kirim Link Review Draft via WhatsApp">
-                                                    <i class="fab fa-whatsapp"></i>
-                                                </button>
-                                            <?php endif; ?>
-                                            <div class="dropdown">
-                                                <button class="btn btn-primary btn-sm dropdown-toggle shadow-sm" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                                    <i class="fas fa-cog mr-1"></i> Aksi
-                                                </button>
-                                                <div class="dropdown-menu shadow">
+                                        <div class="dropdown">
+                                            <button class="btn btn-primary btn-sm dropdown-toggle shadow-sm" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                                <i class="fas fa-cog mr-1"></i> Aksi
+                                            </button>
+                                            <div class="dropdown-menu shadow">
                                                 <!-- Cetak PDF Gabungan -->
                                                 <a class="dropdown-item text-danger" href="<?= base_url('backend/administrasi/surat-keluar/cetak/' . $s['Id']) ?>" target="_blank">
                                                     <i class="fas fa-file-pdf mr-2"></i> Buka / Cetak PDF
@@ -92,6 +86,13 @@
                                                 <?php if (!empty($s['TotalPenerima']) && $s['TotalPenerima'] > 1): ?>
                                                     <a class="dropdown-item text-primary" href="<?= base_url('backend/administrasi/surat-keluar/cetak-zip/' . $s['Id']) ?>">
                                                         <i class="fas fa-file-archive mr-2"></i> Unduh File ZIP (<?= $s['TotalPenerima'] ?>)
+                                                    </a>
+                                                <?php endif; ?>
+
+                                                <!-- Kirim Link Unik Per Penerima via WA -->
+                                                <?php if ($s['Status'] === 'Final'): ?>
+                                                    <a class="dropdown-item text-success btn-kirim-penerima" href="javascript:void(0)" data-id="<?= $s['Id'] ?>">
+                                                        <i class="fab fa-whatsapp mr-2"></i> Kirim Link Surat ke Penerima (WA)
                                                     </a>
                                                 <?php endif; ?>
 
@@ -111,7 +112,7 @@
                                                     <div class="dropdown-divider"></div>
                                                     <h6 class="dropdown-header py-1 text-uppercase text-muted" style="font-size: 0.7rem;">Link Review Publik</h6>
                                                     <a class="dropdown-item text-success btn-wa-review" href="javascript:void(0)" data-id="<?= $s['Id'] ?>">
-                                                        <i class="fab fa-whatsapp mr-2"></i> Kirim Review via WA
+                                                        <i class="fab fa-whatsapp mr-2"></i> Kirim Link Review Draft (WA)
                                                     </a>
                                                     <a class="dropdown-item text-primary btn-copy-review" href="javascript:void(0)" data-id="<?= $s['Id'] ?>">
                                                         <i class="fas fa-link mr-2"></i> Salin Link Review
@@ -151,7 +152,6 @@
                                                     <i class="fas fa-trash-alt mr-2"></i> Hapus Surat
                                                 </a>
                                             </div>
-                                        </div>
                                         </div>
                                     </td>
                                     <td>
@@ -228,6 +228,116 @@
             </div>
         </div>
     </div>
+
+<!-- Modal Kirim Link Unik Per Penerima via WhatsApp -->
+<div class="modal fade" id="modalKirimWaPenerima" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+        <div class="modal-content shadow-lg">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title font-weight-bold">
+                    <i class="fab fa-whatsapp mr-2"></i>Kirim Link Surat Per Individu
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-light border py-2 mb-3 small" id="modalPenerimaSuratInfo">Memuat...</div>
+
+                <!-- Pilihan Template Pesan WhatsApp & Live Preview -->
+                <div class="card border mb-3 shadow-none">
+                    <div class="card-body py-2 px-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap mb-2" style="gap: 8px;">
+                            <span class="small font-weight-bold text-dark">
+                                <i class="fas fa-comment-alt text-success mr-1"></i> Template Pesan WhatsApp:
+                            </span>
+                            <div class="btn-group btn-group-sm btn-group-toggle" data-toggle="buttons" id="waTemplateModeGroup">
+                                <label class="btn btn-outline-success">
+                                    <input type="radio" name="waTemplateMode" value="simple"> Simple
+                                </label>
+                                <label class="btn btn-outline-success active">
+                                    <input type="radio" name="waTemplateMode" value="medium" checked> Medium
+                                </label>
+                                <label class="btn btn-outline-success">
+                                    <input type="radio" name="waTemplateMode" value="detail"> Detail
+                                </label>
+                                <label class="btn btn-outline-success">
+                                    <input type="radio" name="waTemplateMode" value="custom"> Custom
+                                </label>
+                            </div>
+                        </div>
+                        <div id="waCustomEditorWrap" class="mb-2" style="display: none;">
+                            <textarea id="waCustomTemplateInput" class="form-control form-control-sm" rows="4" placeholder="Tulis template pesan custom..."></textarea>
+                            <small class="text-muted d-block mt-1">
+                                Variabel tersedia: <code>{nama}</code>, <code>{jabatan}</code>, <code>{lembaga}</code>, <code>{nomor}</code>, <code>{tanggal}</code>, <code>{hal}</code>, <code>{link}</code>
+                            </small>
+                        </div>
+                        <div class="p-2 rounded border small" id="waLivePreviewBox" style="background: #dcf8c6; white-space: pre-wrap; font-family: inherit; max-height: 160px; overflow-y: auto; color: #1e293b;">
+                            Memuat pratinjau pesan...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grup 1: Belum Dikirim -->
+                <div class="card border-warning mb-3 shadow-none">
+                    <div class="card-header bg-warning text-dark py-2 px-3 d-flex justify-content-between align-items-center">
+                        <span class="font-weight-bold small">
+                            <i class="fas fa-clock mr-1"></i> Belum Dikirim
+                        </span>
+                        <span class="badge badge-dark" id="countBelumDikirim">0</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered table-hover mb-0" id="tablePenerimaBelum">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th width="5%">#</th>
+                                    <th>Penerima</th>
+                                    <th width="22%">No. WhatsApp</th>
+                                    <th width="20%">Status</th>
+                                    <th width="24%" class="text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Grup 2: Sudah Dikirim -->
+                <div class="card border-success mb-0 shadow-none">
+                    <div class="card-header bg-success text-white py-2 px-3 d-flex justify-content-between align-items-center" style="cursor: pointer;" data-toggle="collapse" data-target="#collapseSudahDikirim">
+                        <span class="font-weight-bold small">
+                            <i class="fas fa-check-circle mr-1"></i> Sudah Dikirim
+                        </span>
+                        <div>
+                            <span class="badge badge-light text-success mr-1" id="countSudahDikirim">0</span>
+                            <i class="fas fa-chevron-down small"></i>
+                        </div>
+                    </div>
+                    <div id="collapseSudahDikirim" class="collapse show">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover mb-0" id="tablePenerimaSudah">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th width="5%">#</th>
+                                        <th>Penerima</th>
+                                        <th width="22%">No. WhatsApp</th>
+                                        <th width="20%">Status</th>
+                                        <th width="24%" class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <small class="text-muted mr-auto">Setiap penerima memiliki link unik pribadi &bull; Klik <b>Kirim WA</b> untuk mengirim dan menandai terkirim.</small>
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 </div>
 
 <script>
@@ -397,6 +507,213 @@ document.addEventListener('DOMContentLoaded', function() {
             html: '<div class="text-left"><strong>Dari:</strong> ' + reviewer + '<hr class="my-2"><div class="p-2 bg-light rounded border">' + $('<div>').text(catatan).html() + '</div></div>',
             icon: 'info'
         });
+    });
+
+    let currentPenerimaModalData = { surat: null, items: [] };
+
+    function buildWaMessageByMode(surat, item, mode) {
+        const nama = item ? item.nama : 'Bapak/Ibu';
+        const jabatanPlain = (item && item.jabatan) ? item.jabatan : '';
+        const jabatan = jabatanPlain ? ' (' + jabatanPlain + ')' : '';
+        const viewUrl = item ? item.viewUrl : '';
+        const lembaga = (surat && surat.lembaga) ? surat.lembaga : 'TPQ Smart';
+        const nomor = (surat && surat.nomor) ? surat.nomor : '-';
+        const hal = (surat && surat.hal) ? surat.hal : '-';
+        const tanggal = (surat && surat.tanggal) ? surat.tanggal : '-';
+
+        if (mode === 'custom') {
+            let tpl = $('#waCustomTemplateInput').val() || '';
+            return tpl
+                .replace(/\{nama\}/gi, nama)
+                .replace(/\{jabatan\}/gi, jabatanPlain)
+                .replace(/\{lembaga\}/gi, lembaga)
+                .replace(/\{nomor\}/gi, nomor)
+                .replace(/\{tanggal\}/gi, tanggal)
+                .replace(/\{hal\}/gi, hal)
+                .replace(/\{link\}/gi, viewUrl);
+        }
+        if (mode === 'simple') {
+            return "Assalamu'alaikum " + nama + ", berikut surat resmi (" + hal + "): " + viewUrl;
+        }
+        if (mode === 'detail') {
+            return "Assalamu'alaikum Wr. Wb.\n"
+                + "Kepada Yth. *" + nama + "*" + jabatan + "\n\n"
+                + "Dengan hormat, bersama ini kami sampaikan surat resmi dari *" + lembaga + "*:\n"
+                + "• *Nomor Surat:* " + nomor + "\n"
+                + "• *Tanggal Surat:* " + tanggal + "\n"
+                + "• *Perihal:* " + hal + "\n\n"
+                + "Mohon berkenan membuka dan mengunduh dokumen surat resmi Anda melalui tautan pribadi berikut:\n"
+                + viewUrl + "\n\n"
+                + "Terima kasih atas perhatian dan kerja samanya.\n"
+                + "Wassalamu'alaikum Wr. Wb.";
+        }
+        return "Assalamu'alaikum Wr. Wb.\n"
+            + "Yth. *" + nama + "*,\n\n"
+            + "Berikut kami sampaikan surat resmi dari *" + lembaga + "*:\n"
+            + "• *Nomor:* " + nomor + "\n"
+            + "• *Perihal:* " + hal + "\n\n"
+            + "Silakan buka surat resmi Anda melalui link pribadi berikut:\n"
+            + viewUrl;
+    }
+
+    function renderWaLivePreview() {
+        const mode = $('input[name="waTemplateMode"]:checked').val() || 'medium';
+        const sampleItem = (currentPenerimaModalData.items && currentPenerimaModalData.items.length > 0)
+            ? currentPenerimaModalData.items[0]
+            : null;
+        if (!currentPenerimaModalData.surat || !sampleItem) {
+            $('#waLivePreviewBox').text('Belum ada data penerima untuk pratinjau pesan.');
+            return;
+        }
+        $('#waLivePreviewBox').text(buildWaMessageByMode(currentPenerimaModalData.surat, sampleItem, mode));
+    }
+
+    $(document).on('change', 'input[name="waTemplateMode"]', function() {
+        const mode = $(this).val();
+        if (mode === 'custom') {
+            if (!$('#waCustomTemplateInput').val().trim()) {
+                $('#waCustomTemplateInput').val(
+                    "Assalamu'alaikum *{nama}*,\nBerikut surat resmi *{hal}* (No: {nomor}) dari *{lembaga}*:\n{link}"
+                );
+            }
+            $('#waCustomEditorWrap').slideDown(150);
+        } else {
+            $('#waCustomEditorWrap').slideUp(150);
+        }
+        renderWaLivePreview();
+    });
+
+    $(document).on('input', '#waCustomTemplateInput', function() {
+        if ($('input[name="waTemplateMode"]:checked').val() === 'custom') {
+            renderWaLivePreview();
+        }
+    });
+
+    function buildWaUrlWithPhoneAndText(phone, text) {
+        let digits = String(phone || '').replace(/[^0-9]/g, '');
+        if (digits.startsWith('0')) {
+            digits = '62' + digits.slice(1);
+        } else if (digits.startsWith('8')) {
+            digits = '62' + digits;
+        }
+        return (digits ? 'https://wa.me/' + digits : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
+    }
+
+    function buildPenerimaRowHtml(item, idx, rowNum) {
+        const isSent = item.statusKirim === 'Sudah';
+        const kirimBadge = isSent
+            ? '<span class="badge badge-success"><i class="fas fa-check"></i> Terkirim' + (item.tanggalKirim ? ' (' + item.tanggalKirim + ')' : '') + '</span>'
+            : '<span class="badge badge-secondary">Belum dikirim</span>';
+        const bacaBadge = item.openedAt
+            ? '<small class="d-block text-primary mt-1"><i class="fas fa-eye"></i> Dibuka ' + item.openedAt + ' (' + item.openCount + 'x)</small>'
+            : '<small class="d-block text-muted mt-1">Belum dibuka</small>';
+
+        return '<tr data-penerima-id="' + item.id + '" data-item-index="' + idx + '">'
+            + '<td class="align-middle text-center row-num">' + rowNum + '</td>'
+            + '<td class="align-middle"><strong>' + $('<div>').text(item.nama).html() + '</strong>'
+            + (item.jabatan ? '<small class="d-block text-muted">' + $('<div>').text(item.jabatan).html() + '</small>' : '')
+            + '</td>'
+            + '<td class="align-middle"><input type="text" class="form-control form-control-sm input-no-wa" value="' + $('<div>').text(item.noWa || '').html() + '" placeholder="0812..."></td>'
+            + '<td class="align-middle status-cell">' + kirimBadge + bacaBadge + '</td>'
+            + '<td class="align-middle text-center">'
+            +   '<div class="btn-group btn-group-sm">'
+            +     '<button type="button" class="btn ' + (isSent ? 'btn-outline-success' : 'btn-success') + ' btn-send-wa-row" data-id="' + item.id + '" data-item-index="' + idx + '" title="' + (isSent ? 'Kirim Ulang via WhatsApp' : 'Kirim via WhatsApp') + '"><i class="fab fa-whatsapp"></i> ' + (isSent ? 'Ulang' : 'Kirim') + '</button>'
+            +     '<button type="button" class="btn btn-outline-primary btn-copy-penerima-link" data-url="' + $('<div>').text(item.viewUrl).html() + '" title="Salin Link"><i class="fas fa-link"></i></button>'
+            +     '<a href="' + $('<div>').text(item.viewUrl).html() + '" target="_blank" class="btn btn-outline-secondary" title="Buka Surat"><i class="fas fa-external-link-alt"></i></a>'
+            +   '</div>'
+            + '</td>'
+            + '</tr>';
+    }
+
+    function renderPenerimaGroupedTables() {
+        const $tbodyBelum = $('#tablePenerimaBelum tbody');
+        const $tbodySudah = $('#tablePenerimaSudah tbody');
+        const items = currentPenerimaModalData.items || [];
+
+        let htmlBelum = '';
+        let htmlSudah = '';
+        let countBelum = 0;
+        let countSudah = 0;
+
+        items.forEach(function(item, idx) {
+            if (item.statusKirim === 'Sudah') {
+                countSudah++;
+                htmlSudah += buildPenerimaRowHtml(item, idx, countSudah);
+            } else {
+                countBelum++;
+                htmlBelum += buildPenerimaRowHtml(item, idx, countBelum);
+            }
+        });
+
+        $('#countBelumDikirim').text(countBelum);
+        $('#countSudahDikirim').text(countSudah);
+
+        $tbodyBelum.html(htmlBelum || '<tr><td colspan="5" class="text-center text-success py-3"><i class="fas fa-check-double mr-1"></i> Semua penerima sudah dikirim!</td></tr>');
+        $tbodySudah.html(htmlSudah || '<tr><td colspan="5" class="text-center text-muted py-3">Belum ada surat yang dikirim.</td></tr>');
+    }
+
+    $(document).on('click', '.btn-kirim-penerima', function() {
+        const idSurat = $(this).data('id');
+        const $tbodyBelum = $('#tablePenerimaBelum tbody');
+        const $tbodySudah = $('#tablePenerimaSudah tbody');
+        currentPenerimaModalData = { surat: null, items: [] };
+        $('#waLivePreviewBox').text('Memuat pratinjau pesan...');
+        $('#countBelumDikirim, #countSudahDikirim').text('0');
+        $tbodyBelum.html('<tr><td colspan="5" class="text-center py-4"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat daftar penerima...</td></tr>');
+        $tbodySudah.html('');
+        $('#modalKirimWaPenerima').modal('show');
+
+        $.get('<?= base_url('backend/administrasi/surat-keluar/penerima-links') ?>/' + idSurat, function(res) {
+            if (!res.success) {
+                $tbodyBelum.html('<tr><td colspan="5" class="text-center text-danger py-3">' + (res.message || 'Gagal memuat') + '</td></tr>');
+                return;
+            }
+            currentPenerimaModalData = { surat: res.surat, items: res.items || [] };
+            renderWaLivePreview();
+
+            $('#modalPenerimaSuratInfo').html(
+                '<strong>Nomor:</strong> ' + $('<div>').text(res.surat.nomor).html()
+                + ' &bull; <strong>Perihal:</strong> ' + $('<div>').text(res.surat.hal).html()
+            );
+
+            renderPenerimaGroupedTables();
+        }, 'json').fail(function() {
+            $tbodyBelum.html('<tr><td colspan="5" class="text-center text-danger py-3">Gagal memuat data penerima.</td></tr>');
+        });
+    });
+
+    $(document).on('click', '.btn-send-wa-row', function() {
+        const $btn = $(this);
+        const $row = $btn.closest('tr');
+        const idPenerima = $btn.data('id');
+        const idx = parseInt($btn.data('item-index'), 10);
+        const item = (currentPenerimaModalData.items && currentPenerimaModalData.items[idx]) || null;
+        const mode = $('input[name="waTemplateMode"]:checked').val() || 'medium';
+        const noWa = $row.find('.input-no-wa').val().trim();
+        const waText = buildWaMessageByMode(currentPenerimaModalData.surat, item, mode);
+        const waUrl = buildWaUrlWithPhoneAndText(noWa, waText);
+
+        window.open(waUrl, '_blank');
+
+        $.post('<?= base_url('backend/administrasi/surat-keluar/mark-sent') ?>/' + idPenerima, { no_wa: noWa }, function(res) {
+            if (res.success && item) {
+                item.statusKirim = 'Sudah';
+                item.tanggalKirim = res.tanggalKirim;
+                item.noWa = noWa;
+                renderPenerimaGroupedTables();
+            }
+        }, 'json');
+    });
+
+    $(document).on('click', '.btn-copy-penerima-link', function() {
+        const url = $(this).data('url');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Link penerima disalin', showConfirmButton: false, timer: 1800 });
+            });
+        } else {
+            Swal.fire({ title: 'Link Penerima', html: '<input type="text" class="form-control form-control-sm" value="' + url + '" onclick="this.select()" readonly>' });
+        }
     });
 });
 </script>

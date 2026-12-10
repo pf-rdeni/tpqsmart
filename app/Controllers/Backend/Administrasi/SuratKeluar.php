@@ -659,6 +659,7 @@ class SuratKeluar extends BaseController
                     'NamaPenerima'    => formatNamaGelar($p['nama'] ?? ''),
                     'JabatanPenerima' => $p['jabatan'] ?? '',
                     'StatusKirim'     => 'Belum',
+                    'AccessToken'     => bin2hex(random_bytes(16)),
                 ]);
             }
         } else {
@@ -670,6 +671,7 @@ class SuratKeluar extends BaseController
                     'NamaPenerima'    => formatNamaGelar($suratData['TujuanNama']),
                     'JabatanPenerima' => $suratData['TujuanJabatan'],
                     'StatusKirim'     => 'Belum',
+                    'AccessToken'     => bin2hex(random_bytes(16)),
                 ]);
             }
         }
@@ -1102,6 +1104,189 @@ class SuratKeluar extends BaseController
             'success' => true,
             'message' => 'Link review publik berhasil dinonaktifkan.',
         ]);
+    }
+
+    /**
+     * Ambil daftar penerima individu beserta AccessToken unik dan link WhatsApp masing-masing
+     */
+    public function ajaxGetPenerimaLinks($id = null)
+    {
+        $idTpq   = session()->get('IdTpq');
+        $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+
+        $surat = $this->suratModel->find($id);
+        if (!$surat) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Surat tidak ditemukan']);
+        }
+        if (!$isAdmin && $surat['IdTpq'] != $idTpq) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $penerimaList = $this->penerimaModel->getBySurat((int) $id);
+        if (empty($penerimaList) && !empty($surat['TujuanNama'])) {
+            $newId = $this->penerimaModel->insert([
+                'IdSurat'         => $id,
+                'TipePenerima'    => 'Manual',
+                'NamaPenerima'    => $surat['TujuanNama'],
+                'JabatanPenerima' => $surat['TujuanJabatan'] ?? '',
+                'StatusKirim'     => 'Belum',
+                'AccessToken'     => bin2hex(random_bytes(16)),
+            ]);
+            if ($newId) {
+                $penerimaList = $this->penerimaModel->getBySurat((int) $id);
+            }
+        }
+
+        $db    = \Config\Database::connect();
+        $tpq   = !empty($surat['IdTpq']) ? $this->tpqModel->find($surat['IdTpq']) : null;
+        $lembaga = $tpq['NamaTpq'] ?? 'TPQ Smart';
+        $nomor = $surat['NomorSurat'] ?: '-';
+        $hal   = $surat['Hal'] ?: '-';
+
+        $items = [];
+        foreach ($penerimaList as $p) {
+            $updateRow = [];
+            $token = $p['AccessToken'] ?? '';
+            if (empty($token)) {
+                $token = bin2hex(random_bytes(16));
+                $updateRow['AccessToken'] = $token;
+            }
+
+            $noWa = trim((string) ($p['NoWa'] ?? ''));
+            if ($noWa === '') {
+                $refId = $p['IdReferensi'] ?? null;
+                $tipe  = $p['TipePenerima'] ?? 'Manual';
+                if ($tipe === 'Guru') {
+                    $g = null;
+                    if (!empty($refId) && (string) $refId !== '2147483647') {
+                        $g = $db->table('tbl_guru')->select('NoHp')->where('IdGuru', $refId)->get()->getRowArray();
+                    }
+                    if (!$g && !empty($p['NamaPenerima'])) {
+                        $cleanNama = trim(explode(',', (string) $p['NamaPenerima'])[0]);
+                        $gBuilder  = $db->table('tbl_guru')->select('NoHp');
+                        if (!empty($surat['IdTpq']) && (string) $surat['IdTpq'] !== '0') {
+                            $gBuilder->where('IdTpq', $surat['IdTpq']);
+                        }
+                        $g = $gBuilder->groupStart()
+                                ->where('LOWER(Nama)', strtolower(trim((string) $p['NamaPenerima'])))
+                                ->orLike('Nama', $cleanNama, 'both')
+                            ->groupEnd()
+                            ->get()->getRowArray();
+                    }
+                    $noWa = trim((string) ($g['NoHp'] ?? ''));
+                } elseif ($tipe === 'TujuanMaster' && !empty($refId)) {
+                    $tm = $db->table('tbl_surat_tujuan_master')->select('NoHp')->where('Id', $refId)->get()->getRowArray();
+                    $noWa = trim((string) ($tm['NoHp'] ?? ''));
+                } elseif (in_array($tipe, ['Santri', 'WaliSantri'], true) && !empty($refId)) {
+                    $s = $db->table('tbl_santri_baru')
+                        ->select('NoHpWali, NoHpAyah, NoHpIbu, NoHpSantri')
+                        ->groupStart()
+                            ->where('id', $refId)
+                            ->orWhere('IdSantri', $refId)
+                        ->groupEnd()
+                        ->get()->getRowArray();
+                    if ($s) {
+                        $noWa = trim((string) ($s['NoHpWali'] ?: ($s['NoHpAyah'] ?: ($s['NoHpIbu'] ?: ($s['NoHpSantri'] ?? '')))));
+                    }
+                }
+                if ($noWa !== '') {
+                    $updateRow['NoWa'] = $noWa;
+                }
+            }
+
+            if (!empty($updateRow)) {
+                $this->penerimaModel->update($p['Id'], $updateRow);
+            }
+
+            $viewUrl = base_url('surat/lihat/' . $token);
+            $nama    = $p['NamaPenerima'] ?: 'Bapak/Ibu';
+            $waText  = "Assalamu'alaikum Wr. Wb.\n"
+                     . "Yth. *{$nama}*,\n\n"
+                     . "Berikut kami sampaikan surat resmi dari *{$lembaga}*:\n"
+                     . "• *Nomor:* {$nomor}\n"
+                     . "• *Perihal:* {$hal}\n\n"
+                     . "Silakan buka surat resmi Anda melalui link pribadi berikut:\n"
+                     . "{$viewUrl}";
+
+            $waDigits = $this->normalizeWaPhone($noWa);
+            $waUrl    = ($waDigits !== '' ? "https://wa.me/{$waDigits}" : "https://wa.me/") . '?text=' . rawurlencode($waText);
+
+            $items[] = [
+                'id'              => $p['Id'],
+                'nama'            => $nama,
+                'jabatan'         => $p['JabatanPenerima'] ?? '',
+                'tipe'            => $p['TipePenerima'] ?? 'Manual',
+                'noWa'            => $noWa,
+                'statusKirim'     => $p['StatusKirim'] ?? 'Belum',
+                'tanggalKirim'    => !empty($p['TanggalKirim']) ? date('d/m/Y', strtotime($p['TanggalKirim'])) : null,
+                'openedAt'        => !empty($p['OpenedAt']) ? date('d/m/Y H:i', strtotime($p['OpenedAt'])) : null,
+                'openCount'       => (int) ($p['OpenCount'] ?? 0),
+                'viewUrl'         => $viewUrl,
+                'waUrl'           => $waUrl,
+            ];
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'surat'   => [
+                'id'      => $surat['Id'],
+                'nomor'   => $nomor,
+                'hal'     => $hal,
+                'tanggal' => !empty($surat['Tanggal']) ? date('d F Y', strtotime($surat['Tanggal'])) : '-',
+                'lembaga' => $lembaga,
+                'status'  => $surat['Status'],
+            ],
+            'items'   => $items,
+        ]);
+    }
+
+    /**
+     * Tandai penerima sudah dikirim via WhatsApp dan simpan NoWa jika diubah
+     */
+    public function ajaxMarkPenerimaSent($idPenerima = null)
+    {
+        $row = $this->penerimaModel->find($idPenerima);
+        if (!$row) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data penerima tidak ditemukan']);
+        }
+
+        $idTpq   = session()->get('IdTpq');
+        $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+        $surat   = $this->suratModel->find($row['IdSurat']);
+        if (!$surat || (!$isAdmin && $surat['IdTpq'] != $idTpq)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $updateData = [
+            'StatusKirim'  => 'Sudah',
+            'TanggalKirim' => date('Y-m-d'),
+        ];
+
+        $noWa = trim((string) $this->request->getPost('no_wa'));
+        if ($noWa !== '') {
+            $updateData['NoWa'] = $noWa;
+        }
+
+        $this->penerimaModel->update($idPenerima, $updateData);
+
+        return $this->response->setJSON([
+            'success'      => true,
+            'tanggalKirim' => date('d/m/Y'),
+        ]);
+    }
+
+    private function normalizeWaPhone(?string $phone): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', (string) $phone);
+        if ($digits === '') {
+            return '';
+        }
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62' . $digits;
+        }
+        return $digits;
     }
 
     /**

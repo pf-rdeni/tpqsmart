@@ -19,6 +19,10 @@ class SuratPenerimaModel extends Model
         'JabatanPenerima',
         'StatusKirim',
         'TanggalKirim',
+        'AccessToken',
+        'NoWa',
+        'OpenedAt',
+        'OpenCount',
     ];
 
     protected $useTimestamps = true;
@@ -28,5 +32,14 @@ class SuratPenerimaModel extends Model
     public function getBySurat(int $idSurat): array
     {
         return $this->where('IdSurat', $idSurat)->orderBy('Id', 'ASC')->findAll();
+    }
+
+    public function findByAccessToken(string $token): ?array
+    {
+        if (empty($token)) {
+            return null;
+        }
+        $row = $this->where('AccessToken', $token)->first();
+        return $row ?: null;
     }
 }

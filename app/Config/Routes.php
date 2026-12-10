@@ -1110,6 +1110,8 @@ $routes->post('backend/administrasi/surat-keluar/delete/(:num)', 'Backend\Admini
 $routes->post('backend/administrasi/surat-keluar/ubah-status/(:num)', 'Backend\Administrasi\SuratKeluar::ubahStatus/$1');
 $routes->post('backend/administrasi/surat-keluar/review-link/(:num)', 'Backend\Administrasi\SuratKeluar::generateReviewLink/$1');
 $routes->post('backend/administrasi/surat-keluar/review-revoke/(:num)', 'Backend\Administrasi\SuratKeluar::revokeReviewLink/$1');
+$routes->get('backend/administrasi/surat-keluar/penerima-links/(:num)', 'Backend\Administrasi\SuratKeluar::ajaxGetPenerimaLinks/$1');
+$routes->post('backend/administrasi/surat-keluar/mark-sent/(:num)', 'Backend\Administrasi\SuratKeluar::ajaxMarkPenerimaSent/$1');
 
 // Laporan Rekapitulasi & Ekspor Excel (Fase 4)
 $routes->get('backend/administrasi/laporan', 'Backend\Administrasi\SuratLaporan::index');
@@ -1204,6 +1206,10 @@ $routes->get('surat/review/(:alphanum)', 'PublicSuratReview::index/$1');
 $routes->post('surat/review/(:alphanum)/submit', 'PublicSuratReview::submit/$1');
 $routes->post('surat/review/(:alphanum)/verify-pin', 'PublicSuratReview::verifyPin/$1');
 $routes->get('surat/review/(:alphanum)/pdf', 'PublicSuratReview::downloadPdf/$1');
+
+// Public Penerima Surat (Tanpa Login, Token-Based Per Individu)
+$routes->get('surat/lihat/(:alphanum)', 'PublicSuratView::index/$1');
+$routes->get('surat/lihat/(:alphanum)/pdf', 'PublicSuratView::downloadPdf/$1');
 
 $routes->get('logout', 'Dashboard::logout');
 

@@ -119,6 +119,8 @@ class Filters extends BaseFilters
                     'tv/*',                // TV Digital Public View & API
                     'surat/review',        // Public Draft Surat Review
                     'surat/review/*',      // Public Draft Surat Review & Submit
+                    'surat/lihat',         // Public Penerima Surat View
+                    'surat/lihat/*',       // Public Penerima Surat View & PDF
                 ]
             ],
         ],

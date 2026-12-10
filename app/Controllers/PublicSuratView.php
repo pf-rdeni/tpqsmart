@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Controllers\Backend\Administrasi\SuratKeluar;
+use App\Models\Administrasi\SuratLampiranModel;
+use App\Models\Administrasi\SuratModel;
+use App\Models\Administrasi\SuratPenerimaModel;
+use App\Models\Administrasi\SuratTemplateModel;
+use Mpdf\Mpdf;
+
+class PublicSuratView extends BaseController
+{
+    protected SuratModel $suratModel;
+    protected SuratPenerimaModel $penerimaModel;
+    protected SuratLampiranModel $lampiranModel;
+    protected SuratTemplateModel $templateModel;
+
+    public function __construct()
+    {
+        $this->suratModel    = new SuratModel();
+        $this->penerimaModel = new SuratPenerimaModel();
+        $this->lampiranModel = new SuratLampiranModel();
+        $this->templateModel = new SuratTemplateModel();
+    }
+
+    /**
+     * Halaman surat resmi khusus untuk penerima individu berbasis AccessToken
+     */
+    public function index(string $token = '')
+    {
+        if (empty($token) || !ctype_alnum($token)) {
+            return view('public/surat_lihat', [
+                'valid'        => false,
+                'errorTitle'   => 'Link Tidak Valid',
+                'errorMessage' => 'Format link surat tidak valid.',
+            ]);
+        }
+
+        $penerima = $this->penerimaModel->findByAccessToken($token);
+        $surat    = $penerima ? $this->suratModel->find($penerima['IdSurat']) : null;
+
+        if (!$penerima || !$surat) {
+            return view('public/surat_lihat', [
+                'valid'        => false,
+                'errorTitle'   => 'Surat Tidak Ditemukan',
+                'errorMessage' => 'Link surat tidak ditemukan atau sudah tidak berlaku.',
+            ]);
+        }
+
+        $status = $surat['Status'] ?? '';
+        if ($status === 'Draft') {
+            return view('public/surat_lihat', [
+                'valid'        => false,
+                'bannerType'   => 'warning',
+                'errorTitle'   => 'SURAT MASIH BERSTATUS DRAFT',
+                'errorMessage' => 'Dokumen ini masih dalam tahap penyusunan dan belum dirilis secara resmi.',
+            ]);
+        }
+
+        if ($status === 'Dibatalkan') {
+            return view('public/surat_lihat', [
+                'valid'        => false,
+                'bannerType'   => 'danger',
+                'errorTitle'   => 'SURAT DIBATALKAN / DITARIK',
+                'errorMessage' => 'PERINGATAN: Surat ini telah dibatalkan atau ditarik kembali oleh penerbit dan tidak berlaku lagi.',
+            ]);
+        }
+
+        // Catat tracking buka link
+        $this->penerimaModel->update($penerima['Id'], [
+            'OpenedAt'  => $penerima['OpenedAt'] ?: date('Y-m-d H:i:s'),
+            'OpenCount' => ((int) ($penerima['OpenCount'] ?? 0)) + 1,
+        ]);
+
+        $sk = new SuratKeluar();
+        $sk->initController($this->request, $this->response, $this->logger);
+
+        $lampiranList = $this->lampiranModel->getBySurat((int) $surat['Id']);
+        $template     = !empty($surat['IdTemplate']) ? $this->templateModel->find($surat['IdTemplate']) : null;
+
+        $viewData                 = $sk->prepareSuratViewData($surat, $penerima, $template);
+        $viewData['lampiranList'] = $lampiranList;
+        $viewData['isPreview']    = true;
+        $viewData['isPdf']        = false;
+
+        $previewHtml = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
+
+        return view('public/surat_lihat', [
+            'valid'        => true,
+            'token'        => $token,
+            'surat'        => $surat,
+            'penerima'     => $penerima,
+            'tpq'          => $viewData['tpq'] ?? null,
+            'lampiranList' => $lampiranList,
+            'previewHtml'  => $previewHtml,
+        ]);
+    }
+
+    /**
+     * Unduh PDF pribadi khusus untuk penerima pemilik token
+     */
+    public function downloadPdf(string $token = '')
+    {
+        if (empty($token) || !ctype_alnum($token)) {
+            return $this->response->setStatusCode(404)->setBody('Link tidak valid.');
+        }
+
+        $penerima = $this->penerimaModel->findByAccessToken($token);
+        $surat    = $penerima ? $this->suratModel->find($penerima['IdSurat']) : null;
+
+        if (!$penerima || !$surat || ($surat['Status'] ?? '') !== 'Final') {
+            return $this->response->setStatusCode(403)->setBody('Dokumen tidak tersedia.');
+        }
+
+        $sk = new SuratKeluar();
+        $sk->initController($this->request, $this->response, $this->logger);
+
+        $lampiranList = $this->lampiranModel->getBySurat((int) $surat['Id']);
+        $template     = !empty($surat['IdTemplate']) ? $this->templateModel->find($surat['IdTemplate']) : null;
+
+        $ukuran    = $template['UkuranKertas'] ?? 'A4';
+        $orientasi = ($template['Orientasi'] ?? 'Portrait') === 'Landscape' ? 'L' : 'P';
+        $mAtas     = $template['MarginAtas'] ?? 20;
+        $mBawah    = $template['MarginBawah'] ?? 20;
+        $mKiri     = $template['MarginKiri'] ?? 20;
+        $mKanan    = $template['MarginKanan'] ?? 20;
+
+        $mpdf = new Mpdf([
+            'mode'          => 'utf-8',
+            'format'        => $sk->resolveMpdfPaperFormat($ukuran),
+            'orientation'   => $orientasi,
+            'margin_top'    => $mAtas,
+            'margin_bottom' => $mBawah,
+            'margin_left'   => $mKiri,
+            'margin_right'  => $mKanan,
+        ]);
+
+        $viewData                 = $sk->prepareSuratViewData($surat, $penerima, $template);
+        $viewData['lampiranList'] = $lampiranList;
+        $viewData['isPdf']        = true;
+
+        $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
+        $mpdf->WriteHTML($html);
+
+        $cleanNomor = preg_replace('/[^A-Za-z0-9\-]/', '-', $surat['NomorSurat'] ?: 'SURAT');
+        $cleanNama  = preg_replace('/[^A-Za-z0-9]/', '', $penerima['NamaPenerima'] ?: 'DOKUMEN');
+        $filename   = date('Y-m-d') . '_' . $cleanNomor . '_' . $cleanNama . '.pdf';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+            ->setBody($mpdf->Output($filename, 'S'));
+    }
+}
