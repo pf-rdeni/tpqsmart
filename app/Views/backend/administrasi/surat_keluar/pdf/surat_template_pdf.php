@@ -48,6 +48,7 @@
                 min-height: 100%;
             }
             .page-sheet {
+                position: relative;
                 background: #ffffff;
                 width: <?= $paperWidthMm ?>mm;
                 min-height: <?= $paperHeightMm ?>mm;
@@ -55,6 +56,21 @@
                 box-shadow: 0 4px 12px rgba(0,0,0,0.3);
                 box-sizing: border-box;
                 margin: 0 auto;
+            }
+            .watermark-overlay {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%) rotate(-35deg);
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: 62pt;
+                font-weight: bold;
+                color: rgba(220, 53, 69, 0.15);
+                pointer-events: none;
+                user-select: none;
+                white-space: nowrap;
+                z-index: 99;
+                letter-spacing: 5px;
             }
             .page-sheet.page-sheet-landscape {
                 width: <?= max($paperWidthMm, $paperHeightMm) ?>mm;
@@ -249,6 +265,9 @@
 </head>
 <body>
     <div class="page-sheet">
+    <?php if (!empty($watermarkText) && empty($isPdf)): ?>
+        <div class="watermark-overlay"><?= esc($watermarkText) ?></div>
+    <?php endif; ?>
 
     <!-- 1. KOP SURAT -->
     <?php if (!empty($template['ShowKopLembaga']) && $template['ShowKopLembaga'] == 1 && !empty($kopImageSrc)): ?>
@@ -611,6 +630,9 @@
                 $tipeLamp        = strtolower($lamp['TipeFile'] ?? '');
             ?>
             <div class="page-sheet <?= $isLampLandscape ? 'page-sheet-landscape' : '' ?>">
+                <?php if (!empty($watermarkText) && empty($isPdf)): ?>
+                    <div class="watermark-overlay"><?= esc($watermarkText) ?></div>
+                <?php endif; ?>
                 <?php if ($jenisLamp === 'File' && $tipeLamp === 'pdf'): ?>
                     <?php if (!empty($lamp['JudulLampiran'])): ?>
                         <div class="lampiran-header"><?= esc($lamp['JudulLampiran']) ?></div>

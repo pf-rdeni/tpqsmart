@@ -12,7 +12,7 @@
 <body class="bg-light">
     <div class="container mt-5" style="max-width: 650px;">
         <div class="card shadow-sm border-0">
-            <div class="card-header bg-<?= esc($type ?? 'danger') ?> text-white py-3">
+            <div class="card-header bg-<?= esc($type ?? 'danger') ?> <?= ($type ?? 'danger') === 'warning' ? 'text-dark' : 'text-white' ?> py-3">
                 <h5 class="mb-0 font-weight-bold">
                     <i class="fas <?= ($type ?? 'danger') === 'info' ? 'fa-info-circle' : (($type ?? 'danger') === 'warning' ? 'fa-exclamation-triangle' : 'fa-times-circle') ?> me-2"></i>
                     <?= esc($title ?? 'Tanda Tangan Tidak Valid') ?>

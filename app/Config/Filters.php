@@ -117,6 +117,8 @@ class Filters extends BaseFilters
                     'survey/*',            // Public Survey fill, hasil, submit, api
                     'tv',                  // TV Digital Public View
                     'tv/*',                // TV Digital Public View & API
+                    'surat/review',        // Public Draft Surat Review
+                    'surat/review/*',      // Public Draft Surat Review & Submit
                 ]
             ],
         ],

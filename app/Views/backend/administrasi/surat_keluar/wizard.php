@@ -475,7 +475,7 @@
             <input type="hidden" name="IdSurat" id="wizardIdSurat" value="<?= esc($surat['Id']) ?>">
         <?php endif; ?>
         <input type="hidden" name="IdTpq" id="wizardIdTpq" value="<?= esc($isAdmin ? ($surat['IdTpq'] ?? '0') : $idTpq) ?>">
-        <input type="hidden" name="Status" id="wizardStatus" value="Final">
+        <input type="hidden" name="Status" id="wizardStatus" value="<?= esc($surat['Status'] ?? 'Final') ?>">
 
         <!-- ============================================================== -->
         <!-- STEP 1: PERSIAPAN SURAT (4 KARTU ACCORDION WAJIB) -->
@@ -1739,9 +1739,14 @@
                             <i class="fas fa-check-double text-success mr-1"></i> Langkah 3 dari 3 &bull; Penerima & Finalisasi
                         </span>
                     </div>
-                    <button type="button" class="btn btn-success <?= !empty($isEdit) ? '' : 'btn-lg' ?> px-4 py-2 font-weight-bold btn-submit-wizard shadow-sm mb-1" id="btnSubmitFinal" title="Simpan Perubahan Surat" style="border-radius: 6px; min-width: 180px;">
-                        <?= !empty($isEdit) ? '<i class="fas fa-save mr-1"></i> Simpan Perubahan' : '<i class="fas fa-paper-plane mr-2"></i> Finalisasi & Simpan Surat' ?>
-                    </button>
+                    <div class="d-flex flex-wrap align-items-center mb-1" style="gap: 8px;">
+                        <button type="button" class="btn btn-outline-warning text-dark px-3 py-2 font-weight-bold btn-submit-wizard shadow-sm" id="btnSaveDraft" data-status="Draft" title="Simpan sebagai Draft (menampilkan watermark DRAFT)" style="border-radius: 6px;">
+                            <i class="fas fa-file-signature mr-1"></i> Simpan Draft
+                        </button>
+                        <button type="button" class="btn btn-success <?= !empty($isEdit) ? '' : 'btn-lg' ?> px-4 py-2 font-weight-bold btn-submit-wizard shadow-sm" id="btnSubmitFinal" data-status="Final" title="Simpan Perubahan Surat" style="border-radius: 6px; min-width: 180px;">
+                            <?= !empty($isEdit) ? '<i class="fas fa-save mr-1"></i> Simpan Perubahan (Final)' : '<i class="fas fa-paper-plane mr-2"></i> Finalisasi & Simpan Surat' ?>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1767,6 +1772,19 @@
                     <a href="#" id="modalBtnZip" class="btn btn-primary btn-lg mb-3 font-weight-bold shadow-sm">
                         <i class="fas fa-file-archive mr-2"></i> Unduh File ZIP (PDF Individual per Penerima)
                     </a>
+                    <div id="modalReviewWrapper" class="mb-3 p-3 bg-light rounded border" style="display: none;">
+                        <div class="small font-weight-bold text-dark mb-2">
+                            <i class="fas fa-share-alt text-success mr-1"></i> Minta Persetujuan Draft Sebelum Release
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-center" style="gap: 8px;">
+                            <button type="button" id="modalBtnWaReview" class="btn btn-success font-weight-bold shadow-sm">
+                                <i class="fab fa-whatsapp mr-1"></i> Kirim Review via WhatsApp
+                            </button>
+                            <button type="button" id="modalBtnCopyReview" class="btn btn-outline-primary font-weight-bold shadow-sm">
+                                <i class="fas fa-link mr-1"></i> Salin Link Review
+                            </button>
+                        </div>
+                    </div>
                     <div class="row pt-2 border-top">
                         <div class="col-6 pr-1">
                             <a href="<?= base_url('backend/administrasi/surat-keluar') ?>" class="btn btn-outline-primary btn-block">
@@ -3503,9 +3521,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         let btn = $(this);
         let origHtml = btn.html();
+        let targetStatus = btn.data('status') || $('#wizardStatus').val() || 'Final';
+        $('#wizardStatus').val(targetStatus);
 
         $('.btn-submit-wizard, #btnSubmitFinal').prop('disabled', true);
-        btn.html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + (isEditMode ? 'Menyimpan...' : 'Memfinalisasi...'));
+        let loadingLabel = targetStatus === 'Draft' ? 'Menyimpan Draft...' : (isEditMode ? 'Menyimpan...' : 'Memfinalisasi...');
+        btn.html('<i class="fas fa-spinner fa-spin mr-1"></i> ' + loadingLabel);
 
         let formData = $('#wizardForm').serializeArray();
         if (selectedRecipients.length > 0) {
@@ -3536,6 +3557,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         } else {
                             $('#wizardIdSurat').val(res.idSurat);
                         }
+                    }
+
+                    if ($('#wizardStatus').val() === 'Draft') {
+                        $('#modalReviewWrapper').show();
+                    } else {
+                        $('#modalReviewWrapper').hide();
                     }
 
                     $('#modalPostFinal').modal('show');
@@ -4253,7 +4280,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Utamakan jabatan sesuai mode posisi surat; jangan timpa jabatan posisi oleh status guru
                 var curJab = ($card.find('.signer-jabatan').val() || '').trim();
                 if (!curJab) {
-                    $card.find('.signer-jabatan').val(meta.defaultJabatan || $opt.data('jabatan') || '');
+                    var fallbackJab = (sumber === 'guru') ? (meta.defaultJabatan || '') : (meta.defaultJabatan || $opt.data('jabatan') || '');
+                    $card.find('.signer-jabatan').val(fallbackJab);
                 }
                 $card.find('.signer-instansi').val($opt.data('instansi') || '');
                 $card.find('.signer-nip').val($opt.data('nip') || '');
@@ -4389,6 +4417,36 @@ document.addEventListener('DOMContentLoaded', function() {
         serializeConfig();
 
     })(window.jQuery || window.$);
+
+    $('#modalBtnWaReview, #modalBtnCopyReview').on('click', function() {
+        const idSurat = $('#wizardIdSurat').val();
+        const isWa = this.id === 'modalBtnWaReview';
+        if (!idSurat) {
+            Swal.fire('Info', 'Simpan draft surat terlebih dahulu.', 'info');
+            return;
+        }
+        $.post('<?= base_url('backend/administrasi/surat-keluar/review-link') ?>/' + idSurat, { reset: '0' }, function(res) {
+            if (!res.success) {
+                Swal.fire('Gagal', res.message || 'Gagal membuat link review.', 'error');
+                return;
+            }
+            if (isWa) {
+                window.open(res.whatsappUrl, '_blank');
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(res.reviewUrl).then(() => {
+                    Swal.fire('Link Disalin!', 'Berlaku s.d. ' + res.expiredLabel, 'success');
+                });
+            } else {
+                Swal.fire({
+                    title: 'Link Review Publik',
+                    html: '<input type="text" class="form-control form-control-sm" value="' + res.reviewUrl + '" onclick="this.select()" readonly>',
+                    icon: 'info'
+                });
+            }
+        }, 'json').fail(function() {
+            Swal.fire('Error', 'Terjadi kesalahan jaringan.', 'error');
+        });
+    });
 });
 </script>
 

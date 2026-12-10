@@ -807,6 +807,7 @@ class SuratKeluar extends BaseController
                 'margin_right'  => $marginRight,
                 'tempDir'       => sys_get_temp_dir(),
             ]);
+            $this->applyMpdfWatermark($mpdf, $surat['Status'] ?? 'Final');
 
             $total = count($penerima);
             foreach ($penerima as $idx => $p) {
@@ -815,6 +816,7 @@ class SuratKeluar extends BaseController
                 }
 
                 $viewData = $this->prepareSuratViewData($surat, $p, $template);
+                $viewData['isPdf'] = true;
                 $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
                 $mpdf->WriteHTML($html);
                 $this->appendLampiranToMpdf($mpdf, $lampiranList, $template);
@@ -909,8 +911,10 @@ class SuratKeluar extends BaseController
                 'margin_right'  => $marginRight,
                 'tempDir'       => sys_get_temp_dir(),
             ]);
+            $this->applyMpdfWatermark($mpdf, $surat['Status'] ?? 'Final');
 
             $viewData = $this->prepareSuratViewData($surat, $p, $template);
+            $viewData['isPdf'] = true;
             $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
             $mpdf->WriteHTML($html);
             $this->appendLampiranToMpdf($mpdf, $lampiranList, $template);
@@ -959,6 +963,234 @@ class SuratKeluar extends BaseController
         $this->suratModel->delete($id);
 
         return $this->response->setJSON(['success' => true, 'message' => 'Surat berhasil dihapus']);
+    }
+
+    /**
+     * AJAX: Ubah Status Surat (Draft / Final / Dibatalkan) langsung dari Arsip
+     */
+    public function ubahStatus($id = null)
+    {
+        $idTpq   = session()->get('IdTpq');
+        $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+
+        $surat = $this->suratModel->find($id);
+        if (!$surat) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Surat tidak ditemukan']);
+        }
+        if (!$isAdmin && $surat['IdTpq'] != $idTpq) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $newStatus = $this->request->getPost('status');
+        if (!in_array($newStatus, ['Draft', 'Final', 'Dibatalkan'], true)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Status tidak valid']);
+        }
+
+        $this->suratModel->update($id, [
+            'Status'    => $newStatus,
+            'UpdatedBy' => function_exists('user_id') ? user_id() : null,
+        ]);
+
+        $tokenModel = new \App\Models\Administrasi\SuratSignerTokenModel();
+        if ($newStatus !== 'Final') {
+            $tokenModel->revokeBySurat($id, 'Status surat diubah menjadi ' . $newStatus);
+        } else {
+            $this->activateSignerTokensForFinal((int) $id);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'status'  => $newStatus,
+            'message' => 'Status surat berhasil diubah menjadi ' . ($newStatus === 'Dibatalkan' ? 'Dibatalkan / Ditarik' : $newStatus),
+        ]);
+    }
+
+    /**
+     * Generate atau ambil Link Review Publik Aman untuk Draft Surat
+     */
+    public function generateReviewLink($id = null)
+    {
+        $idTpq   = session()->get('IdTpq');
+        $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+
+        $surat = $this->suratModel->find($id);
+        if (!$surat) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Surat tidak ditemukan']);
+        }
+        if (!$isAdmin && $surat['IdTpq'] != $idTpq) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $forceReset = (string) $this->request->getPost('reset') === '1';
+        $pinInput   = trim((string) $this->request->getPost('pin'));
+
+        $token     = $surat['ReviewToken'] ?? '';
+        $expiredAt = $surat['ReviewTokenExpiredAt'] ?? null;
+        $isExpired = empty($expiredAt) || strtotime($expiredAt) < time();
+
+        $updateData = [];
+        if (empty($token) || $isExpired || $forceReset) {
+            $token     = bin2hex(random_bytes(24));
+            $expiredAt = date('Y-m-d H:i:s', strtotime('+7 days'));
+            $updateData['ReviewToken']          = $token;
+            $updateData['ReviewTokenExpiredAt'] = $expiredAt;
+            $updateData['ReviewStatus']         = 'BelumDireview';
+            $updateData['UpdatedBy']            = function_exists('user_id') ? user_id() : null;
+        }
+
+        if ($pinInput !== '') {
+            $updateData['ReviewPin'] = password_hash($pinInput, PASSWORD_DEFAULT);
+        } elseif ($forceReset && $this->request->getPost('clear_pin') === '1') {
+            $updateData['ReviewPin'] = null;
+        }
+
+        if (!empty($updateData)) {
+            $this->suratModel->update($id, $updateData);
+            $surat = $this->suratModel->find($id);
+        }
+
+        $reviewUrl    = base_url('surat/review/' . $token);
+        $expiredLabel = date('d/m/Y H:i', strtotime($expiredAt));
+        $nomor        = $surat['NomorSurat'] ?: '(Belum bernomor)';
+        $hal          = $surat['Hal'] ?: '-';
+
+        $waText = "Assalamu'alaikum Wr. Wb.\n"
+                . "Mohon review & persetujuan *Draft Surat* berikut sebelum release:\n\n"
+                . "• *Nomor:* {$nomor}\n"
+                . "• *Perihal:* {$hal}\n"
+                . "• *Status:* {$surat['Status']}\n\n"
+                . "Silakan buka link aman berikut (tanpa perlu login/unduh PDF):\n"
+                . "{$reviewUrl}\n\n"
+                . "_Link berlaku s.d. {$expiredLabel}_";
+
+        return $this->response->setJSON([
+            'success'      => true,
+            'token'        => $token,
+            'reviewUrl'    => $reviewUrl,
+            'whatsappUrl'  => 'https://wa.me/?text=' . rawurlencode($waText),
+            'waText'       => $waText,
+            'expiredAt'    => $expiredAt,
+            'expiredLabel' => $expiredLabel,
+            'hasPin'       => !empty($surat['ReviewPin']),
+        ]);
+    }
+
+    /**
+     * Nonaktifkan / Cabut Link Review Publik
+     */
+    public function revokeReviewLink($id = null)
+    {
+        $idTpq   = session()->get('IdTpq');
+        $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+
+        $surat = $this->suratModel->find($id);
+        if (!$surat) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Surat tidak ditemukan']);
+        }
+        if (!$isAdmin && $surat['IdTpq'] != $idTpq) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $this->suratModel->update($id, [
+            'ReviewToken'          => null,
+            'ReviewTokenExpiredAt' => null,
+            'ReviewPin'            => null,
+            'UpdatedBy'            => function_exists('user_id') ? user_id() : null,
+        ]);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Link review publik berhasil dinonaktifkan.',
+        ]);
+    }
+
+    /**
+     * Aktifkan kembali atau buatkan token QR 10-karakter saat surat berubah dari Draft/Dibatalkan menjadi Final
+     */
+    public function activateSignerTokensForFinal(int $idSurat): void
+    {
+        $surat = $this->suratModel->find($idSurat);
+        if (!$surat || empty($surat['PenandaTanganConfig'])) {
+            return;
+        }
+
+        $config = is_string($surat['PenandaTanganConfig'])
+            ? json_decode($surat['PenandaTanganConfig'], true)
+            : $surat['PenandaTanganConfig'];
+
+        if (!is_array($config) || empty($config['signers'])) {
+            return;
+        }
+
+        $tokenModel    = new \App\Models\Administrasi\SuratSignerTokenModel();
+        $configChanged = false;
+
+        foreach ($config['signers'] as $idx => &$signer) {
+            if (($signer['mode_ttd'] ?? 'Manual') !== 'QR') {
+                continue;
+            }
+
+            $existingToken = !empty($signer['token_10'])
+                ? $tokenModel->where('IdSurat', $idSurat)->where('Token', $signer['token_10'])->first()
+                : $tokenModel->where('IdSurat', $idSurat)->where('SignerIndex', $idx + 1)->orderBy('Id', 'DESC')->first();
+
+            if ($existingToken) {
+                if ((int) $existingToken['IsRevoked'] === 1) {
+                    $tokenModel->update($existingToken['Id'], [
+                        'IsRevoked'     => 0,
+                        'RevokedAt'     => null,
+                        'RevokedReason' => null,
+                    ]);
+                }
+                if (($signer['token_10'] ?? '') !== $existingToken['Token']) {
+                    $signer['token_10'] = $existingToken['Token'];
+                    $configChanged = true;
+                }
+            } else {
+                $token10            = $tokenModel->generateUniqueToken();
+                $signer['token_10'] = $token10;
+                $configChanged      = true;
+
+                $tokenModel->insert([
+                    'IdSurat'     => $idSurat,
+                    'SignerIndex' => $idx + 1,
+                    'Token'       => $token10,
+                    'Nama'        => function_exists('formatNamaGelar') ? formatNamaGelar($signer['nama'] ?? '') : ($signer['nama'] ?? ''),
+                    'Jabatan'     => $signer['jabatan'] ?? '',
+                    'Instansi'    => $signer['instansi'] ?? '',
+                    'IsRevoked'   => 0,
+                    'CreatedAt'   => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
+        unset($signer);
+
+        if ($configChanged) {
+            $this->suratModel->update($idSurat, [
+                'PenandaTanganConfig' => json_encode($config),
+            ]);
+        }
+    }
+
+    private function resolveWatermarkText(?string $status): string
+    {
+        if ($status === 'Draft') {
+            return 'DRAFT';
+        }
+        if ($status === 'Dibatalkan') {
+            return 'DIBATALKAN';
+        }
+        return '';
+    }
+
+    public function applyMpdfWatermark(Mpdf $mpdf, ?string $status): void
+    {
+        $text = $this->resolveWatermarkText($status);
+        if ($text === '') {
+            return;
+        }
+        $mpdf->SetWatermarkText(new \Mpdf\WatermarkText($text, 82, 45, '#dc3545', 0.14));
+        $mpdf->showWatermarkText = true;
     }
 
     /**
@@ -1108,7 +1340,7 @@ class SuratKeluar extends BaseController
         return $output;
     }
 
-    private function prepareSuratViewData($surat, $penerima = null, $template = null)
+    public function prepareSuratViewData($surat, $penerima = null, $template = null)
     {
         if (empty($template) && !empty($surat['IdTemplate'])) {
             $template = $this->templateModel->find($surat['IdTemplate']);
@@ -1459,6 +1691,8 @@ class SuratKeluar extends BaseController
             'ttdConfig'        => $ttdConfig,
             'renderedSigners'  => $renderedSigners,
             'renderedIsiSurat' => $renderedIsiSurat,
+            'watermarkText'    => $this->resolveWatermarkText($surat['Status'] ?? 'Final'),
+            'isPdf'            => false,
         ];
     }
 
@@ -1513,7 +1747,7 @@ class SuratKeluar extends BaseController
     /**
      * Resolve format kertas untuk mPDF (mPDF memerlukan array [w, h] dalam mm untuk F4 / Folio)
      */
-    private function resolveMpdfPaperFormat(string $ukuran): string|array
+    public function resolveMpdfPaperFormat(string $ukuran): string|array
     {
         $ukuranUpper = strtoupper(trim($ukuran));
         if (in_array($ukuranUpper, ['F4', 'FOLIO'])) {

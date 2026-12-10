@@ -1107,6 +1107,9 @@ $routes->post('backend/administrasi/surat-keluar/simpan', 'Backend\Administrasi\
 $routes->get('backend/administrasi/surat-keluar/cetak/(:num)', 'Backend\Administrasi\SuratKeluar::cetakPdf/$1');
 $routes->get('backend/administrasi/surat-keluar/cetak-zip/(:num)', 'Backend\Administrasi\SuratKeluar::cetakZip/$1');
 $routes->post('backend/administrasi/surat-keluar/delete/(:num)', 'Backend\Administrasi\SuratKeluar::delete/$1');
+$routes->post('backend/administrasi/surat-keluar/ubah-status/(:num)', 'Backend\Administrasi\SuratKeluar::ubahStatus/$1');
+$routes->post('backend/administrasi/surat-keluar/review-link/(:num)', 'Backend\Administrasi\SuratKeluar::generateReviewLink/$1');
+$routes->post('backend/administrasi/surat-keluar/review-revoke/(:num)', 'Backend\Administrasi\SuratKeluar::revokeReviewLink/$1');
 
 // Laporan Rekapitulasi & Ekspor Excel (Fase 4)
 $routes->get('backend/administrasi/laporan', 'Backend\Administrasi\SuratLaporan::index');
@@ -1195,6 +1198,12 @@ $routes->get('backend/penghargaan/portal-santri/download/(:num)', 'Backend\Pengh
 $routes->get('backend/penghargaan/laporan', 'Backend\Penghargaan\PenghargaanLaporan::index');
 $routes->get('backend/penghargaan/laporan/export-csv', 'Backend\Penghargaan\PenghargaanLaporan::exportCsv');
 $routes->get('backend/penghargaan/laporan/export-pdf', 'Backend\Penghargaan\PenghargaanLaporan::exportPdf');
+
+// Public Draft Surat Review (Tanpa Login, Token-Based)
+$routes->get('surat/review/(:alphanum)', 'PublicSuratReview::index/$1');
+$routes->post('surat/review/(:alphanum)/submit', 'PublicSuratReview::submit/$1');
+$routes->post('surat/review/(:alphanum)/verify-pin', 'PublicSuratReview::verifyPin/$1');
+$routes->get('surat/review/(:alphanum)/pdf', 'PublicSuratReview::downloadPdf/$1');
 
 $routes->get('logout', 'Dashboard::logout');
 

@@ -156,13 +156,31 @@ class Signature extends BaseController
                 ]);
             }
 
-            // State 2: Jika surat ditarik kembali / direvokasi / status bukan Final
-            if ((int)$tokenData['IsRevoked'] === 1 || ($tokenData['StatusSurat'] ?? '') !== 'Final') {
-                $alasan = !empty($tokenData['RevokedReason']) ? $tokenData['RevokedReason'] : 'Dokumen telah ditarik kembali atau direvisi.';
+            // State 2: Pisahkan pesan berdasarkan StatusSurat (Draft vs Dibatalkan/Ditarik vs Token Direvisi)
+            $statusSurat = $tokenData['StatusSurat'] ?? '';
+            if ($statusSurat === 'Draft') {
                 return view('frontend/signature/invalid', [
                     'type'    => 'warning',
-                    'title'   => 'DOKUMEN TIDAK BERLAKU / DIREVISI',
-                    'message' => 'PERINGATAN: Dokumen ini telah ditarik kembali atau direvisi oleh penerbit (' . esc($alasan) . '). Tanda tangan elektronik pada dokumen fisik ini tidak lagi berlaku secara hukum.'
+                    'title'   => 'DOKUMEN MASIH BERSTATUS DRAFT',
+                    'message' => 'PERINGATAN DRAFT: Dokumen ini masih berstatus DRAFT (dalam tahap penyusunan atau menunggu persetujuan) dan belum dirilis secara resmi. Tanda tangan elektronik akan berlaku aktif setelah surat difinalisasi.'
+                ]);
+            }
+
+            if ($statusSurat === 'Dibatalkan') {
+                $alasan = !empty($tokenData['RevokedReason']) ? $tokenData['RevokedReason'] : 'Dokumen telah dibatalkan atau ditarik kembali oleh penerbit.';
+                return view('frontend/signature/invalid', [
+                    'type'    => 'danger',
+                    'title'   => 'DOKUMEN DIBATALKAN / DITARIK',
+                    'message' => 'PERINGATAN: Dokumen ini telah DIBATALKAN / DITARIK kembali oleh penerbit (' . esc($alasan) . '). Dokumen dan tanda tangan elektronik ini tidak berlaku secara hukum.'
+                ]);
+            }
+
+            if ((int)$tokenData['IsRevoked'] === 1 || $statusSurat !== 'Final') {
+                $alasan = !empty($tokenData['RevokedReason']) ? $tokenData['RevokedReason'] : 'Dokumen telah diperbarui atau direvisi.';
+                return view('frontend/signature/invalid', [
+                    'type'    => 'warning',
+                    'title'   => 'QR CODE TIDAK BERLAKU / DIREVISI',
+                    'message' => 'PERINGATAN: Versi QR Code pada dokumen ini telah dicabut atau diperbarui oleh penerbit (' . esc($alasan) . '). Silakan gunakan salinan dokumen resmi terbaru.'
                 ]);
             }
 
@@ -243,11 +261,27 @@ class Signature extends BaseController
                 ]);
             }
 
+            if ($surat['Status'] === 'Draft') {
+                return view('frontend/signature/invalid', [
+                    'type'    => 'warning',
+                    'title'   => 'DOKUMEN MASIH BERSTATUS DRAFT',
+                    'message' => 'PERINGATAN DRAFT: Surat ini masih berstatus DRAFT (dalam tahap penyusunan atau menunggu persetujuan) dan belum dirilis secara resmi. Tanda tangan elektronik hanya aktif setelah surat difinalisasi.'
+                ]);
+            }
+
+            if ($surat['Status'] === 'Dibatalkan') {
+                return view('frontend/signature/invalid', [
+                    'type'    => 'danger',
+                    'title'   => 'DOKUMEN DIBATALKAN / DITARIK',
+                    'message' => 'PERINGATAN: Surat ini telah DIBATALKAN / DITARIK kembali oleh penerbit. Tanda tangan elektronik pada dokumen ini tidak lagi berlaku secara hukum.'
+                ]);
+            }
+
             if ($surat['Status'] !== 'Final') {
                 return view('frontend/signature/invalid', [
                     'type'    => 'warning',
                     'title'   => 'DOKUMEN BELUM FINAL',
-                    'message' => 'Surat ini masih berstatus ' . esc($surat['Status']) . '. Tanda tangan digital hanya terverifikasi valid setelah surat difinalisasi secara resmi.'
+                    'message' => 'Surat ini berstatus ' . esc($surat['Status']) . '. Tanda tangan digital hanya terverifikasi valid setelah surat difinalisasi secara resmi.'
                 ]);
             }
 

@@ -46,6 +46,13 @@ class SuratModel extends Model
         'TanggalTerima',
         'NoAgenda',
         'Status',
+        'ReviewToken',
+        'ReviewTokenExpiredAt',
+        'ReviewPin',
+        'ReviewStatus',
+        'ReviewCatatan',
+        'ReviewedBy',
+        'ReviewedAt',
         'Catatan',
         'CreatedBy',
         'UpdatedBy',
@@ -159,5 +166,14 @@ class SuratModel extends Model
             'labels' => $labels,
             'data'   => $data,
         ];
+    }
+
+    public function findByReviewToken(string $token): ?array
+    {
+        if (empty($token)) {
+            return null;
+        }
+        $row = $this->where('ReviewToken', $token)->first();
+        return $row ?: null;
     }
 }
