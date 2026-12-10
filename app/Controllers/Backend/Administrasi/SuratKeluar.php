@@ -531,6 +531,8 @@ class SuratKeluar extends BaseController
             ]);
         }
 
+        try {
+
         $postTpq    = $this->request->getPost('IdTpq');
         $targetTpq  = $isAdmin ? (($postTpq !== null && $postTpq !== '') ? (int)$postTpq : 0) : (int)$idTpq;
         $idTemplate = (int)$this->request->getPost('IdTemplate');
@@ -725,6 +727,18 @@ class SuratKeluar extends BaseController
             'printUrl'  => base_url('backend/administrasi/surat-keluar/cetak/' . $idSurat),
             'zipUrl'    => base_url('backend/administrasi/surat-keluar/cetak-zip/' . $idSurat),
         ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'SuratKeluar::simpan error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Kesalahan server: ' . $e->getMessage(),
+                'debug'   => [
+                    'exception' => get_class($e),
+                    'file'      => basename($e->getFile()),
+                    'line'      => $e->getLine(),
+                ],
+            ]);
+        }
     }
 
     /**

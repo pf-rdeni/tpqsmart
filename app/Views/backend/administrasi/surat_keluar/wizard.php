@@ -2806,8 +2806,35 @@ document.addEventListener('DOMContentLoaded', function() {
                     Swal.fire('Gagal', errMsg, 'error');
                 }
             },
-            error: function() {
-                Swal.fire('Error', 'Terjadi kesalahan sistem saat ' + (isEditMode ? 'menyimpan' : 'memfinalisasi') + ' surat', 'error');
+            error: function(xhr, textStatus, errorThrown) {
+                let serverMsg = '';
+                let parsedJson = xhr.responseJSON || null;
+                if (!parsedJson && xhr.responseText) {
+                    try { parsedJson = JSON.parse(xhr.responseText); } catch (e) {}
+                }
+                if (parsedJson && parsedJson.message) {
+                    serverMsg = parsedJson.message;
+                }
+
+                console.error('[SuratKeluar::simpan Error]', {
+                    status: xhr.status,
+                    statusText: xhr.statusText,
+                    textStatus: textStatus,
+                    errorThrown: errorThrown,
+                    responseJSON: parsedJson,
+                    responseText: xhr.responseText
+                });
+
+                const titleAction = isEditMode ? 'menyimpan' : 'memfinalisasi';
+                const detailHtml = serverMsg
+                    ? 'Terjadi kesalahan sistem saat ' + titleAction + ' surat:<br><code class="text-danger">' + escapeHtml(serverMsg) + '</code><br><small class="text-muted">Detail lengkap tercatat di Console browser (F12).</small>'
+                    : 'Terjadi kesalahan sistem saat ' + titleAction + ' surat (HTTP ' + (xhr.status || '?') + ').<br><small class="text-muted">Periksa Console browser (F12) untuk detail error.</small>';
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error (' + (xhr.status || 'Network') + ')',
+                    html: detailHtml
+                });
             },
             complete: function() {
                 $('.btn-submit-wizard, #btnSubmitFinal').prop('disabled', false);
