@@ -67,14 +67,13 @@
 
         .header-kop {
             text-align: center;
-            margin-bottom: 0px;
+            margin-bottom: 12px;
             width: 100%;
         }
 
         .header-kop img {
             width: 100%;
-            max-height: 140px;
-            object-fit: contain;
+            height: auto;
             display: block;
             margin: 0 auto;
         }
@@ -233,8 +232,8 @@
         </div>
     <?php endif; ?>
 
-    <!-- 2. GARIS PEMISAH KOP -->
-    <?php if (!empty($template['ShowGarisPemisah']) && $template['ShowGarisPemisah'] == 1 && !empty($template['ShowKopLembaga'])): ?>
+    <!-- 2. GARIS PEMISAH KOP (Hanya untuk kop teks fallback; gambar kop sudah memiliki garis pemisah sendiri) -->
+    <?php if (!empty($template['ShowGarisPemisah']) && $template['ShowGarisPemisah'] == 1 && !empty($template['ShowKopLembaga']) && empty($kopImageSrc) && !empty($kopText)): ?>
         <div class="garis-kop"></div>
     <?php endif; ?>
 

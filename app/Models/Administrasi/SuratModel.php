@@ -15,6 +15,8 @@ class SuratModel extends Model
         'IdTpq',
         'IdTemplate',
         'IdKategori',
+        'SumberKop',
+        'IdKopCustom',
         'JenisSurat',
         'NomorSurat',
         'UrutanNomor',

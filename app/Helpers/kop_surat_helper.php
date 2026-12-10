@@ -36,9 +36,12 @@ if (!function_exists('getKopSuratData')) {
         if ($sumberKop === 'Kepanitiaan' && !empty($idKopCustom)) {
             $kopRow = $db->table('tbl_surat_kop_custom')->where('Id', (int)$idKopCustom)->get()->getRowArray();
             if ($kopRow && !empty($kopRow['GambarKop'])) {
-                $path = FCPATH . 'uploads/administrasi/kop/' . $kopRow['GambarKop'];
+                $path = FCPATH . 'uploads/kop_custom/' . $kopRow['GambarKop'];
+                if (!file_exists($path)) {
+                    $path = FCPATH . 'uploads/administrasi/kop/' . $kopRow['GambarKop'];
+                }
                 if (file_exists($path)) {
-                    $ext  = pathinfo($path, PATHINFO_EXTENSION);
+                    $ext  = strtolower(pathinfo($path, PATHINFO_EXTENSION));
                     $mime = ($ext === 'png') ? 'image/png' : (($ext === 'webp') ? 'image/webp' : 'image/jpeg');
                     $kopImageSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
                 }
@@ -120,7 +123,7 @@ if (!function_exists('getKopSuratData')) {
         return [
             'imageSrc' => $kopImageSrc,
             'text'     => $kopText,
-            'hasGaris' => $hasGaris,
+            'hasGaris' => empty($kopImageSrc) && !empty($kopText),
         ];
     }
 }

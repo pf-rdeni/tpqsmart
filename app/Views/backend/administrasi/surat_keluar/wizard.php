@@ -625,7 +625,7 @@
                                 <!-- Sumber Kop -->
                                 <div class="col-md-6 form-group">
                                     <label class="small font-weight-bold">Sumber Kop Surat</label>
-                                    <?php $currentSumberKop = $templateSurat['SumberKop'] ?? ($surat['SumberKop'] ?? 'TPQ'); ?>
+                                    <?php $currentSumberKop = $surat['SumberKop'] ?? ($templateSurat['SumberKop'] ?? 'TPQ'); ?>
                                     <select name="SumberKop" id="optSumberKop" class="form-control form-control-sm">
                                         <option value="TPQ" <?= ($currentSumberKop === 'TPQ') ? 'selected' : '' ?>>Kop Profil TPQ</option>
                                         <option value="MDA" <?= ($currentSumberKop === 'MDA') ? 'selected' : '' ?>>Kop Profil MDA / MDTA</option>
@@ -636,7 +636,7 @@
                                 </div>
 
                                 <!-- Pilihan Kop Custom jika Kepanitiaan -->
-                                <?php $currentIdKopCustom = $templateSurat['IdKopCustom'] ?? ($surat['IdKopCustom'] ?? ''); ?>
+                                <?php $currentIdKopCustom = $surat['IdKopCustom'] ?? ($templateSurat['IdKopCustom'] ?? ''); ?>
                                 <div class="col-md-6 form-group" id="wrapperKopCustomWizard" style="<?= ($currentSumberKop === 'Kepanitiaan') ? '' : 'display: none;' ?>">
                                     <label class="small font-weight-bold">Pilih Gambar Kop Kepanitiaan</label>
                                     <select name="IdKopCustom" id="optIdKopCustom" class="form-control form-control-sm">

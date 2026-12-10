@@ -486,10 +486,17 @@ class SuratKeluar extends BaseController
             $tujuanJabatan = $penerimaList[0]['jabatan'] ?? '';
         }
 
+        $sumberKopPost   = $this->request->getPost('SumberKop') ?: null;
+        $idKopCustomPost = ($sumberKopPost === 'Kepanitiaan' && !empty($this->request->getPost('IdKopCustom')))
+            ? (int)$this->request->getPost('IdKopCustom')
+            : null;
+
         $suratData = [
             'IdTpq'            => $targetTpq,
             'IdTemplate'       => $idTemplate,
             'IdKategori'       => $idKategori,
+            'SumberKop'        => $sumberKopPost,
+            'IdKopCustom'      => $idKopCustomPost,
             'JenisSurat'       => 'Keluar',
             'NomorSurat'       => $this->request->getPost('NomorSurat'),
             'UrutanNomor'      => $urutan,
@@ -909,8 +916,10 @@ class SuratKeluar extends BaseController
         if (!empty($surat['SumberKop'])) {
             $template['SumberKop'] = $surat['SumberKop'];
         }
-        if (isset($surat['IdKopCustom'])) {
-            $template['IdKopCustom'] = !empty($surat['IdKopCustom']) ? (int)$surat['IdKopCustom'] : null;
+        if (isset($surat['IdKopCustom']) && $surat['IdKopCustom'] !== null && $surat['IdKopCustom'] !== '') {
+            $template['IdKopCustom'] = (int)$surat['IdKopCustom'];
+        } elseif (!empty($surat['SumberKop']) && $surat['SumberKop'] !== 'Kepanitiaan') {
+            $template['IdKopCustom'] = null;
         }
 
         $idTpq = isset($surat['IdTpq']) ? (int)$surat['IdTpq'] : 0;
