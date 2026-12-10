@@ -148,6 +148,83 @@ window.initSuratEditorModeToggle = function(cfg) {
     };
 };
 
+window.getSuratPaperLayout = function() {
+    var $ = typeof jQuery !== 'undefined' ? jQuery : null;
+    var kertas = ($ && $('[name="UkuranKertas"]').length) ? String($('[name="UkuranKertas"]').val() || 'A4').toUpperCase().trim() : 'A4';
+    var orient = ($ && $('[name="Orientasi"]').length) ? String($('[name="Orientasi"]').val() || 'Portrait').toLowerCase().trim() : 'portrait';
+    var fontFamily = ($ && $('[name="FontFamily"]').length) ? ($('[name="FontFamily"]').val() || 'Times New Roman') : 'Times New Roman';
+    var fontSize = ($ && $('[name="FontSize"]').length) ? (parseInt($('[name="FontSize"]').val(), 10) || 12) : 12;
+    var marginKiri = ($ && $('[name="MarginKiri"]').length && $('[name="MarginKiri"]').val() !== '') ? parseFloat($('[name="MarginKiri"]').val()) : 25;
+    var marginKanan = ($ && $('[name="MarginKanan"]').length && $('[name="MarginKanan"]').val() !== '') ? parseFloat($('[name="MarginKanan"]').val()) : 15;
+
+    var isLandscape = (orient === 'landscape' || orient === 'l');
+    var paperW = 210;
+    if (kertas === 'F4' || kertas === 'FOLIO') {
+        paperW = isLandscape ? 330 : 215;
+    } else if (kertas === 'A5') {
+        paperW = isLandscape ? 210 : 148;
+    } else if (kertas === 'LEGAL') {
+        paperW = isLandscape ? 356 : 216;
+    } else {
+        paperW = isLandscape ? 297 : 210;
+    }
+
+    var printableW = Math.max(80, paperW - (isNaN(marginKiri) ? 25 : marginKiri) - (isNaN(marginKanan) ? 15 : marginKanan));
+    return {
+        kertas: kertas,
+        orient: isLandscape ? 'Landscape' : 'Portrait',
+        printableWidthMm: printableW,
+        fontFamily: fontFamily,
+        fontSize: fontSize
+    };
+};
+
+window.applySuratPaperWrap = function(editor, enabled) {
+    if (!editor || !editor.getDoc) return;
+    var doc = editor.getDoc();
+    if (!doc || !doc.head) return;
+
+    var layout = window.getSuratPaperLayout();
+    var styleId = 'surat-paper-wrap-style';
+    var styleEl = doc.getElementById(styleId);
+    if (!styleEl) {
+        styleEl = doc.createElement('style');
+        styleEl.id = styleId;
+        doc.head.appendChild(styleEl);
+    }
+
+    var fontCss = 'font-family: "' + layout.fontFamily.replace(/"/g, '') + '", Times, serif; font-size: ' + layout.fontSize + 'pt;';
+    if (enabled) {
+        styleEl.textContent =
+            'html { background: #e9ecef !important; padding: 12px 10px !important; }' +
+            'body { width: ' + layout.printableWidthMm + 'mm !important; max-width: ' + layout.printableWidthMm + 'mm !important; ' +
+            'min-height: 220px !important; box-sizing: content-box !important; margin: 0 auto !important; ' +
+            'padding: 16px 20px !important; background: #ffffff !important; ' +
+            'box-shadow: 0 2px 10px rgba(0,0,0,0.14) !important; overflow-x: auto !important; ' + fontCss + ' }';
+    } else {
+        styleEl.textContent =
+            'html { background: #ffffff !important; padding: 0 !important; }' +
+            'body { width: auto !important; max-width: none !important; margin: 12px 16px !important; ' +
+            'padding: 0 !important; box-shadow: none !important; ' + fontCss + ' }';
+    }
+};
+
+window.refreshSuratPaperWrap = function() {
+    if (typeof tinymce === 'undefined' || !tinymce.editors) return;
+    tinymce.editors.forEach(function(ed) {
+        if (ed && typeof ed._suratPaperWrapEnabled !== 'undefined') {
+            window.applySuratPaperWrap(ed, ed._suratPaperWrapEnabled);
+        }
+    });
+};
+
+if (typeof jQuery !== 'undefined' && !window._suratPaperWrapListenersBound) {
+    window._suratPaperWrapListenersBound = true;
+    jQuery(document).on('change input', '[name="UkuranKertas"], [name="Orientasi"], [name="FontFamily"], [name="FontSize"], [name="MarginKiri"], [name="MarginKanan"]', function() {
+        window.refreshSuratPaperWrap();
+    });
+}
+
 window.setSuratEditorContent = function(id, value) {
     var val = value || '';
     if (typeof tinymce !== 'undefined' && tinymce.get(id)) {
@@ -177,10 +254,10 @@ window.initSuratTinyMce = function(options) {
         : 'advlist autolink lists link charmap searchreplace fullscreen table pagebreak code wordcount';
 
     var defaultToolbar = isCompact
-        ? 'undo redo | fontfamily fontsize lineheight | bold italic underline strikethrough removeformat | forecolor backcolor | alignleft aligncenter alignright alignjustify | outdent indent | charmap code'
+        ? 'undo redo | fontfamily fontsize lineheight | bold italic underline strikethrough removeformat | forecolor backcolor | alignleft aligncenter alignright alignjustify | outdent indent | pageWrap | charmap code'
         : [
             'undo redo | blocks fontfamily fontsize lineheight | bold italic underline strikethrough superscript subscript removeformat',
-            'forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table charmap hr pagebreak | insertPlaceholder | searchreplace fullscreen code'
+            'forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table charmap hr pagebreak | pageWrap insertPlaceholder | searchreplace fullscreen code'
         ];
 
     tinymce.init({
@@ -211,11 +288,81 @@ window.initSuratTinyMce = function(options) {
             'th, td { padding: 4px 6px; vertical-align: top; }'
         ].join(' '),
         setup: function(editor) {
-            // Tombol Tab = Indentasi seperti di MS Word (Shift+Tab = Outdent)
+            editor._suratPaperWrapEnabled = (opts.paperWrap !== false);
+
+            editor.ui.registry.addToggleButton('pageWrap', {
+                text: 'Lebar Kertas',
+                tooltip: 'Sesuaikan lebar area ketik dengan ukuran kertas & margin surat (Word Wrap)',
+                onAction: function(api) {
+                    editor._suratPaperWrapEnabled = !editor._suratPaperWrapEnabled;
+                    api.setActive(editor._suratPaperWrapEnabled);
+                    window.applySuratPaperWrap(editor, editor._suratPaperWrapEnabled);
+                },
+                onSetup: function(api) {
+                    api.setActive(editor._suratPaperWrapEnabled);
+                    return function() {};
+                }
+            });
+
+            editor.on('init', function() {
+                window.applySuratPaperWrap(editor, editor._suratPaperWrapEnabled);
+            });
+
+            // Tombol Tab = First-line indent di awal paragraf (seperti MS Word), atau 4 spasi di tengah kalimat
             editor.on('keydown', function(e) {
-                if (e.keyCode === 9) {
-                    e.preventDefault();
+                if (e.keyCode !== 9) {
+                    return;
+                }
+                e.preventDefault();
+
+                var node = editor.selection.getNode();
+                if (editor.dom.getParent(node, 'li')) {
                     editor.execCommand(e.shiftKey ? 'Outdent' : 'Indent');
+                    return;
+                }
+
+                var block = editor.dom.getParent(node, 'p,div,h1,h2,h3,h4,h5,h6');
+                if (!block) {
+                    if (!e.shiftKey) {
+                        editor.insertContent('&nbsp;&nbsp;&nbsp;&nbsp;');
+                    }
+                    return;
+                }
+
+                if (e.shiftKey) {
+                    editor.undoManager.transact(function() {
+                        var curIndent = parseFloat(block.style.textIndent) || 0;
+                        if (curIndent > 0) {
+                            var nextIndent = Math.max(0, curIndent - 28);
+                            editor.dom.setStyle(block, 'text-indent', nextIndent > 0 ? (nextIndent + 'pt') : '');
+                        } else {
+                            editor.execCommand('Outdent');
+                        }
+                    });
+                    editor.nodeChanged();
+                    return;
+                }
+
+                var rng = editor.selection.getRng();
+                var textBefore = '';
+                try {
+                    var checkRng = editor.dom.createRng();
+                    checkRng.selectNodeContents(block);
+                    checkRng.setEnd(rng.startContainer, rng.startOffset);
+                    textBefore = checkRng.toString().replace(/[\uFEFF\s]/g, '');
+                } catch (err) {
+                    textBefore = 'x';
+                }
+
+                if (rng.collapsed && textBefore.length === 0) {
+                    editor.undoManager.transact(function() {
+                        var curIndent = parseFloat(block.style.textIndent) || 0;
+                        var nextIndent = Math.min(curIndent + 28, 112);
+                        editor.dom.setStyle(block, 'text-indent', nextIndent + 'pt');
+                    });
+                    editor.nodeChanged();
+                } else {
+                    editor.insertContent('&nbsp;&nbsp;&nbsp;&nbsp;');
                 }
             });
 

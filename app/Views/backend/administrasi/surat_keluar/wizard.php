@@ -2223,6 +2223,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 $('#optMarginBawah').val(t.MarginBawah);
                 $('#optMarginKiri').val(t.MarginKiri);
                 $('#optMarginKanan').val(t.MarginKanan);
+                if (typeof window.refreshSuratPaperWrap === 'function') {
+                    window.refreshSuratPaperWrap();
+                }
 
                 let detectedMode = window.detectSuratEditorMode ? window.detectSuratEditorMode(t) : 'terstruktur';
                 if (wizardEditorModeCtrl) {
