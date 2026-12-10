@@ -389,7 +389,6 @@
             font-weight: bold;
             font-size: 0.85rem;
             margin-top: 5px;
-            text-decoration: underline;
             color: #0f172a;
             font-family: inherit;
             text-transform: none;
@@ -441,7 +440,7 @@
     <div class="wizard-steps d-none d-md-flex">
         <div class="wizard-step active" data-step="1">
             <span class="step-dot">1</span>
-            <span class="step-title">1. Dasar & Nomor</span>
+            <span class="step-title">1. Persiapan Surat</span>
         </div>
         <div class="wizard-step" data-step="2">
             <span class="step-dot">2</span>
@@ -449,22 +448,14 @@
         </div>
         <div class="wizard-step" data-step="3">
             <span class="step-dot">3</span>
-            <span class="step-title">3. Tanda Tangan</span>
-        </div>
-        <div class="wizard-step" data-step="4">
-            <span class="step-dot">4</span>
-            <span class="step-title">4. Penerima</span>
-        </div>
-        <div class="wizard-step" data-step="5">
-            <span class="step-dot">5</span>
-            <span class="step-title">5. Pratinjau & Final</span>
+            <span class="step-title">3. Penerima & Final</span>
         </div>
     </div>
 
     <!-- Mobile Step Indicator Header -->
     <div class="card d-block d-md-none mb-3 bg-primary text-white">
         <div class="card-body py-2 text-center">
-            <strong id="mobileStepText">Langkah 1 dari 5: Dasar Format & Penomoran Surat</strong>
+            <strong id="mobileStepText">Langkah 1 dari 3: 1. Persiapan Surat</strong>
         </div>
     </div>
 
@@ -487,16 +478,29 @@
         <input type="hidden" name="Status" id="wizardStatus" value="Final">
 
         <!-- ============================================================== -->
-        <!-- ============================================================== -->
-        <!-- STEP 1: DASAR FORMAT & PENOMORAN SURAT -->
+        <!-- STEP 1: PERSIAPAN SURAT (4 KARTU ACCORDION WAJIB) -->
         <!-- ============================================================== -->
         <div class="step-panel active" id="step1">
             <div class="card card-primary card-outline shadow-sm">
                 <div class="card-header">
-                    <h3 class="card-title font-weight-bold"><i class="fas fa-file-invoice mr-2"></i>Langkah 1: Dasar Format & Penomoran Surat</h3>
+                    <h3 class="card-title font-weight-bold"><i class="fas fa-cogs mr-2"></i>Langkah 1: Persiapan Surat (Template, Kop, Tanda Tangan & Kertas)</h3>
                 </div>
                 <div class="card-body">
-                    <p class="text-muted">Pilih template surat sebagai dasar format dokumen. Nomor surat akan otomatis terhitung dan pengaturan tata letak disesuaikan secara otomatis.</p>
+                    <p class="text-muted small mb-3">Lengkapi seluruh pengaturan pada 4 kartu di bawah ini secara berurutan sebelum melanjutkan ke penulisan isi surat.</p>
+
+                    <div id="step1Accordion">
+                        <!-- CARD 1: PEMILIHAN TEMPLATE & NOMOR SURAT (DEFAULT TERBUKA) -->
+                        <div class="card card-outline card-primary mb-2 shadow-none border">
+                            <div class="card-header py-2 d-flex justify-content-between align-items-center" id="headingCard1" data-toggle="collapse" data-target="#collapseCard1" aria-expanded="true" style="cursor: pointer;">
+                                <h6 class="mb-0 font-weight-bold text-primary">
+                                    <i class="fas fa-file-invoice mr-2"></i>1. Pemilihan Template & Nomor Surat <span class="text-danger">*</span>
+                                </h6>
+                                <span class="badge badge-light border ml-auto px-2 py-1" id="badgeCard1Status">
+                                    <i class="fas fa-clock text-warning mr-1"></i> Wajib Dipilih
+                                </span>
+                            </div>
+                            <div id="collapseCard1" class="collapse show" data-parent="#step1Accordion">
+                                <div class="card-body p-3">
 
                     <!-- Filter Kategori & Search Template -->
                     <div class="row mb-3 bg-light rounded p-2 border mx-0">
@@ -563,8 +567,8 @@
                                             </div>
                                             <div class="pt-2 border-top d-flex justify-content-between align-items-center">
                                                 <small class="text-muted"><i class="fas fa-file-alt mr-1"></i> <?= esc($t['Orientasi']) ?></small>
-                                                <span class="btn btn-xs <?= $isSelected ? 'btn-primary font-weight-bold' : 'btn-outline-primary' ?> btn-select-card">
-                                                    <i class="fas <?= $isSelected ? 'fa-check' : 'fa-check-circle' ?> mr-1"></i> <?= $isSelected ? 'Terpilih' : 'Pilih' ?>
+                                                <span class="btn btn-xs <?= $isSelected ? 'btn-primary font-weight-bold' : 'btn-warning text-dark font-weight-bold' ?> btn-select-card">
+                                                    <i class="<?= $isSelected ? 'fas fa-check' : 'far fa-circle' ?> mr-1"></i> <?= $isSelected ? 'Terpilih' : 'Pilih' ?>
                                                 </span>
                                             </div>
                                         </div>
@@ -577,11 +581,6 @@
                         </div>
                     </div>
 
-                    <div class="alert alert-info py-2 mt-2" id="templateInfoBox" style="display: none;">
-                        <div class="font-weight-bold small"><i class="fas fa-info-circle mr-1"></i> Detail Template Terpilih:</div>
-                        <div id="templateDesc" class="text-muted small"></div>
-                    </div>
-
                     <!-- Panel Penomoran Surat Otomatis -->
                     <div class="card card-outline card-primary bg-light mt-3 mb-3 shadow-sm border">
                         <div class="card-header py-2">
@@ -592,8 +591,12 @@
                                 <div class="col-md-5 form-group mb-md-0">
                                     <label class="small font-weight-bold">Format Penomoran</label>
                                     <div class="input-group input-group-sm">
-                                        <input type="text" name="FormatNomor" id="inputFormatNomor" class="form-control" value="<?= esc($templateSurat['FormatNomor'] ?? '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]') ?>">
+                                        <?php $defaultFmt = $templateSurat['FormatNomor'] ?? '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]'; ?>
+                                        <input type="text" name="FormatNomor" id="inputFormatNomor" class="form-control" value="<?= esc($defaultFmt) ?>" data-default-format="<?= esc($defaultFmt) ?>">
                                         <div class="input-group-append">
+                                            <button type="button" class="btn btn-outline-secondary" id="btnResetFormatNomor" title="Reset ke Format Default">
+                                                <i class="fas fa-undo"></i>
+                                            </button>
                                             <button type="button" class="btn btn-primary" id="btnHitungNomor" title="Hitung Nomor Berdasarkan Format & Tanggal">
                                                 <i class="fas fa-sync-alt mr-1"></i> Hitung
                                             </button>
@@ -606,268 +609,88 @@
                                     <input type="hidden" name="UrutanNomor" id="inputUrutanNomor" value="<?= esc($surat['UrutanNomor'] ?? '1') ?>">
                                 </div>
                             </div>
+                            <?= view('backend/administrasi/_partials/penomoran_tokens', [
+                                'targetInputSelector' => '#inputFormatNomor',
+                                'onInsertCallback'    => 'triggerAutoNumberWizard',
+                            ]) ?>
                         </div>
                     </div>
 
-                    <!-- Panel Accordion / Collapsible: Penyesuaian Kop Surat & Layout Kertas -->
-                    <div class="card card-outline card-secondary collapsed-card mt-2 mb-0 shadow-sm border" id="cardKopLayoutAccordion">
-                        <div class="card-header py-2" data-card-widget="collapse" style="cursor: pointer;">
-                            <h6 class="card-title font-weight-bold text-secondary mb-0">
-                                <i class="fas fa-sliders-h mr-1"></i> Penyesuaian Kop Surat & Tata Letak Kertas (Opsional)
-                            </h6>
-                            <div class="card-tools">
-                                <span class="badge badge-light border text-muted mr-2" id="badgeKopLayoutSummary">Default Template</span>
-                                <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-plus"></i></button>
+                                <div class="text-right mt-2">
+                                    <button type="button" class="btn btn-primary btn-sm font-weight-bold btn-open-step1-card" data-target="#collapseCard2">
+                                        Lanjut ke Kop Surat <i class="fas fa-arrow-down ml-1"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                        <div class="card-body p-3" style="display: none;">
-                            <div class="row">
-                                <!-- Sumber Kop -->
-                                <div class="col-md-6 form-group">
-                                    <label class="small font-weight-bold">Sumber Kop Surat</label>
-                                    <?php
-                                        $currentSumberKop = $surat['SumberKop'] ?? ($templateSurat['SumberKop'] ?? 'TPQ');
-                                        if ($currentSumberKop === 'MDA' && empty($hasMda)) {
-                                            $currentSumberKop = 'TPQ';
-                                        }
-                                    ?>
-                                    <select name="SumberKop" id="optSumberKop" class="form-control form-control-sm">
-                                        <option value="TPQ" <?= ($currentSumberKop === 'TPQ') ? 'selected' : '' ?>>Kop Profil TPQ</option>
-                                        <?php if (!empty($hasMda)): ?>
-                                            <option value="MDA" <?= ($currentSumberKop === 'MDA') ? 'selected' : '' ?>>Kop Profil MDA / MDTA</option>
-                                        <?php endif; ?>
-                                        <option value="FKPQ" <?= ($currentSumberKop === 'FKPQ') ? 'selected' : '' ?>>Kop FKPQ</option>
-                                        <option value="Kepanitiaan" <?= ($currentSumberKop === 'Kepanitiaan') ? 'selected' : '' ?>>Kop Kepanitiaan Khusus</option>
-                                        <option value="TanpaKop" <?= ($currentSumberKop === 'TanpaKop') ? 'selected' : '' ?>>Tanpa Kop (Kertas Kop Cetak / Polos)</option>
-                                    </select>
-                                </div>
+                    </div>
 
-                                <!-- Pilihan Kop Custom jika Kepanitiaan -->
-                                <?php $currentIdKopCustom = $surat['IdKopCustom'] ?? ($templateSurat['IdKopCustom'] ?? ''); ?>
-                                <div class="col-md-6 form-group" id="wrapperKopCustomWizard" style="<?= ($currentSumberKop === 'Kepanitiaan') ? '' : 'display: none;' ?>">
-                                    <label class="small font-weight-bold">Pilih Gambar Kop Kepanitiaan</label>
-                                    <select name="IdKopCustom" id="optIdKopCustom" class="form-control form-control-sm">
-                                        <option value="">-- Pilih Kop Kepanitiaan --</option>
-                                        <?php foreach ($kopCustom as $kc): ?>
-                                            <option value="<?= $kc['Id'] ?>" <?= ($currentIdKopCustom == $kc['Id']) ? 'selected' : '' ?>><?= esc($kc['NamaKop']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-4 form-group">
-                                    <label class="small font-weight-bold">Ukuran Kertas</label>
-                                    <?php $currentKertas = $templateSurat['UkuranKertas'] ?? 'A4'; ?>
-                                    <select name="UkuranKertas" id="optUkuranKertas" class="form-control form-control-sm">
-                                        <option value="A4" <?= ($currentKertas === 'A4') ? 'selected' : '' ?>>A4 (210 x 297 mm)</option>
-                                        <option value="F4" <?= ($currentKertas === 'F4') ? 'selected' : '' ?>>F4 / Folio (215 x 330 mm)</option>
-                                        <option value="A5" <?= ($currentKertas === 'A5') ? 'selected' : '' ?>>A5 (148 x 210 mm)</option>
-                                        <option value="Legal" <?= ($currentKertas === 'Legal') ? 'selected' : '' ?>>Legal</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-4 form-group">
-                                    <label class="small font-weight-bold">Orientasi</label>
-                                    <?php $currentOrientasi = $templateSurat['Orientasi'] ?? 'Portrait'; ?>
-                                    <select name="Orientasi" id="optOrientasi" class="form-control form-control-sm">
-                                        <option value="Portrait" <?= ($currentOrientasi === 'Portrait') ? 'selected' : '' ?>>Portrait (Tegak)</option>
-                                        <option value="Landscape" <?= ($currentOrientasi === 'Landscape') ? 'selected' : '' ?>>Landscape (Mendatar)</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-4 form-group">
-                                    <label class="small font-weight-bold">Jenis & Ukuran Font</label>
-                                    <?php 
-                                        $currentFontFamily = $templateSurat['FontFamily'] ?? 'Times New Roman'; 
-                                        $currentFontSize   = $templateSurat['FontSize'] ?? '12';
-                                    ?>
-                                    <div class="input-group input-group-sm">
-                                        <select name="FontFamily" id="optFontFamily" class="form-control">
-                                            <option value="Times New Roman" <?= ($currentFontFamily === 'Times New Roman') ? 'selected' : '' ?>>Times New Roman</option>
-                                            <option value="Arial" <?= ($currentFontFamily === 'Arial') ? 'selected' : '' ?>>Arial</option>
-                                            <option value="Calibri" <?= ($currentFontFamily === 'Calibri') ? 'selected' : '' ?>>Calibri</option>
+                    <!-- CARD 2: PEMILIHAN KOP SURAT (DEFAULT COLLAPSED) -->
+                    <div class="card card-outline card-info mb-2 shadow-none border">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center collapsed" id="headingCard2" data-toggle="collapse" data-target="#collapseCard2" aria-expanded="false" style="cursor: pointer;">
+                            <h6 class="mb-0 font-weight-bold text-info">
+                                <i class="fas fa-stamp mr-2"></i>2. Pemilihan Kop Surat
+                            </h6>
+                            <span class="badge badge-light border ml-auto px-2 py-1" id="badgeCard2Status">
+                                <i class="fas fa-circle text-muted mr-1"></i> Menunggu Template
+                            </span>
+                        </div>
+                        <div id="collapseCard2" class="collapse" data-parent="#step1Accordion">
+                            <div class="card-body p-3">
+                                <div class="row">
+                                    <!-- Sumber Kop -->
+                                    <div class="col-md-6 form-group mb-md-0">
+                                        <label class="small font-weight-bold">Sumber Kop Surat</label>
+                                        <?php
+                                            $currentSumberKop = $surat['SumberKop'] ?? ($templateSurat['SumberKop'] ?? 'TPQ');
+                                            if ($currentSumberKop === 'MDA' && empty($hasMda)) {
+                                                $currentSumberKop = 'TPQ';
+                                            }
+                                        ?>
+                                        <select name="SumberKop" id="optSumberKop" class="form-control form-control-sm">
+                                            <option value="TPQ" <?= ($currentSumberKop === 'TPQ') ? 'selected' : '' ?>>Kop Profil TPQ</option>
+                                            <?php if (!empty($hasMda)): ?>
+                                                <option value="MDA" <?= ($currentSumberKop === 'MDA') ? 'selected' : '' ?>>Kop Profil MDA / MDTA</option>
+                                            <?php endif; ?>
+                                            <option value="FKPQ" <?= ($currentSumberKop === 'FKPQ') ? 'selected' : '' ?>>Kop FKPQ</option>
+                                            <option value="Kepanitiaan" <?= ($currentSumberKop === 'Kepanitiaan') ? 'selected' : '' ?>>Kop Kepanitiaan Khusus</option>
+                                            <option value="TanpaKop" <?= ($currentSumberKop === 'TanpaKop') ? 'selected' : '' ?>>Tanpa Kop (Kertas Kop Cetak / Polos)</option>
                                         </select>
-                                        <select name="FontSize" id="optFontSize" class="form-control" style="max-width: 80px;">
-                                            <option value="10" <?= ($currentFontSize == '10') ? 'selected' : '' ?>>10 pt</option>
-                                            <option value="11" <?= ($currentFontSize == '11') ? 'selected' : '' ?>>11 pt</option>
-                                            <option value="12" <?= ($currentFontSize == '12') ? 'selected' : '' ?>>12 pt</option>
-                                            <option value="14" <?= ($currentFontSize == '14') ? 'selected' : '' ?>>14 pt</option>
+                                    </div>
+
+                                    <!-- Pilihan Kop Custom jika Kepanitiaan -->
+                                    <?php $currentIdKopCustom = $surat['IdKopCustom'] ?? ($templateSurat['IdKopCustom'] ?? ''); ?>
+                                    <div class="col-md-6 form-group mb-0" id="wrapperKopCustomWizard" style="<?= ($currentSumberKop === 'Kepanitiaan') ? '' : 'display: none;' ?>">
+                                        <label class="small font-weight-bold">Pilih Gambar Kop Kepanitiaan</label>
+                                        <select name="IdKopCustom" id="optIdKopCustom" class="form-control form-control-sm">
+                                            <option value="">-- Pilih Kop Kepanitiaan --</option>
+                                            <?php foreach ($kopCustom as $kc): ?>
+                                                <option value="<?= $kc['Id'] ?>" <?= ($currentIdKopCustom == $kc['Id']) ? 'selected' : '' ?>><?= esc($kc['NamaKop']) ?></option>
+                                            <?php endforeach; ?>
                                         </select>
                                     </div>
                                 </div>
-                            </div>
-
-                            <label class="d-block text-muted small text-uppercase font-weight-bold mb-2">Batas Tepi / Margin (mm):</label>
-                            <div class="row">
-                                <div class="col-3 form-group">
-                                    <label class="small">Atas</label>
-                                    <input type="number" name="MarginAtas" id="optMarginAtas" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginAtas'] ?? 20) ?>">
-                                </div>
-                                <div class="col-3 form-group">
-                                    <label class="small">Bawah</label>
-                                    <input type="number" name="MarginBawah" id="optMarginBawah" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginBawah'] ?? 20) ?>">
-                                </div>
-                                <div class="col-3 form-group">
-                                    <label class="small">Kiri</label>
-                                    <input type="number" name="MarginKiri" id="optMarginKiri" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginKiri'] ?? 25) ?>">
-                                </div>
-                                <div class="col-3 form-group">
-                                    <label class="small">Kanan</label>
-                                    <input type="number" name="MarginKanan" id="optMarginKanan" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginKanan'] ?? 15) ?>">
+                                <div class="text-right mt-3">
+                                    <button type="button" class="btn btn-info btn-sm font-weight-bold btn-open-step1-card" data-target="#collapseCard3">
+                                        Lanjut ke Tanda Tangan <i class="fas fa-arrow-down ml-1"></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="card-footer wizard-footer d-flex justify-content-between align-items-center flex-wrap shadow-sm">
-                    <div class="d-none d-md-flex align-items-center mb-1">
-                        <span class="badge badge-light border px-3 py-2 text-secondary font-weight-normal shadow-sm" style="font-size: 0.8rem; border-radius: 6px;">
-                            <i class="fas fa-file-alt text-primary mr-1"></i> Langkah 1 dari 5 &bull; Dasar Format & Penomoran
-                        </span>
-                    </div>
-                    <div class="d-flex align-items-center flex-wrap mb-1 ml-auto" style="gap: 10px;">
-                        <?php if (!empty($isEdit)): ?>
-                            <button type="button" class="btn btn-outline-success px-4 py-2 btn-submit-wizard font-weight-bold shadow-sm" title="Simpan Perubahan Surat" style="border-radius: 6px;">
-                                <i class="fas fa-save mr-1"></i> Simpan
-                            </button>
-                        <?php endif; ?>
-                        <button type="button" class="btn btn-primary px-4 py-2 btn-next font-weight-bold shadow-sm" data-next="2" style="border-radius: 6px; min-width: 180px;">
-                            Lanjut ke Perihal & Isi <i class="fas fa-arrow-right ml-2"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
 
-        <!-- ============================================================== -->
-        <!-- STEP 2: PERIHAL & KONTEN ISI SURAT -->
-        <!-- ============================================================== -->
-        <div class="step-panel" id="step2">
-            <div class="card card-warning card-outline shadow-sm">
-                <div class="card-header">
-                    <h3 class="card-title font-weight-bold"><i class="fas fa-edit mr-2"></i>Langkah 2: Perihal, Tanggal, & Konten Isi Surat</h3>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-7 form-group">
-                            <label>Perihal / Hal Surat <span class="text-danger">*</span></label>
-                            <input type="text" name="Hal" id="inputHal" class="form-control font-weight-bold" value="<?= esc($surat['Hal'] ?? '') ?>" placeholder="Contoh: Undangan Rapat Evaluasi Semester" required>
+                    <!-- CARD 3: PEMILIHAN TANDA TANGAN (DEFAULT COLLAPSED) -->
+                    <div class="card card-outline card-primary mb-2 shadow-none border">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center collapsed" id="headingCard3" data-toggle="collapse" data-target="#collapseCard3" aria-expanded="false" style="cursor: pointer;">
+                            <h6 class="mb-0 font-weight-bold text-primary">
+                                <i class="fas fa-file-signature mr-2"></i>3. Pemilihan Tanda Tangan <span class="text-danger">*</span>
+                            </h6>
+                            <span class="badge badge-light border ml-auto px-2 py-1" id="badgeCard3Status">
+                                <i class="fas fa-clock text-warning mr-1"></i> Belum Dicek
+                            </span>
                         </div>
-                        <div class="col-md-3 form-group">
-                            <label>Tanggal Surat <span class="text-danger">*</span></label>
-                            <input type="date" name="Tanggal" id="inputTanggal" class="form-control" value="<?= esc($surat['Tanggal'] ?? date('Y-m-d')) ?>" required>
-                        </div>
-                        <div class="col-md-2 form-group">
-                            <label>Lampiran</label>
-                            <input type="text" name="Lampiran" id="inputLampiran" class="form-control" value="<?= esc($surat['Lampiran'] ?? '') ?>" placeholder="1 Berkas / -">
-                        </div>
-                    </div>
-
-                    <?php
-                        $isEditOrDup = !empty($isEdit) || !empty($isDuplicate);
-                        $hasSeparateSurat = !empty(trim(strip_tags($surat['SalamPembuka'] ?? '')))
-                            || !empty(trim(strip_tags($surat['MukadimahIsi'] ?? '')))
-                            || !empty(trim(strip_tags($surat['Penutup'] ?? '')))
-                            || !empty(trim(strip_tags($surat['SalamPenutup'] ?? '')));
-                        $initialEditorMode = ($isEditOrDup && !$hasSeparateSurat && !empty(trim(strip_tags($surat['IsiSurat'] ?? ''))))
-                            ? 'bebas'
-                            : 'terstruktur';
-                    ?>
-                    <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap py-2 px-3 mb-3" style="gap: 8px;">
-                        <div>
-                            <strong class="small text-dark"><i class="fas fa-columns text-info mr-1"></i> Mode Penulisan Bagian Tengah:</strong>
-                            <div class="small text-muted" id="editorModeHint"></div>
-                        </div>
-                        <div class="btn-group btn-group-sm ml-auto" role="group">
-                            <button type="button" class="btn btn-info active btn-editor-mode" data-mode="terstruktur">
-                                <i class="fas fa-layer-group mr-1"></i> Terstruktur
-                            </button>
-                            <button type="button" class="btn btn-outline-info btn-editor-mode" data-mode="bebas">
-                                <i class="fas fa-file-word mr-1"></i> Bebas / MS Word (1 Editor)
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="form-group structured-editor-group">
-                        <label>Salam Pembuka</label>
-                        <textarea name="SalamPembuka" id="inputSalamPembuka" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['SalamPembuka'] ?? ($initialEditorMode === 'bebas' ? '' : "Assalamu'alaikum Warahmatullahi Wabarakatuh")) ?></textarea>
-                    </div>
-
-                    <div class="form-group structured-editor-group">
-                        <label>Mukadimah / Pembuka</label>
-                        <textarea name="MukadimahIsi" id="inputMukadimahIsi" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['MukadimahIsi'] ?? ($initialEditorMode === 'bebas' ? '' : 'Dengan hormat, sehubungan dengan...')) ?></textarea>
-                    </div>
-
-                    <div class="form-group">
-                        <label id="labelIsiSuratMain">Isi Pokok Surat <span class="text-danger">*</span></label>
-                        <textarea name="IsiSurat" id="inputIsiSurat" class="form-control" rows="7" placeholder="Ketik isi surat di sini..."><?= esc($surat['IsiSurat'] ?? '') ?></textarea>
-                        <small class="text-muted d-block mt-1">
-                            Tips mengetik: <strong>Enter</strong> = paragraf baru, <strong>Shift+Enter</strong> = baris baru rapat, <strong>Tab</strong> = menjorok ke dalam (<em>indent</em>).
-                            Placeholder otomatis: <code>{{NAMA_TUJUAN}}</code>, <code>{{NOMOR_SURAT}}</code>, <code>{{TANGGAL_SURAT}}</code>, <code>{{NAMA_SANTRI}}</code>, <code>{{NAMA_GURU}}</code>, <code>{{NAMA_KELAS}}</code>
-                        </small>
-                    </div>
-
-                    <div class="form-group structured-editor-group">
-                        <label>Kalimat Penutup</label>
-                        <textarea name="Penutup" id="inputPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['Penutup'] ?? ($initialEditorMode === 'bebas' ? '' : 'Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.')) ?></textarea>
-                    </div>
-
-                    <div class="form-group structured-editor-group">
-                        <label>Salam Penutup</label>
-                        <textarea name="SalamPenutup" id="inputSalamPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['SalamPenutup'] ?? ($initialEditorMode === 'bebas' ? '' : "Wassalamu'alaikum Warahmatullahi Wabarakatuh")) ?></textarea>
-                    </div>
-
-                    <!-- Panel Lampiran Surat (Desain Lanjutan & Upload File Merge PDF) -->
-                    <div class="card card-outline card-info mt-4 mb-0">
-                        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
-                            <div>
-                                <h6 class="mb-0 font-weight-bold text-info">
-                                    <i class="fas fa-paperclip mr-1"></i> Lampiran Surat (Opsional &mdash; Digabung ke Halaman Berikutnya)
-                                </h6>
-                            </div>
-                            <div class="d-flex flex-wrap ml-auto" style="gap: 6px;">
-                                <button type="button" class="btn btn-info btn-xs font-weight-bold" id="btnTambahLampiranDesain">
-                                    <i class="fas fa-file-alt mr-1"></i> + Desain Lampiran
-                                </button>
-                                <button type="button" class="btn btn-outline-info btn-xs font-weight-bold" id="btnTambahLampiranFile">
-                                    <i class="fas fa-upload mr-1"></i> + Upload File (PDF / Gambar)
-                                </button>
-                                <input type="file" id="fileUploadLampiran" accept=".pdf,image/*" multiple style="display: none;">
-                            </div>
-                        </div>
-                        <div class="card-body p-3">
-                            <input type="hidden" name="LampiranList" id="inputLampiranList" value="">
-                            <div id="lampiranItemsContainer">
-                                <div class="text-muted small text-center py-2">Belum ada lampiran. Klik <strong>+ Desain Lampiran</strong> atau <strong>+ Upload File</strong> untuk menyertakan halaman lampiran.</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-footer wizard-footer d-flex justify-content-between align-items-center flex-wrap shadow-sm">
-                    <button type="button" class="btn btn-outline-secondary btn-prev px-4 py-2 font-weight-bold shadow-sm mb-1" data-prev="1" style="border-radius: 6px; min-width: 130px;">
-                        <i class="fas fa-arrow-left mr-2"></i> Kembali
-                    </button>
-                    <div class="d-none d-md-flex align-items-center mb-1">
-                        <span class="badge badge-light border px-3 py-2 text-secondary font-weight-normal shadow-sm" style="font-size: 0.8rem; border-radius: 6px;">
-                            <i class="fas fa-align-left text-warning mr-1"></i> Langkah 2 dari 5 &bull; Perihal & Redaksi Isi
-                        </span>
-                    </div>
-                    <div class="d-flex align-items-center flex-wrap mb-1" style="gap: 10px;">
-                        <?php if (!empty($isEdit)): ?>
-                            <button type="button" class="btn btn-outline-success px-4 py-2 btn-submit-wizard font-weight-bold shadow-sm" title="Simpan Perubahan Surat" style="border-radius: 6px;">
-                                <i class="fas fa-save mr-1"></i> Simpan
-                            </button>
-                        <?php endif; ?>
-                        <button type="button" class="btn btn-warning px-4 py-2 btn-next font-weight-bold shadow-sm" data-next="3" style="border-radius: 6px; min-width: 180px;">
-                            Lanjut ke Tanda Tangan <i class="fas fa-arrow-right ml-2"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ============================================================== -->
-        <!-- STEP 3: PENANDA TANGAN DINAMIS (TTD & QR CODE) -->
-        <!-- ============================================================== -->
+                        <div id="collapseCard3" class="collapse" data-parent="#step1Accordion">
+                            <div class="card-body p-3">
         <?php
         // Parse konfigurasi penanda tangan yang sudah ada (untuk mode edit)
         $ttdConfig      = [];
@@ -920,14 +743,6 @@
         $db_step6 = \Config\Database::connect();
         $fkpqData = $db_step6->table('tbl_fkpq')->get()->getRowArray();
         ?>
-        <div class="step-panel" id="step3">
-            <div class="card card-primary card-outline shadow-sm">
-                <div class="card-header">
-                    <h3 class="card-title font-weight-bold">
-                        <i class="fas fa-file-signature mr-2"></i>Langkah 3: Penanda Tangan & Tata Letak Naskah Dinas
-                    </h3>
-                </div>
-                <div class="card-body">
 
                     <!-- Hidden: simpan JSON config lengkap -->
                     <input type="hidden" name="PenandaTanganConfig" id="inputPenandaTanganConfig" value="<?= esc(json_encode($ttdConfig)) ?>">
@@ -1281,12 +1096,16 @@
                     <script>
                     var STEP6_DATA = {
                         guruList: <?= json_encode(array_map(function($g){
+                            $tpqDigits = preg_replace('/[^0-9]/', '', (string)($g['IdTpq'] ?? ''));
+                            $nikDigits = preg_replace('/[^0-9]/', '', (string)($g['IdGuru'] ?? ''));
+                            $tpqTail   = $tpqDigits !== '' ? substr($tpqDigits, -4) : substr((string)($g['IdTpq'] ?? ''), -4);
+                            $nikTail   = $nikDigits !== '' ? substr($nikDigits, -6) : substr((string)($g['IdGuru'] ?? ''), -6);
                             return [
                                 'id'       => $g['IdGuru'],
                                 'nama'     => function_exists('formatNamaGelar') ? formatNamaGelar($g['Nama']) : $g['Nama'],
                                 'jabatan'  => $g['Jabatan'] ?? 'Guru TPQ',
                                 'instansi' => $g['TempatTugas'] ?? '',
-                                'nip'      => $g['IdGuru'] ?? '',
+                                'nip'      => $tpqTail . $nikTail,
                             ];
                         }, $guruList)) ?>,
                         masterList: <?= json_encode(array_map(function($m){
@@ -1317,14 +1136,204 @@
                     };
                     </script>
 
+                                <div class="text-right mt-3">
+                                    <button type="button" class="btn btn-primary btn-sm font-weight-bold btn-open-step1-card" data-target="#collapseCard4">
+                                        Lanjut ke Kertas & Batas Tepi <i class="fas fa-arrow-down ml-1"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 4: PEMILIHAN KERTAS, FONT & BATAS TEPI (DEFAULT COLLAPSED) -->
+                    <div class="card card-outline card-secondary mb-0 shadow-none border">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center collapsed" id="headingCard4" data-toggle="collapse" data-target="#collapseCard4" aria-expanded="false" style="cursor: pointer;">
+                            <h6 class="mb-0 font-weight-bold text-secondary">
+                                <i class="fas fa-sliders-h mr-2"></i>4. Pemilihan Kertas, Font & Batas Tepi
+                            </h6>
+                            <span class="badge badge-light border ml-auto px-2 py-1" id="badgeCard4Status">
+                                <i class="fas fa-circle text-muted mr-1"></i> Menunggu Template
+                            </span>
+                        </div>
+                        <div id="collapseCard4" class="collapse" data-parent="#step1Accordion">
+                            <div class="card-body p-3">
+                                <div class="row">
+                                    <div class="col-md-4 form-group">
+                                        <label class="small font-weight-bold">Ukuran Kertas</label>
+                                        <?php $currentKertas = $templateSurat['UkuranKertas'] ?? 'A4'; ?>
+                                        <select name="UkuranKertas" id="optUkuranKertas" class="form-control form-control-sm">
+                                            <option value="A4" <?= ($currentKertas === 'A4') ? 'selected' : '' ?>>A4 (210 x 297 mm)</option>
+                                            <option value="F4" <?= ($currentKertas === 'F4') ? 'selected' : '' ?>>F4 / Folio (215 x 330 mm)</option>
+                                            <option value="A5" <?= ($currentKertas === 'A5') ? 'selected' : '' ?>>A5 (148 x 210 mm)</option>
+                                            <option value="Legal" <?= ($currentKertas === 'Legal') ? 'selected' : '' ?>>Legal</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 form-group">
+                                        <label class="small font-weight-bold">Orientasi</label>
+                                        <?php $currentOrientasi = $templateSurat['Orientasi'] ?? 'Portrait'; ?>
+                                        <select name="Orientasi" id="optOrientasi" class="form-control form-control-sm">
+                                            <option value="Portrait" <?= ($currentOrientasi === 'Portrait') ? 'selected' : '' ?>>Portrait (Tegak)</option>
+                                            <option value="Landscape" <?= ($currentOrientasi === 'Landscape') ? 'selected' : '' ?>>Landscape (Mendatar)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4 form-group">
+                                        <label class="small font-weight-bold">Jenis & Ukuran Font</label>
+                                        <?php 
+                                            $currentFontFamily = $templateSurat['FontFamily'] ?? 'Times New Roman'; 
+                                            $currentFontSize   = $templateSurat['FontSize'] ?? '12';
+                                        ?>
+                                        <div class="input-group input-group-sm">
+                                            <select name="FontFamily" id="optFontFamily" class="form-control">
+                                                <option value="Times New Roman" <?= ($currentFontFamily === 'Times New Roman') ? 'selected' : '' ?>>Times New Roman</option>
+                                                <option value="Arial" <?= ($currentFontFamily === 'Arial') ? 'selected' : '' ?>>Arial</option>
+                                                <option value="Calibri" <?= ($currentFontFamily === 'Calibri') ? 'selected' : '' ?>>Calibri</option>
+                                            </select>
+                                            <select name="FontSize" id="optFontSize" class="form-control" style="max-width: 80px;">
+                                                <option value="10" <?= ($currentFontSize == '10') ? 'selected' : '' ?>>10 pt</option>
+                                                <option value="11" <?= ($currentFontSize == '11') ? 'selected' : '' ?>>11 pt</option>
+                                                <option value="12" <?= ($currentFontSize == '12') ? 'selected' : '' ?>>12 pt</option>
+                                                <option value="14" <?= ($currentFontSize == '14') ? 'selected' : '' ?>>14 pt</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <label class="d-block text-muted small text-uppercase font-weight-bold mb-2">Batas Tepi / Margin (mm):</label>
+                                <div class="row">
+                                    <div class="col-3 form-group mb-0">
+                                        <label class="small">Atas</label>
+                                        <input type="number" name="MarginAtas" id="optMarginAtas" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginAtas'] ?? 20) ?>">
+                                    </div>
+                                    <div class="col-3 form-group mb-0">
+                                        <label class="small">Bawah</label>
+                                        <input type="number" name="MarginBawah" id="optMarginBawah" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginBawah'] ?? 20) ?>">
+                                    </div>
+                                    <div class="col-3 form-group mb-0">
+                                        <label class="small">Kiri</label>
+                                        <input type="number" name="MarginKiri" id="optMarginKiri" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginKiri'] ?? 25) ?>">
+                                    </div>
+                                    <div class="col-3 form-group mb-0">
+                                        <label class="small">Kanan</label>
+                                        <input type="number" name="MarginKanan" id="optMarginKanan" class="form-control form-control-sm" value="<?= esc($templateSurat['MarginKanan'] ?? 15) ?>">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div><!-- /#step1Accordion -->
+
                 </div><!-- /.card-body -->
                 <div class="card-footer wizard-footer d-flex justify-content-between align-items-center flex-wrap shadow-sm">
-                    <button type="button" class="btn btn-outline-secondary btn-prev px-4 py-2 font-weight-bold shadow-sm mb-1" data-prev="2" style="border-radius: 6px; min-width: 130px;">
+                    <div class="d-none d-md-flex align-items-center mb-1">
+                        <span class="badge badge-light border px-3 py-2 text-secondary font-weight-normal shadow-sm" style="font-size: 0.8rem; border-radius: 6px;">
+                            <i class="fas fa-cogs text-primary mr-1"></i> Langkah 1 dari 3 &bull; Persiapan Surat
+                        </span>
+                    </div>
+                    <div class="d-flex align-items-center flex-wrap mb-1 ml-auto" style="gap: 10px;">
+                        <?php if (!empty($isEdit)): ?>
+                            <button type="button" class="btn btn-outline-success px-4 py-2 btn-submit-wizard font-weight-bold shadow-sm" title="Simpan Perubahan Surat" style="border-radius: 6px;">
+                                <i class="fas fa-save mr-1"></i> Simpan
+                            </button>
+                        <?php endif; ?>
+                        <button type="button" class="btn btn-primary px-4 py-2 btn-next font-weight-bold shadow-sm" data-next="2" style="border-radius: 6px; min-width: 180px;">
+                            Lanjut ke Perihal & Isi <i class="fas fa-arrow-right ml-2"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- STEP 2: PERIHAL & KONTEN ISI SURAT -->
+        <!-- ============================================================== -->
+        <div class="step-panel" id="step2">
+            <div class="card card-warning card-outline shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
+                    <h3 class="card-title font-weight-bold mb-0"><i class="fas fa-edit mr-2"></i>Langkah 2: Perihal, Tanggal, & Konten Isi Surat</h3>
+                    <button type="button" class="btn btn-outline-primary btn-sm ml-auto font-weight-bold" id="btnToggleSplitPreview">
+                        <i class="fas fa-columns mr-1"></i> Live Preview (Bagi 2 Layar)
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="row" id="step3SplitRow">
+                        <div class="col-12" id="step3EditorCol">
+                            <div class="row">
+                                <div class="col-md-7 form-group">
+                                    <label>Perihal / Hal Surat <span class="text-danger">*</span></label>
+                                    <input type="text" name="Hal" id="inputHal" class="form-control font-weight-bold" value="<?= esc($surat['Hal'] ?? '') ?>" placeholder="Contoh: Undangan Rapat Evaluasi Semester" required>
+                                </div>
+                                <div class="col-md-3 form-group">
+                                    <label>Tanggal Surat <span class="text-danger">*</span></label>
+                                    <input type="date" name="Tanggal" id="inputTanggal" class="form-control" value="<?= esc($surat['Tanggal'] ?? date('Y-m-d')) ?>" required>
+                                </div>
+                                <div class="col-md-2 form-group">
+                                    <label>Lampiran</label>
+                                    <input type="text" name="Lampiran" id="inputLampiran" class="form-control" value="<?= esc($surat['Lampiran'] ?? '') ?>" placeholder="1 Berkas / -">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label id="labelIsiSuratMain">Konten Tengah Surat (Salam Pembuka, Isi, s/d Salam Penutup) <span class="text-danger">*</span></label>
+                                <textarea name="IsiSurat" id="inputIsiSurat" class="form-control" rows="10" placeholder="Ketik konten surat atau copy-paste utuh dari MS Word..."><?= esc($surat['IsiSurat'] ?? '') ?></textarea>
+                                <small class="text-muted d-block mt-1">
+                                    Tips mengetik: <strong>Enter</strong> = paragraf baru, <strong>Shift+Enter</strong> = baris baru rapat, <strong>Tab</strong> = menjorok ke dalam (<em>indent</em>).
+                                    Placeholder otomatis: <code>{{NAMA_TUJUAN}}</code>, <code>{{NOMOR_SURAT}}</code>, <code>{{TANGGAL_SURAT}}</code>, <code>{{NAMA_SANTRI}}</code>, <code>{{NAMA_GURU}}</code>, <code>{{NAMA_KELAS}}</code>
+                                </small>
+                            </div>
+
+                            <!-- Panel Lampiran Surat (Desain Lanjutan & Upload File Merge PDF) -->
+                            <div class="card card-outline card-info mt-4 mb-0">
+                                <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
+                                    <div>
+                                        <h6 class="mb-0 font-weight-bold text-info">
+                                            <i class="fas fa-paperclip mr-1"></i> Lampiran Surat (Opsional &mdash; Digabung ke Halaman Berikutnya)
+                                        </h6>
+                                    </div>
+                                    <div class="d-flex flex-wrap ml-auto" style="gap: 6px;">
+                                        <button type="button" class="btn btn-info btn-xs font-weight-bold" id="btnTambahLampiranDesain">
+                                            <i class="fas fa-file-alt mr-1"></i> + Desain Lampiran
+                                        </button>
+                                        <button type="button" class="btn btn-outline-info btn-xs font-weight-bold" id="btnTambahLampiranFile">
+                                            <i class="fas fa-upload mr-1"></i> + Upload File (PDF / Gambar)
+                                        </button>
+                                        <input type="file" id="fileUploadLampiran" accept=".pdf,image/*" multiple style="display: none;">
+                                    </div>
+                                </div>
+                                <div class="card-body p-3">
+                                    <input type="hidden" name="LampiranList" id="inputLampiranList" value="">
+                                    <div id="lampiranItemsContainer">
+                                        <div class="text-muted small text-center py-2">Belum ada lampiran. Klik <strong>+ Desain Lampiran</strong> atau <strong>+ Upload File</strong> untuk menyertakan halaman lampiran.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6 mt-3 mt-lg-0" id="step3LivePreviewCol" style="display: none;">
+                            <div class="card card-dark shadow-sm mb-0" style="position: sticky; top: 75px;">
+                                <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                                    <span class="font-weight-bold small"><i class="fas fa-eye mr-1"></i> Live Preview Surat</span>
+                                    <div class="ml-auto d-flex align-items-center" style="gap: 6px;">
+                                        <span class="badge badge-warning text-dark" id="splitPreviewLampBadge" style="display: none;"></span>
+                                        <span class="badge badge-info" id="splitPreviewSyncBadge" style="display: none;">Memperbarui...</span>
+                                        <button type="button" class="btn btn-outline-light btn-xs" id="btnRefreshSplitPreview">
+                                            <i class="fas fa-sync-alt mr-1"></i> Refresh
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body p-0" style="background: #525659;">
+                                    <iframe id="splitPreviewIframe" style="width: 100%; height: 760px; border: none; display: block;"></iframe>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer wizard-footer d-flex justify-content-between align-items-center flex-wrap shadow-sm">
+                    <button type="button" class="btn btn-outline-secondary btn-prev px-4 py-2 font-weight-bold shadow-sm mb-1" data-prev="1" style="border-radius: 6px; min-width: 130px;">
                         <i class="fas fa-arrow-left mr-2"></i> Kembali
                     </button>
                     <div class="d-none d-md-flex align-items-center mb-1">
                         <span class="badge badge-light border px-3 py-2 text-secondary font-weight-normal shadow-sm" style="font-size: 0.8rem; border-radius: 6px;">
-                            <i class="fas fa-file-signature text-primary mr-1"></i> Langkah 3 dari 5 &bull; Penanda Tangan & Tata Letak
+                            <i class="fas fa-align-left text-warning mr-1"></i> Langkah 2 dari 3 &bull; Perihal & Redaksi Isi
                         </span>
                     </div>
                     <div class="d-flex align-items-center flex-wrap mb-1" style="gap: 10px;">
@@ -1333,7 +1342,7 @@
                                 <i class="fas fa-save mr-1"></i> Simpan
                             </button>
                         <?php endif; ?>
-                        <button type="button" class="btn btn-primary px-4 py-2 btn-next font-weight-bold shadow-sm" data-next="4" style="border-radius: 6px; min-width: 180px;">
+                        <button type="button" class="btn btn-warning px-4 py-2 btn-next font-weight-bold shadow-sm" data-next="3" style="border-radius: 6px; min-width: 180px;">
                             Lanjut ke Penerima Surat <i class="fas fa-arrow-right ml-2"></i>
                         </button>
                     </div>
@@ -1342,14 +1351,166 @@
         </div>
 
         <!-- ============================================================== -->
-        <!-- STEP 4: PILIH TUJUAN PENERIMA -->
+        <!-- STEP 3: PILIH TUJUAN PENERIMA & FINALISASI -->
         <!-- ============================================================== -->
-        <div class="step-panel" id="step4">
+        <div class="step-panel" id="step3">
             <div class="card card-success card-outline shadow-sm">
                 <div class="card-header">
-                    <h3 class="card-title font-weight-bold"><i class="fas fa-users mr-2"></i>Langkah 4: Pilih Tujuan / Penerima Surat</h3>
+                    <h3 class="card-title font-weight-bold"><i class="fas fa-users mr-2"></i>Langkah 3: Pilih Tujuan / Penerima & Finalisasi Surat</h3>
                 </div>
                 <div class="card-body">
+                    <input type="hidden" name="TujuanConfig" id="inputTujuanConfig" value="<?= esc($surat['TujuanConfig'] ?? '') ?>">
+
+                    <div class="row">
+                        <!-- Kolom Kiri: Accordion Konsep & Pilih Penerima -->
+                        <div class="col-lg-7">
+                            <div id="step3Accordion">
+                            <!-- CARD 1: KONSEP & FORMAT TAMPILAN PENERIMA (DEFAULT TERBUKA) -->
+                            <div class="card card-outline card-primary mb-2 shadow-none border">
+                                <div class="card-header py-2 d-flex justify-content-between align-items-center" id="headingStep3Card1" data-toggle="collapse" data-target="#collapseStep3Card1" aria-expanded="true" style="cursor: pointer;">
+                                    <h6 class="mb-0 font-weight-bold text-primary">
+                                        <i class="fas fa-magic mr-2"></i>1. Konsep & Format Tampilan Penerima <span class="text-danger">*</span>
+                                    </h6>
+                                    <span class="badge badge-light border ml-auto px-2 py-1" id="badgeStep3Card1Status">
+                                        <i class="fas fa-check-circle text-success mr-1"></i> Lembaga (Kepala/Umum)
+                                    </span>
+                                </div>
+                                <div id="collapseStep3Card1" class="collapse show" data-parent="#step3Accordion">
+                                <div class="card-body p-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label class="small font-weight-bold text-muted mb-0">Pilih Template Konsep Penerima:</label>
+                                        <button type="button" class="btn btn-outline-primary btn-xs" data-toggle="collapse" data-target="#tujuanAdvancedSettings">
+                                            <i class="fas fa-sliders-h mr-1"></i> Pengaturan Detail
+                                        </button>
+                                    </div>
+                                    <div class="d-flex flex-wrap mb-2" style="gap: 6px;" id="tujuanPresetBtns">
+                                        <button type="button" class="btn btn-outline-primary btn-xs font-weight-bold btn-tujuan-preset" data-preset="kedinasan">
+                                            <i class="fas fa-landmark mr-1"></i> 1. Kedinasan
+                                        </button>
+                                        <button type="button" class="btn btn-primary btn-xs font-weight-bold btn-tujuan-preset active" data-preset="lembaga_umum">
+                                            <i class="fas fa-building mr-1"></i> 2a. Lembaga (Kepala/Umum)
+                                        </button>
+                                        <button type="button" class="btn btn-outline-primary btn-xs font-weight-bold btn-tujuan-preset" data-preset="lembaga_guru">
+                                            <i class="fas fa-chalkboard-teacher mr-1"></i> 2b. Guru (Ustadz/Ustadzah)
+                                        </button>
+                                        <button type="button" class="btn btn-outline-primary btn-xs font-weight-bold btn-tujuan-preset" data-preset="lembaga_wali">
+                                            <i class="fas fa-user-friends mr-1"></i> 2c. Wali Santri (Bapak/Ibu)
+                                        </button>
+                                    </div>
+
+                                    <div class="row mt-2">
+                                        <div class="col-md-4 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Sapaan Awal</label>
+                                            <select id="cfgSapaanAwal" class="form-control form-control-sm tujuan-cfg-input">
+                                                <option value="Yth.">Yth. (Baku)</option>
+                                                <option value="Kepada Yth.">Kepada Yth. (Umum)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Sebutan Penerima</label>
+                                            <select id="cfgSebutanMode" class="form-control form-control-sm tujuan-cfg-input">
+                                                <option value="auto">Otomatis (JK Database)</option>
+                                                <option value="bapak_ibu">Bapak/Ibu</option>
+                                                <option value="ustadz_ustadzah">Ustadz/Ustadzah</option>
+                                                <option value="bapak">Bapak</option>
+                                                <option value="ibu">Ibu</option>
+                                                <option value="none">Tanpa Sebutan</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Format Lokasi (di)</label>
+                                            <select id="cfgFormatLokasi" class="form-control form-control-sm tujuan-cfg-input">
+                                                <option value="sebaris">di Tempat / Kota (1 Baris)</option>
+                                                <option value="dua_baris">di + Baris Baru (2 Baris)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Opsi Khusus Kedinasan -->
+                                    <div class="row" id="wrapCfgKedinasan" style="display: none;">
+                                        <div class="col-md-6 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Urutan Kedinasan</label>
+                                            <select id="cfgUrutanKedinasan" class="form-control form-control-sm tujuan-cfg-input">
+                                                <option value="nama_dulu">Nama dulu, lalu Jabatan/Instansi</option>
+                                                <option value="jabatan_dulu">Jabatan/Instansi dulu (u.p. Nama)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Opsi Khusus Wali Santri -->
+                                    <div class="row" id="wrapCfgWali" style="display: none;">
+                                        <div class="col-md-4 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Mode Wali Santri</label>
+                                            <select id="cfgWaliMode" class="form-control form-control-sm tujuan-cfg-input">
+                                                <option value="individu">Individu (Per Wali)</option>
+                                                <option value="umum">Umum (Edaran Bersama)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Tambahan Kelas</label>
+                                            <select id="cfgWaliKelasMode" class="form-control form-control-sm tujuan-cfg-input">
+                                                <option value="auto">Otomatis dari Santri</option>
+                                                <option value="custom">Pilih Kelas Tertentu</option>
+                                                <option value="none">Tanpa Kelas</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4 form-group mb-2" id="wrapCfgWaliKelasText" style="display: none;">
+                                            <label class="small font-weight-bold mb-1">Pilih Kelas</label>
+                                            <select id="cfgWaliKelasText" class="form-control form-control-sm tujuan-cfg-input">
+                                                <option value="">-- Pilih Kelas --</option>
+                                                <?php foreach ($kelasList as $k): ?>
+                                                    <option value="Kelas <?= esc($k['NamaKelas']) ?>">Kelas <?= esc($k['NamaKelas']) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Pengaturan Detail Collapsible -->
+                                    <div class="collapse border-top pt-2 mt-1" id="tujuanAdvancedSettings">
+                                        <div class="d-flex flex-wrap" style="gap: 14px;">
+                                            <div class="custom-control custom-checkbox">
+                                                <input type="checkbox" class="custom-control-input tujuan-cfg-input" id="cfgShowJabatan" checked>
+                                                <label class="custom-control-label small" for="cfgShowJabatan">Tampilkan Jabatan</label>
+                                            </div>
+                                            <div class="custom-control custom-checkbox">
+                                                <input type="checkbox" class="custom-control-input tujuan-cfg-input" id="cfgShowInstansi" checked>
+                                                <label class="custom-control-label small" for="cfgShowInstansi">Tampilkan Instansi</label>
+                                            </div>
+                                            <div class="custom-control custom-checkbox">
+                                                <input type="checkbox" class="custom-control-input tujuan-cfg-input" id="cfgShowAlamat" checked>
+                                                <label class="custom-control-label small" for="cfgShowAlamat">Tampilkan Alamat</label>
+                                            </div>
+                                            <div class="custom-control custom-checkbox">
+                                                <input type="checkbox" class="custom-control-input tujuan-cfg-input" id="cfgShowSantri" checked>
+                                                <label class="custom-control-label small" for="cfgShowSantri">Tampilkan Nama Santri</label>
+                                            </div>
+                                            <div class="custom-control custom-checkbox">
+                                                <input type="checkbox" class="custom-control-input tujuan-cfg-input" id="cfgIndentYth">
+                                                <label class="custom-control-label small" for="cfgIndentYth">Sejajarkan Indentasi Yth.</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="text-right mt-3">
+                                        <button type="button" class="btn btn-primary btn-sm font-weight-bold btn-open-step3-card" data-target="#collapseStep3Card2">
+                                            Lanjut ke Pilih Penerima <i class="fas fa-arrow-down ml-1"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                </div>
+                            </div>
+
+                            <!-- CARD 2: PILIH TUJUAN / PENERIMA SURAT (DEFAULT COLLAPSED) -->
+                            <div class="card card-outline card-success mb-0 shadow-none border">
+                                <div class="card-header py-2 d-flex justify-content-between align-items-center collapsed" id="headingStep3Card2" data-toggle="collapse" data-target="#collapseStep3Card2" aria-expanded="false" style="cursor: pointer;">
+                                    <h6 class="mb-0 font-weight-bold text-success">
+                                        <i class="fas fa-users mr-2"></i>2. Pilih Tujuan / Penerima Surat <span class="text-danger">*</span>
+                                    </h6>
+                                    <span class="badge badge-light border ml-auto px-2 py-1" id="badgeStep3Card2Status">
+                                        <i class="fas fa-clock text-warning mr-1"></i> Wajib Diisi
+                                    </span>
+                                </div>
+                                <div id="collapseStep3Card2" class="collapse" data-parent="#step3Accordion">
+                                <div class="card-body p-3">
                     <!-- Tab Pilihan Tipe Penerima -->
                     <ul class="nav nav-pills mb-3" id="penerimaTabs">
                         <li class="nav-item">
@@ -1497,51 +1658,37 @@
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="card-footer wizard-footer d-flex justify-content-between align-items-center flex-wrap shadow-sm">
-                    <button type="button" class="btn btn-outline-secondary btn-prev px-4 py-2 font-weight-bold shadow-sm mb-1" data-prev="3" style="border-radius: 6px; min-width: 130px;">
-                        <i class="fas fa-arrow-left mr-2"></i> Kembali
-                    </button>
-                    <div class="d-none d-md-flex align-items-center mb-1">
-                        <span class="badge badge-light border px-3 py-2 text-secondary font-weight-normal shadow-sm" style="font-size: 0.8rem; border-radius: 6px;">
-                            <i class="fas fa-users text-success mr-1"></i> Langkah 4 dari 5 &bull; Data Penerima Surat
-                        </span>
-                    </div>
-                    <div class="d-flex align-items-center flex-wrap mb-1" style="gap: 10px;">
-                        <?php if (!empty($isEdit)): ?>
-                            <button type="button" class="btn btn-outline-success px-4 py-2 btn-submit-wizard font-weight-bold shadow-sm" title="Simpan Perubahan Surat" style="border-radius: 6px;">
-                                <i class="fas fa-save mr-1"></i> Simpan
-                            </button>
-                        <?php endif; ?>
-                        <button type="button" class="btn btn-success px-4 py-2 btn-next font-weight-bold shadow-sm" data-next="5" style="border-radius: 6px; min-width: 180px;">
-                            Lanjut ke Pratinjau & Finalisasi <i class="fas fa-arrow-right ml-2"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+                                </div>
+                                </div>
+                            </div>
+                            </div><!-- /#step3Accordion -->
+                        </div><!-- /.col-lg-7 -->
 
-        <!-- ============================================================== -->
-        <!-- STEP 5: PRATINJAU & FINALISASI (STACKED VERTICAL) -->
-        <!-- ============================================================== -->
-        <div class="step-panel" id="step5">
-            <div class="card card-dark card-outline shadow-sm">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h3 class="card-title font-weight-bold"><i class="fas fa-eye mr-2"></i>Langkah 5: Pratinjau Tampilan Surat & Finalisasi</h3>
-                    <button type="button" class="btn btn-outline-light btn-sm" id="btnRefreshPreview">
-                        <i class="fas fa-sync-alt mr-1"></i> Refresh Pratinjau
-                    </button>
-                </div>
-                <div class="card-body p-3">
-                    <!-- 1. Bagian Atas: Live Preview Surat (Full Width Center) -->
-                    <div class="p-3 bg-secondary rounded mb-3" style="min-height: 500px; display: flex; justify-content: center;">
-                        <div id="previewWrapper" class="bg-white shadow rounded" style="max-width: 850px; width: 100%; min-height: 800px; overflow: hidden;">
-                            <iframe id="previewIframe" style="width: 100%; height: 850px; border: none; display: block; background: #fff;" srcdoc=""></iframe>
+                        <!-- Kolom Kanan: Live Preview Tujuan Surat -->
+                        <div class="col-lg-5 mt-3 mt-lg-0">
+                            <div class="card card-outline card-success shadow-sm mb-3" style="position: sticky; top: 75px;">
+                                <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0 font-weight-bold text-success">
+                                        <i class="fas fa-eye mr-1"></i> Live Preview Tujuan Surat
+                                    </h6>
+                                    <button type="button" class="btn btn-outline-success btn-xs font-weight-bold" id="btnPreviewFullFromStep3">
+                                        <i class="fas fa-file-alt mr-1"></i> Preview Surat Lengkap
+                                    </button>
+                                </div>
+                                <div class="card-body p-3 bg-light">
+                                    <div class="bg-white border rounded p-3 shadow-sm" style="font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.45; min-height: 130px;" id="tujuanLivePreviewBox">
+                                        <!-- Rendered live by JS -->
+                                    </div>
+                                    <small class="text-muted d-block mt-2">
+                                        <i class="fas fa-info-circle mr-1"></i> Tampilan di atas otomatis menyesuaikan preset, sapaan, kelas, dan jenis kelamin penerima yang dipilih.
+                                    </small>
+                                </div>
+                            </div>
                         </div>
-                    </div>
+                    </div><!-- /.row -->
 
-                    <!-- 2. Bagian Bawah: Ringkasan Final Surat (Collapsible Accordion) -->
-                    <div class="card card-outline card-info collapsed-card mb-0 shadow-none border" id="cardSummaryAccordion">
+                    <!-- Ringkasan Final Surat (Collapsible Accordion) -->
+                    <div class="card card-outline card-info collapsed-card mt-4 mb-0 shadow-none border" id="cardSummaryAccordion">
                         <div class="card-header py-2" style="cursor: pointer;" data-card-widget="collapse">
                             <h3 class="card-title text-info font-weight-bold" style="font-size: 0.95rem;">
                                 <i class="fas fa-info-circle mr-1"></i> Informasi & Ringkasan Data Surat
@@ -1584,12 +1731,12 @@
                     </div>
                 </div>
                 <div class="card-footer wizard-footer d-flex justify-content-between align-items-center flex-wrap shadow-sm">
-                    <button type="button" class="btn btn-outline-secondary btn-prev px-4 py-2 font-weight-bold shadow-sm mb-1" data-prev="4" style="border-radius: 6px; min-width: 130px;">
+                    <button type="button" class="btn btn-outline-secondary btn-prev px-4 py-2 font-weight-bold shadow-sm mb-1" data-prev="2" style="border-radius: 6px; min-width: 130px;">
                         <i class="fas fa-arrow-left mr-2"></i> Kembali
                     </button>
                     <div class="d-none d-md-flex align-items-center mb-1">
                         <span class="badge badge-light border px-3 py-2 text-secondary font-weight-normal shadow-sm" style="font-size: 0.8rem; border-radius: 6px;">
-                            <i class="fas fa-check-double text-primary mr-1"></i> Langkah 5 dari 5 &bull; Pratinjau & Finalisasi
+                            <i class="fas fa-check-double text-success mr-1"></i> Langkah 3 dari 3 &bull; Penerima & Finalisasi
                         </span>
                     </div>
                     <button type="button" class="btn btn-success <?= !empty($isEdit) ? '' : 'btn-lg' ?> px-4 py-2 font-weight-bold btn-submit-wizard shadow-sm mb-1" id="btnSubmitFinal" title="Simpan Perubahan Surat" style="border-radius: 6px; min-width: 180px;">
@@ -1633,6 +1780,21 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Preview Surat Lengkap dari Langkah 3 -->
+<div class="modal fade" id="modalStep3FullPreview" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title font-weight-bold"><i class="fas fa-eye mr-2"></i>Pratinjau Surat Lengkap</h5>
+                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body p-0" style="background: #525659;">
+                <iframe id="step3FullPreviewIframe" style="width: 100%; height: 78vh; border: none; display: block;"></iframe>
             </div>
         </div>
     </div>
@@ -1784,10 +1946,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Tampilkan info template jika sudah terpilih saat page load
     if ($('#selectTemplate').val()) {
-        $('#templateDesc').html('Template terpilih untuk dokumen surat.');
-        $('#templateInfoBox').show();
         if (isDuplicateMode && !$('#inputNomorSurat').val()) {
             triggerAutoNumber();
         }
@@ -1808,13 +1967,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 { text: '{{NAMA_WALI}} - Nama Orang Tua/Wali', value: '{{NAMA_WALI}}' },
                 { text: '{{NAMA_KELAS}} - Nama Kelas', value: '{{NAMA_KELAS}}' },
                 { text: '{{NAMA_GURU}} - Nama Guru', value: '{{NAMA_GURU}}' }
-            ]
-        });
-
-        window.initSuratTinyMce({
-            selector: '.tinymce-surat-compact',
-            compact: true,
-            height: 135
+            ],
+            onSetup: function(editor) {
+                editor.on('input change keyup', function() {
+                    if (typeof scheduleSplitPreviewRefresh === 'function') {
+                        scheduleSplitPreviewRefresh();
+                    }
+                });
+            }
         });
 
         window.initSuratTinyMce({
@@ -1829,22 +1989,17 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    var wizardEditorModeCtrl = window.initSuratEditorModeToggle ? window.initSuratEditorModeToggle({
-        initialMode: '<?= $initialEditorMode ?>',
-        salamPembukaId: 'inputSalamPembuka',
-        mukadimahId: 'inputMukadimahIsi',
-        isiId: 'inputIsiSurat',
-        penutupId: 'inputPenutup',
-        salamPenutupId: 'inputSalamPenutup',
-        structuredGroupSelector: '.structured-editor-group',
-        isiLabelSelector: '#labelIsiSuratMain',
-        modeBtnSelector: '.btn-editor-mode',
-        modeHintSelector: '#editorModeHint'
-    }) : null;
-
     // ---- Manajemen Lampiran Surat (Desain & Upload File) ----
     function syncLampiranHidden() {
         $('#inputLampiranList').val(JSON.stringify(lampiranList));
+        if (lampiranList.length > 0) {
+            $('#splitPreviewLampBadge').text('+' + lampiranList.length + ' Lampiran (scroll bawah)').show();
+        } else {
+            $('#splitPreviewLampBadge').hide();
+        }
+        if (typeof scheduleSplitPreviewRefresh === 'function') {
+            scheduleSplitPreviewRefresh();
+        }
     }
 
     function escapeHtmlLamp(str) {
@@ -2025,6 +2180,147 @@ document.addEventListener('DOMContentLoaded', function() {
         renderLampiranList();
     });
 
+    // ---- Manajemen Kartu Accordion & Validasi Wajib Step 1 ----
+    var step1CardsState = {
+        card2Ready: <?= (!empty($isEdit) || !empty($isDuplicate)) ? 'true' : 'false' ?>,
+        card3Ready: <?= (!empty($isEdit) || !empty($isDuplicate)) ? 'true' : 'false' ?>,
+        card4Ready: <?= (!empty($isEdit) || !empty($isDuplicate)) ? 'true' : 'false' ?>
+    };
+
+    function updateStep1CardBadges() {
+        const hasTpl = !!$('#selectTemplate').val();
+        const hasNo  = !!($('#inputNomorSurat').val() || '').trim();
+        const c1Ok   = hasTpl && hasNo;
+
+        if (c1Ok) {
+            $('#badgeCard1Status').html('<i class="fas fa-check-circle text-success mr-1"></i> Sudah Tersetup');
+        } else {
+            $('#badgeCard1Status').html('<i class="fas fa-clock text-warning mr-1"></i> Wajib Dipilih');
+        }
+
+        const sumberKop = $('#optSumberKop').val() || 'TPQ';
+        const kopCustomOk = (sumberKop !== 'Kepanitiaan') || !!$('#optIdKopCustom').val();
+        if (hasTpl && step1CardsState.card2Ready && kopCustomOk) {
+            $('#badgeCard2Status').html('<i class="fas fa-check-circle text-success mr-1"></i> ' + escapeHtml(sumberKop));
+        } else if (hasTpl && !kopCustomOk) {
+            $('#badgeCard2Status').html('<i class="fas fa-exclamation-circle text-danger mr-1"></i> Pilih Gambar Kop');
+        } else {
+            $('#badgeCard2Status').html('<i class="fas fa-circle text-muted mr-1"></i> Menunggu Template');
+        }
+
+        const ttdCfg = (window.Step6Engine && typeof window.Step6Engine.getConfig === 'function')
+            ? window.Step6Engine.getConfig()
+            : null;
+        const signerCount = (ttdCfg && Array.isArray(ttdCfg.signers)) ? ttdCfg.signers.length : 0;
+        if (step1CardsState.card3Ready && signerCount > 0) {
+            $('#badgeCard3Status').html('<i class="fas fa-check-circle text-success mr-1"></i> Sudah Tersetup (' + signerCount + ' TTD)');
+        } else {
+            $('#badgeCard3Status').html('<i class="fas fa-clock text-warning mr-1"></i> Belum Dicek');
+        }
+
+        if (hasTpl && step1CardsState.card4Ready) {
+            const krt = $('#optUkuranKertas').val() || 'A4';
+            const ori = $('#optOrientasi').val() || 'Portrait';
+            $('#badgeCard4Status').html('<i class="fas fa-check-circle text-success mr-1"></i> ' + escapeHtml(krt + ' • ' + ori));
+        } else {
+            $('#badgeCard4Status').html('<i class="fas fa-circle text-muted mr-1"></i> Menunggu Template');
+        }
+    }
+
+    function validateStep1Complete(showAlert) {
+        if (!$('#selectTemplate').val()) {
+            if (showAlert) {
+                $('#collapseCard1').collapse('show');
+                Swal.fire('Template Belum Dipilih', 'Silakan pilih salah satu template surat pada Kartu 1 terlebih dahulu.', 'warning');
+            }
+            return false;
+        }
+        if (!$('#inputNomorSurat').val() || !$('#inputNomorSurat').val().trim()) {
+            if (showAlert) {
+                $('#collapseCard1').collapse('show');
+                Swal.fire('Nomor Surat Kosong', 'Silakan isi atau hitung nomor surat pada Kartu 1 terlebih dahulu.', 'warning');
+            }
+            return false;
+        }
+        if ($('#optSumberKop').val() === 'Kepanitiaan' && !$('#optIdKopCustom').val()) {
+            if (showAlert) {
+                $('#collapseCard2').collapse('show');
+                Swal.fire('Kop Kepanitiaan Belum Dipilih', 'Silakan pilih gambar Kop Kepanitiaan pada Kartu 2 terlebih dahulu.', 'warning');
+            }
+            return false;
+        }
+        if (!step1CardsState.card3Ready) {
+            if (showAlert) {
+                $('#collapseCard3').collapse('show');
+                Swal.fire('Tanda Tangan Belum Dicek', 'Silakan periksa atau tentukan penanda tangan pada Kartu 3 sebelum melanjutkan.', 'warning');
+            }
+            return false;
+        }
+        return true;
+    }
+
+    $(document).on('click', '.btn-open-step1-card', function() {
+        const target = $(this).data('target');
+        if (target && $(target).length) {
+            $(target).collapse('show');
+        }
+    });
+
+    $('#collapseCard2').on('shown.bs.collapse', function() {
+        step1CardsState.card2Ready = true;
+        updateStep1CardBadges();
+    });
+
+    $('#collapseCard3').on('shown.bs.collapse', function() {
+        step1CardsState.card3Ready = true;
+        if (window.Step6Engine && typeof window.Step6Engine.refresh === 'function') {
+            window.Step6Engine.refresh();
+        }
+        updateStep1CardBadges();
+    });
+
+    $('#collapseCard4').on('shown.bs.collapse', function() {
+        step1CardsState.card4Ready = true;
+        updateStep1CardBadges();
+    });
+
+    $('#inputNomorSurat, #optSumberKop, #optIdKopCustom, #optUkuranKertas, #optOrientasi').on('input change', updateStep1CardBadges);
+    updateStep1CardBadges();
+
+    function validateStep2Complete(showAlert) {
+        if (typeof tinymce !== 'undefined') {
+            tinymce.triggerSave();
+        }
+        if (!$('#inputHal').val() || !$('#inputHal').val().trim()) {
+            if (showAlert) {
+                showStep(2);
+                $('#inputHal').focus();
+                Swal.fire('Perihal Kosong', 'Silakan isi Perihal / Hal Surat pada Langkah 2 terlebih dahulu.', 'warning');
+            }
+            return false;
+        }
+        if (!$('#inputTanggal').val() || !$('#inputTanggal').val().trim()) {
+            if (showAlert) {
+                showStep(2);
+                $('#inputTanggal').focus();
+                Swal.fire('Tanggal Kosong', 'Silakan isi Tanggal Surat pada Langkah 2 terlebih dahulu.', 'warning');
+            }
+            return false;
+        }
+        const isiHtml = (typeof tinymce !== 'undefined' && tinymce.get('inputIsiSurat'))
+            ? tinymce.get('inputIsiSurat').getContent()
+            : ($('#inputIsiSurat').val() || '');
+        const isiPlain = String(isiHtml).replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+        if (!isiPlain && !/<(img|table|hr)/i.test(isiHtml)) {
+            if (showAlert) {
+                showStep(2);
+                Swal.fire('Isi Surat Kosong', 'Silakan isi Konten Tengah Surat pada Langkah 2 terlebih dahulu.', 'warning');
+            }
+            return false;
+        }
+        return true;
+    }
+
     // Switch step navigation
     function showStep(stepNum) {
         stepNum = parseInt(stepNum);
@@ -2040,15 +2336,10 @@ document.addEventListener('DOMContentLoaded', function() {
             $('.wizard-step[data-step="' + i + '"]').addClass('completed');
         }
 
-        $('#mobileStepText').text('Langkah ' + stepNum + ' dari 5: ' + $('.wizard-step[data-step="' + stepNum + '"] .step-title').text());
+        $('#mobileStepText').text('Langkah ' + stepNum + ' dari 3: ' + $('.wizard-step[data-step="' + stepNum + '"] .step-title').text());
         currentStep = stepNum;
 
         if (stepNum === 3) {
-            if (window.Step6Engine && typeof window.Step6Engine.refresh === 'function') {
-                window.Step6Engine.refresh();
-            }
-        } else if (stepNum === 5) {
-            loadPreviewHtml();
             updateSummary();
         }
     }
@@ -2056,31 +2347,12 @@ document.addEventListener('DOMContentLoaded', function() {
     $('.btn-next').on('click', function() {
         let next = $(this).data('next');
         if (currentStep === 1 && next === 2) {
-            if (!$('#selectTemplate').val()) {
-                Swal.fire('Pilih Template', 'Silakan pilih salah satu template surat terlebih dahulu.', 'warning');
-                return;
-            }
-            if (!$('#inputNomorSurat').val() || !$('#inputNomorSurat').val().trim()) {
-                Swal.fire('Nomor Surat Kosong', 'Silakan isi atau hitung nomor surat terlebih dahulu.', 'warning');
+            if (!validateStep1Complete(true)) {
                 return;
             }
         } else if (currentStep === 2 && next === 3) {
-            if (!$('#inputHal').val() || !$('#inputHal').val().trim()) {
-                Swal.fire('Perihal Kosong', 'Silakan isi perihal surat terlebih dahulu.', 'warning');
+            if (!validateStep2Complete(true)) {
                 return;
-            }
-        } else if (currentStep === 4 && next === 5) {
-            let curTab = $('.tipe-penerima-tab.active').data('type');
-            if (curTab === 'single') {
-                if (!$('#inputTujuanNama').val() || !$('#inputTujuanNama').val().trim()) {
-                    Swal.fire('Penerima Belum Diisi', 'Silakan isi nama penerima surat terlebih dahulu.', 'warning');
-                    return;
-                }
-            } else {
-                if (selectedRecipients.length === 0) {
-                    Swal.fire('Penerima Belum Dipilih', 'Silakan pilih minimal 1 penerima surat dari daftar.', 'warning');
-                    return;
-                }
             }
         }
         showStep(next);
@@ -2092,7 +2364,14 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     $('.wizard-step').on('click', function() {
-        let step = $(this).data('step');
+        let step = parseInt($(this).data('step'), 10);
+        if (step > 1 && !validateStep1Complete(true)) {
+            showStep(1);
+            return;
+        }
+        if (step > 2 && !validateStep2Complete(true)) {
+            return;
+        }
         showStep(step);
     });
 
@@ -2160,12 +2439,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (selectedId && String(cardId) === String(selectedId)) {
                 card.addClass('active-selected');
-                btn.removeClass('btn-outline-primary').addClass('btn-primary font-weight-bold')
+                btn.removeClass('btn-warning text-dark').addClass('btn-primary font-weight-bold')
                    .html('<i class="fas fa-check mr-1"></i> Terpilih');
             } else {
                 card.removeClass('active-selected');
-                btn.removeClass('btn-primary font-weight-bold').addClass('btn-outline-primary')
-                   .html('<i class="fas fa-check-circle mr-1"></i> Pilih');
+                btn.removeClass('btn-primary').addClass('btn-warning text-dark font-weight-bold')
+                   .html('<i class="far fa-circle mr-1"></i> Pilih');
             }
         });
     }
@@ -2196,7 +2475,6 @@ document.addEventListener('DOMContentLoaded', function() {
         syncTemplateCardVisual(id);
 
         if (!id) {
-            $('#templateInfoBox').hide();
             return;
         }
 
@@ -2227,26 +2505,18 @@ document.addEventListener('DOMContentLoaded', function() {
                     window.refreshSuratPaperWrap();
                 }
 
-                let detectedMode = window.detectSuratEditorMode ? window.detectSuratEditorMode(t) : 'terstruktur';
-                if (wizardEditorModeCtrl) {
-                    wizardEditorModeCtrl.setMode(detectedMode, false);
-                }
-                window.setSuratEditorContent('inputSalamPembuka', detectedMode === 'bebas' ? '' : (t.SalamPembuka || ''));
-                window.setSuratEditorContent('inputMukadimahIsi', detectedMode === 'bebas' ? '' : (t.MukadimahIsi || ''));
                 window.setSuratEditorContent('inputIsiSurat', t.IsiSurat || '');
-                window.setSuratEditorContent('inputPenutup', detectedMode === 'bebas' ? '' : (t.Penutup || ''));
-                window.setSuratEditorContent('inputSalamPenutup', detectedMode === 'bebas' ? '' : (t.SalamPenutup || ''));
-                if (t.FormatNomor) $('#inputFormatNomor').val(t.FormatNomor);
-
-                if (<?= $isAdmin ? 'true' : 'false' ?> && t.IdTpq !== undefined && t.IdTpq !== null && String(t.IdTpq) !== '0') {
-                    $('#wizardIdTpq').val(t.IdTpq);
+                if (t.FormatNomor) {
+                    $('#inputFormatNomor').val(t.FormatNomor).attr('data-default-format', t.FormatNomor);
                 }
-
-                $('#templateDesc').html('Kertas: ' + t.UkuranKertas + ' (' + t.Orientasi + ') | Kop: ' + t.SumberKop + (t.Deskripsi ? '<br>' + t.Deskripsi : ''));
-                $('#templateInfoBox').slideDown();
 
                 // Generate auto number
                 triggerAutoNumber();
+
+                // Tandai default template siap (tetap biarkan Kartu 1 terbuka agar user dapat melihat/mengubah nomor surat)
+                step1CardsState.card2Ready = true;
+                step1CardsState.card4Ready = true;
+                updateStep1CardBadges();
             }
         });
     });
@@ -2457,6 +2727,9 @@ document.addEventListener('DOMContentLoaded', function() {
                                            data-santri="${escapeHtml(item.santri || '')}" 
                                            data-wali="${escapeHtml(item.wali || '')}" 
                                            data-kelas="${escapeHtml(item.kelas || '')}"
+                                           data-sapaan="${escapeHtml(item.sapaan_otomatis || '')}"
+                                           data-sapaan-wali="${escapeHtml(item.sapaan_wali || '')}"
+                                           data-jk="${escapeHtml(item.jenis_kelamin || '')}"
                                            ${checkedAttr}>
                                     <label class="custom-control-label font-weight-bold" for="rec_${item.id}">
                                         ${escapeHtml(item.nama)}
@@ -2471,6 +2744,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 $('#recipientCheckboxList').html(html);
                 bindRecipientCheckboxEvents();
                 filterRecipientsByKeyword();
+                if (typeof renderTujuanLivePreview === 'function') {
+                    renderTujuanLivePreview();
+                }
             } else {
                 $('#recipientCheckboxList').html('<div class="text-center py-4 text-muted">Tidak ada data penerima yang ditemukan.</div>');
                 $('#searchRecipientInfo').html('');
@@ -2562,6 +2838,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 santri: $(this).data('santri'),
                 wali: $(this).data('wali'),
                 kelas: $(this).data('kelas'),
+                sapaan_otomatis: $(this).data('sapaan'),
+                sapaan_wali: $(this).data('sapaan-wali'),
+                jenis_kelamin: $(this).data('jk'),
                 tipe: tipeRec
             };
 
@@ -2650,6 +2929,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     santri: $(this).data('santri'),
                     wali: $(this).data('wali'),
                     kelas: $(this).data('kelas'),
+                    sapaan_otomatis: $(this).data('sapaan'),
+                    sapaan_wali: $(this).data('sapaan-wali'),
+                    jenis_kelamin: $(this).data('jk'),
                     tipe: tipeRec
                 };
                 if (!isRecipientSelected(itemData)) {
@@ -2660,6 +2942,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         $('#countSelectedRecipients').text(selectedRecipients.length);
         renderSelectedBadges();
+        if (typeof renderTujuanLivePreview === 'function') { renderTujuanLivePreview(); }
     });
 
     $('#btnUnselectAllRecipients').on('click', function() {
@@ -2682,6 +2965,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         $('#countSelectedRecipients').text(selectedRecipients.length);
         renderSelectedBadges();
+        if (typeof renderTujuanLivePreview === 'function') { renderTujuanLivePreview(); }
     });
 
     // Auto Number Generation
@@ -2700,34 +2984,111 @@ document.addEventListener('DOMContentLoaded', function() {
             if (res.success) {
                 $('#inputNomorSurat').val(res.nomorSurat);
                 $('#inputUrutanNomor').val(res.urutan);
+                updateStep1CardBadges();
             }
         }, 'json');
     }
 
     $('#btnHitungNomor').on('click', triggerAutoNumber);
+    window.triggerAutoNumberWizard = triggerAutoNumber;
 
-    // Live Preview HTML (Step 7)
-    function loadPreviewHtml() {
+    $('#btnResetFormatNomor').on('click', function() {
+        const defFmt = $('#inputFormatNomor').attr('data-default-format') || '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]';
+        $('#inputFormatNomor').val(defFmt);
+        triggerAutoNumber();
+    });
+
+    // Live Preview HTML (Step 5 & Split View Step 3)
+    var splitPreviewActive = false;
+    var splitPreviewTimer = null;
+
+    function fetchSuratPreviewHtml(iframeEl, showSpinner) {
+        if (!iframeEl) return;
         if (typeof tinymce !== 'undefined') {
             tinymce.triggerSave();
         }
-        let iframe = document.getElementById('previewIframe');
-        if (iframe) {
-            iframe.srcdoc = '<div style="text-align:center; padding:100px 0; font-family:sans-serif; color:#777;"><i class="fas fa-spinner fa-spin fa-2x" style="margin-bottom:15px; display:block;"></i><div>Merender pratinjau surat...</div></div>';
+        if (window.Step6Engine && typeof window.Step6Engine.sync === 'function') {
+            window.Step6Engine.sync();
+        }
+        if (showSpinner) {
+            iframeEl.srcdoc = '<div style="text-align:center; padding:100px 0; font-family:sans-serif; color:#777;"><i class="fas fa-spinner fa-spin fa-2x" style="margin-bottom:15px; display:block;"></i><div>Merender pratinjau surat...</div></div>';
         }
 
         let formData = $('#wizardForm').serializeArray();
-        if (selectedRecipients.length > 0) {
+        const previewRec = (typeof getActivePreviewRecipient === 'function') ? getActivePreviewRecipient() : null;
+        if (previewRec && previewRec.nama) {
+            formData.push({ name: 'TujuanNama', value: previewRec.nama });
+            formData.push({ name: 'TujuanJabatan', value: previewRec.jabatan || '' });
+            formData.push({ name: 'PenerimaFirst', value: JSON.stringify(previewRec) });
+        } else if (selectedRecipients.length > 0) {
             formData.push({ name: 'TujuanNama', value: selectedRecipients[0].nama });
             formData.push({ name: 'TujuanJabatan', value: selectedRecipients[0].jabatan });
+            formData.push({ name: 'PenerimaFirst', value: JSON.stringify(selectedRecipients[0]) });
         }
 
+        $('#splitPreviewSyncBadge').show();
         $.post('<?= base_url('backend/administrasi/surat-keluar/ajax-preview-html') ?>', formData, function(res) {
-            if (res.success && iframe) {
-                iframe.srcdoc = res.html;
+            if (res.success && iframeEl) {
+                iframeEl.onload = function() {
+                    if (iframeEl.id !== 'splitPreviewIframe') return;
+                    try {
+                        const doc = iframeEl.contentDocument || iframeEl.contentWindow.document;
+                        const sheet = doc && doc.querySelector('.page-sheet');
+                        if (!doc || !sheet) return;
+                        const availW = Math.max(300, iframeEl.clientWidth - 24);
+                        const sheetW = sheet.offsetWidth || 794;
+                        if (sheetW > availW) {
+                            const zoomRatio = (availW / sheetW).toFixed(4);
+                            doc.body.style.zoom = zoomRatio;
+                        }
+                    } catch (e) {}
+                };
+                iframeEl.srcdoc = res.html;
             }
-        }, 'json');
+        }, 'json').always(function() {
+            $('#splitPreviewSyncBadge').hide();
+        });
     }
+
+    function loadPreviewHtml() {
+        fetchSuratPreviewHtml(document.getElementById('previewIframe'), true);
+    }
+
+    function loadSplitPreviewHtml(showSpinner) {
+        if (!splitPreviewActive) return;
+        fetchSuratPreviewHtml(document.getElementById('splitPreviewIframe'), !!showSpinner);
+    }
+
+    function scheduleSplitPreviewRefresh() {
+        if (!splitPreviewActive) return;
+        clearTimeout(splitPreviewTimer);
+        splitPreviewTimer = setTimeout(function() {
+            loadSplitPreviewHtml(false);
+        }, 600);
+    }
+
+    $('#btnToggleSplitPreview').on('click', function() {
+        splitPreviewActive = !splitPreviewActive;
+        const $btn = $(this);
+        if (splitPreviewActive) {
+            $('#step3EditorCol').removeClass('col-12').addClass('col-lg-6');
+            $('#step3LivePreviewCol').show();
+            $btn.removeClass('btn-outline-primary').addClass('btn-primary')
+                .html('<i class="fas fa-times mr-1"></i> Tutup Live Preview');
+            loadSplitPreviewHtml(true);
+        } else {
+            $('#step3LivePreviewCol').hide();
+            $('#step3EditorCol').removeClass('col-lg-6').addClass('col-12');
+            $btn.removeClass('btn-primary').addClass('btn-outline-primary')
+                .html('<i class="fas fa-columns mr-1"></i> Live Preview (Bagi 2 Layar)');
+        }
+    });
+
+    $('#btnRefreshSplitPreview').on('click', function() {
+        loadSplitPreviewHtml(true);
+    });
+
+    $('#inputHal, #inputTanggal, #inputLampiran').on('input change', scheduleSplitPreviewRefresh);
 
     $('#btnRefreshPreview').on('click', loadPreviewHtml);
 
@@ -2754,9 +3115,389 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    // ---- Engine Konsep & Live Preview Tujuan Surat (Langkah 3) ----
+    <?php
+        $tpqLabelPreview = 'TPQ';
+        if (!empty($idTpq) && !empty($listTpq)) {
+            foreach ($listTpq as $tItem) {
+                if ((string)$tItem['IdTpq'] === (string)$idTpq) {
+                    $nm = trim((string)($tItem['NamaTpq'] ?? ''));
+                    $tpqLabelPreview = (stripos($nm, 'tpq') === 0) ? ucwords(strtolower($nm)) : ('TPQ ' . ucwords(strtolower($nm)));
+                    break;
+                }
+            }
+        } elseif (!empty($isAdmin)) {
+            $tpqLabelPreview = 'FKPQ';
+        }
+    ?>
+    const CURRENT_TPQ_LABEL = <?= json_encode($tpqLabelPreview) ?>;
+    const TUJUAN_PRESETS = {
+        kedinasan: {
+            preset: 'kedinasan',
+            sapaan_awal: 'Yth.',
+            sebutan_mode: 'none',
+            urutan_kedinasan: 'nama_dulu',
+            show_jabatan: true,
+            show_instansi: true,
+            show_alamat: true,
+            show_santri: false,
+            wali_mode: 'individu',
+            wali_kelas_mode: 'none',
+            wali_kelas_text: '',
+            format_lokasi: 'sebaris',
+            indent_yth: true
+        },
+        lembaga_umum: {
+            preset: 'lembaga_umum',
+            sapaan_awal: 'Yth.',
+            sebutan_mode: 'bapak_ibu',
+            urutan_kedinasan: 'nama_dulu',
+            show_jabatan: true,
+            show_instansi: true,
+            show_alamat: true,
+            show_santri: false,
+            wali_mode: 'individu',
+            wali_kelas_mode: 'none',
+            wali_kelas_text: '',
+            format_lokasi: 'sebaris',
+            indent_yth: false
+        },
+        lembaga_guru: {
+            preset: 'lembaga_guru',
+            sapaan_awal: 'Yth.',
+            sebutan_mode: 'auto',
+            urutan_kedinasan: 'nama_dulu',
+            show_jabatan: true,
+            show_instansi: true,
+            show_alamat: false,
+            show_santri: false,
+            wali_mode: 'individu',
+            wali_kelas_mode: 'none',
+            wali_kelas_text: '',
+            format_lokasi: 'sebaris',
+            indent_yth: false
+        },
+        lembaga_wali: {
+            preset: 'lembaga_wali',
+            sapaan_awal: 'Yth.',
+            sebutan_mode: 'auto',
+            urutan_kedinasan: 'nama_dulu',
+            show_jabatan: false,
+            show_instansi: true,
+            show_alamat: false,
+            show_santri: true,
+            wali_mode: 'individu',
+            wali_kelas_mode: 'auto',
+            wali_kelas_text: '',
+            format_lokasi: 'sebaris',
+            indent_yth: false
+        }
+    };
+
+    var currentTujuanConfig = (function() {
+        const raw = $('#inputTujuanConfig').val();
+        if (raw) {
+            try {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    return Object.assign({}, TUJUAN_PRESETS.lembaga_umum, parsed);
+                }
+            } catch (e) {}
+        }
+        return Object.assign({}, TUJUAN_PRESETS.lembaga_umum);
+    })();
+
+    function applyTujuanConfigToUi(cfg) {
+        $('.btn-tujuan-preset').removeClass('active btn-primary').addClass('btn-outline-primary');
+        $('.btn-tujuan-preset[data-preset="' + cfg.preset + '"]').removeClass('btn-outline-primary').addClass('active btn-primary');
+
+        $('#cfgSapaanAwal').val(cfg.sapaan_awal || 'Yth.');
+        $('#cfgSebutanMode').val(cfg.sebutan_mode || 'auto');
+        $('#cfgFormatLokasi').val(cfg.format_lokasi || 'sebaris');
+        $('#cfgUrutanKedinasan').val(cfg.urutan_kedinasan || 'nama_dulu');
+        $('#cfgWaliMode').val(cfg.wali_mode || 'individu');
+        $('#cfgWaliKelasMode').val(cfg.wali_kelas_mode || 'auto');
+        $('#cfgWaliKelasText').val(cfg.wali_kelas_text || '');
+        $('#cfgShowJabatan').prop('checked', cfg.show_jabatan !== false);
+        $('#cfgShowInstansi').prop('checked', cfg.show_instansi !== false);
+        $('#cfgShowAlamat').prop('checked', cfg.show_alamat !== false);
+        $('#cfgShowSantri').prop('checked', cfg.show_santri !== false);
+        $('#cfgIndentYth').prop('checked', !!cfg.indent_yth);
+
+        $('#wrapCfgKedinasan').toggle(cfg.preset === 'kedinasan');
+        $('#wrapCfgWali').toggle(cfg.preset === 'lembaga_wali');
+        $('#wrapCfgWaliKelasText').toggle(cfg.preset === 'lembaga_wali' && cfg.wali_kelas_mode === 'custom');
+    }
+
+    function readTujuanConfigFromUi() {
+        currentTujuanConfig.sapaan_awal      = $('#cfgSapaanAwal').val() || 'Yth.';
+        currentTujuanConfig.sebutan_mode     = $('#cfgSebutanMode').val() || 'auto';
+        currentTujuanConfig.format_lokasi    = $('#cfgFormatLokasi').val() || 'sebaris';
+        currentTujuanConfig.urutan_kedinasan = $('#cfgUrutanKedinasan').val() || 'nama_dulu';
+        currentTujuanConfig.wali_mode        = $('#cfgWaliMode').val() || 'individu';
+        currentTujuanConfig.wali_kelas_mode  = $('#cfgWaliKelasMode').val() || 'auto';
+        currentTujuanConfig.wali_kelas_text  = $('#cfgWaliKelasText').val() || '';
+        currentTujuanConfig.show_jabatan     = $('#cfgShowJabatan').is(':checked');
+        currentTujuanConfig.show_instansi    = $('#cfgShowInstansi').is(':checked');
+        currentTujuanConfig.show_alamat      = $('#cfgShowAlamat').is(':checked');
+        currentTujuanConfig.show_santri      = $('#cfgShowSantri').is(':checked');
+        currentTujuanConfig.indent_yth       = $('#cfgIndentYth').is(':checked');
+
+        $('#wrapCfgKedinasan').toggle(currentTujuanConfig.preset === 'kedinasan');
+        $('#wrapCfgWali').toggle(currentTujuanConfig.preset === 'lembaga_wali');
+        $('#wrapCfgWaliKelasText').toggle(currentTujuanConfig.preset === 'lembaga_wali' && currentTujuanConfig.wali_kelas_mode === 'custom');
+        $('#inputTujuanConfig').val(JSON.stringify(currentTujuanConfig));
+    }
+
+    function normalizeLembagaJs(txt) {
+        const t = String(txt || '').trim();
+        if (!t) return '';
+        if (t === t.toUpperCase() && t.length > 4 && t.indexOf(' ') === -1) {
+            return 'TPQ ' + t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+        }
+        return t;
+    }
+
+    function extractRecipientFromCheckbox($chk) {
+        if (!$chk || !$chk.length) return null;
+        const curType = $chk.data('type') || $('.tipe-penerima-tab.active').data('type');
+        let tipeRec = 'Massal';
+        if (curType === 'master' || curType === 'tujuan_master') tipeRec = 'Master';
+        else if (curType === 'guru') tipeRec = 'Guru';
+        else if (curType === 'wali_santri' || curType === 'santri') tipeRec = 'Wali Santri';
+
+        return {
+            id_ref: $chk.val(),
+            nama: $chk.data('nama') || '',
+            jabatan: $chk.data('jabatan') || '',
+            instansi: $chk.data('instansi') || '',
+            alamat: $chk.data('alamat') || '',
+            kota: $chk.data('kota') || '',
+            santri: $chk.data('santri') || '',
+            wali: $chk.data('wali') || '',
+            kelas: $chk.data('kelas') || '',
+            sapaan_otomatis: $chk.data('sapaan') || '',
+            sapaan_wali: $chk.data('sapaan-wali') || '',
+            jenis_kelamin: $chk.data('jk') || '',
+            tipe: tipeRec
+        };
+    }
+
+    function getActivePreviewRecipient() {
+        const curTab = $('.tipe-penerima-tab.active').data('type') || 'single';
+        if (curTab === 'single') {
+            return {
+                nama: $('#inputTujuanNama').val() || '',
+                jabatan: $('#inputTujuanJabatan').val() || '',
+                instansi: $('#inputTujuanInstansi').val() || '',
+                alamat: $('#inputTujuanAlamat').val() || '',
+                kota: $('#inputTujuanKota').val() || 'Tempat'
+            };
+        }
+
+        const expectedTipe = (curTab === 'guru') ? 'Guru'
+            : ((curTab === 'wali_santri' || curTab === 'santri') ? 'Wali Santri' : 'Master');
+
+        const matchedSelected = selectedRecipients.find(r => r.tipe === expectedTipe);
+        if (matchedSelected) return matchedSelected;
+
+        const $firstChk = $('#recipientCheckboxList .chk-recipient[data-type="' + curTab + '"]').first();
+        if ($firstChk.length) {
+            return extractRecipientFromCheckbox($firstChk);
+        }
+
+        return selectedRecipients[0] || { nama: '', kota: 'Tempat' };
+    }
+
+    function renderTujuanLivePreview() {
+        readTujuanConfigFromUi();
+        const cfg = currentTujuanConfig;
+        const p = getActivePreviewRecipient() || {};
+
+        const rawNama = String(p.wali || p.nama || '').replace(/\s*\(Wali\s+[^)]+\)\s*$/i, '').trim() || 'Nama Penerima';
+        const jabNorm = normalizeLembagaJs(p.jabatan || '');
+        const insNorm = normalizeLembagaJs(p.instansi || '');
+        const alamat  = String(p.alamat || '').trim();
+        const kota    = String(p.kota || '').trim() || 'Tempat';
+
+        let sebutan = '';
+        if (cfg.sebutan_mode === 'bapak_ibu') sebutan = 'Bapak/Ibu';
+        else if (cfg.sebutan_mode === 'ustadz_ustadzah') sebutan = 'Ustadz/Ustadzah';
+        else if (cfg.sebutan_mode === 'bapak') sebutan = 'Bapak';
+        else if (cfg.sebutan_mode === 'ibu') sebutan = 'Ibu';
+        else if (cfg.sebutan_mode === 'auto') {
+            if (cfg.preset === 'lembaga_guru') sebutan = p.sapaan_otomatis || 'Ustadz/Ustadzah';
+            else if (cfg.preset === 'lembaga_wali') sebutan = p.sapaan_wali || 'Bapak/Ibu';
+            else if (cfg.preset === 'lembaga_umum') sebutan = 'Bapak/Ibu';
+        }
+
+        const namaFull = (sebutan ? (sebutan + ' ') : '') + rawNama;
+        let lines = [];
+
+        if (cfg.preset === 'lembaga_wali' && cfg.wali_mode === 'umum') {
+            lines.push({ text: 'Bapak/Ibu Orang Tua / Wali Santri', bold: true });
+            const kls = (cfg.wali_kelas_mode === 'custom' && cfg.wali_kelas_text) ? cfg.wali_kelas_text : '';
+            lines.push({ text: (kls ? (kls + ' ') : '') + CURRENT_TPQ_LABEL, bold: false });
+        } else if (cfg.preset === 'lembaga_wali') {
+            lines.push({ text: namaFull, bold: true });
+            if (cfg.show_santri && p.santri) {
+                lines.push({ text: 'Wali Santri Ananda ' + p.santri, bold: false });
+            }
+            let kls = '';
+            if (cfg.wali_kelas_mode === 'custom' && cfg.wali_kelas_text) kls = cfg.wali_kelas_text;
+            else if (cfg.wali_kelas_mode === 'auto' && p.kelas) kls = 'Kelas ' + p.kelas;
+            lines.push({ text: (kls ? (kls + ' ') : '') + CURRENT_TPQ_LABEL, bold: false });
+        } else if (cfg.preset === 'lembaga_guru') {
+            lines.push({ text: namaFull, bold: true });
+            if (cfg.show_jabatan) {
+                const gJab = (jabNorm && jabNorm.toLowerCase().indexOf('tpq') !== -1) ? ('Guru ' + jabNorm) : ('Guru ' + CURRENT_TPQ_LABEL);
+                lines.push({ text: gJab, bold: false });
+            }
+        } else if (cfg.preset === 'kedinasan' && cfg.urutan_kedinasan === 'jabatan_dulu') {
+            const jLine = (jabNorm + (cfg.show_instansi && insNorm ? (' ' + insNorm) : '')).trim();
+            if (jLine) {
+                lines.push({ text: jLine, bold: true });
+                if (rawNama && rawNama !== 'Nama Penerima') {
+                    lines.push({ text: 'u.p. ' + namaFull, bold: false });
+                }
+            } else {
+                lines.push({ text: namaFull, bold: true });
+            }
+        } else {
+            lines.push({ text: namaFull, bold: true });
+            if (cfg.show_jabatan && jabNorm) lines.push({ text: jabNorm, bold: false });
+            if (cfg.show_instansi && insNorm && insNorm.toLowerCase() !== jabNorm.toLowerCase()) {
+                lines.push({ text: insNorm, bold: false });
+            }
+        }
+        if (cfg.show_alamat && alamat) lines.push({ text: alamat, bold: false });
+
+        const indentStyle = (cfg.indent_yth && cfg.sapaan_awal === 'Yth.') ? 'padding-left: 26pt;' : '';
+        let html = '';
+        if (cfg.sapaan_awal === 'Kepada Yth.') {
+            html += '<div>Kepada Yth.</div>';
+            lines.forEach(l => { html += '<div>' + (l.bold ? '<strong>' + escapeHtml(l.text) + '</strong>' : escapeHtml(l.text)) + '</div>'; });
+        } else {
+            const first = lines.shift();
+            html += '<div>Yth. ' + (first ? (first.bold ? '<strong>' + escapeHtml(first.text) + '</strong>' : escapeHtml(first.text)) : '-') + '</div>';
+            lines.forEach(l => { html += '<div style="' + indentStyle + '">' + (l.bold ? '<strong>' + escapeHtml(l.text) + '</strong>' : escapeHtml(l.text)) + '</div>'; });
+        }
+
+        if (cfg.format_lokasi === 'dua_baris') {
+            html += '<div style="' + indentStyle + '">di</div>';
+            html += '<div style="' + indentStyle + '"><strong>' + escapeHtml(kota) + '</strong></div>';
+        } else {
+            html += '<div style="' + indentStyle + '">di <strong>' + escapeHtml(kota) + '</strong></div>';
+        }
+
+        $('#tujuanLivePreviewBox').html(html);
+        if (typeof updateStep3CardBadges === 'function') {
+            updateStep3CardBadges();
+        }
+    }
+
+    $(document).on('click', '.btn-tujuan-preset', function() {
+        const p = $(this).data('preset');
+        if (TUJUAN_PRESETS[p]) {
+            currentTujuanConfig = Object.assign({}, TUJUAN_PRESETS[p]);
+            applyTujuanConfigToUi(currentTujuanConfig);
+            renderTujuanLivePreview();
+        }
+    });
+
+    $(document).on('change input', '.tujuan-cfg-input, #inputTujuanNama, #inputTujuanJabatan, #inputTujuanInstansi, #inputTujuanKota, #inputTujuanAlamat', function() {
+        renderTujuanLivePreview();
+    });
+
+    $(document).on('click', '.tipe-penerima-tab', function() {
+        const t = $(this).data('type');
+        if (t === 'guru' && currentTujuanConfig.preset !== 'lembaga_guru') {
+            currentTujuanConfig = Object.assign({}, TUJUAN_PRESETS.lembaga_guru);
+            applyTujuanConfigToUi(currentTujuanConfig);
+        } else if (t === 'wali_santri' && currentTujuanConfig.preset !== 'lembaga_wali') {
+            currentTujuanConfig = Object.assign({}, TUJUAN_PRESETS.lembaga_wali);
+            applyTujuanConfigToUi(currentTujuanConfig);
+        } else if (t === 'master' && currentTujuanConfig.preset !== 'kedinasan') {
+            currentTujuanConfig = Object.assign({}, TUJUAN_PRESETS.kedinasan);
+            applyTujuanConfigToUi(currentTujuanConfig);
+        }
+        setTimeout(renderTujuanLivePreview, 50);
+    });
+
+    $('#btnPreviewFullFromStep3').on('click', function() {
+        readTujuanConfigFromUi();
+        $('#modalStep3FullPreview').modal('show');
+        fetchSuratPreviewHtml(document.getElementById('step3FullPreviewIframe'), true);
+    });
+
+    function updateStep3CardBadges() {
+        const presetNames = {
+            kedinasan: 'Kedinasan',
+            lembaga_umum: 'Lembaga (Kepala/Umum)',
+            lembaga_guru: 'Guru (Ustadz/Ustadzah)',
+            lembaga_wali: 'Wali Santri'
+        };
+        const pLabel = presetNames[currentTujuanConfig.preset] || 'Tersetup';
+        $('#badgeStep3Card1Status').html('<i class="fas fa-check-circle text-success mr-1"></i> ' + escapeHtml(pLabel));
+
+        const isWaliUmum = (currentTujuanConfig.preset === 'lembaga_wali' && currentTujuanConfig.wali_mode === 'umum');
+        const curTab = $('.tipe-penerima-tab.active').data('type') || 'single';
+        const hasSingle = !!($('#inputTujuanNama').val() || '').trim();
+        const hasMulti  = selectedRecipients.length > 0;
+
+        if (isWaliUmum) {
+            $('#badgeStep3Card2Status').html('<i class="fas fa-check-circle text-success mr-1"></i> Umum (Wali Santri)');
+        } else if (curTab === 'single' && hasSingle) {
+            $('#badgeStep3Card2Status').html('<i class="fas fa-check-circle text-success mr-1"></i> Sudah Diisi');
+        } else if (curTab !== 'single' && hasMulti) {
+            $('#badgeStep3Card2Status').html('<i class="fas fa-check-circle text-success mr-1"></i> ' + selectedRecipients.length + ' Penerima');
+        } else {
+            $('#badgeStep3Card2Status').html('<i class="fas fa-clock text-warning mr-1"></i> Wajib Diisi');
+        }
+    }
+
+    $(document).on('click', '.btn-open-step3-card', function() {
+        const target = $(this).data('target');
+        if (target && $(target).length) {
+            $(target).collapse('show');
+        }
+    });
+
+    applyTujuanConfigToUi(currentTujuanConfig);
+    renderTujuanLivePreview();
+    updateStep3CardBadges();
+
     // Submit Final & Simpan Perubahan di Semua Step
     $(document).on('click', '.btn-submit-wizard, #btnSubmitFinal', function(e) {
         e.preventDefault();
+        if (!validateStep1Complete(true)) {
+            showStep(1);
+            return;
+        }
+        if (!validateStep2Complete(true)) {
+            return;
+        }
+        readTujuanConfigFromUi();
+        const isWaliUmum = (currentTujuanConfig.preset === 'lembaga_wali' && currentTujuanConfig.wali_mode === 'umum');
+        if (isWaliUmum && (!$('#inputTujuanNama').val() || !$('#inputTujuanNama').val().trim())) {
+            $('#inputTujuanNama').val('Bapak/Ibu Orang Tua / Wali Santri');
+        }
+        let curTab = $('.tipe-penerima-tab.active').data('type');
+        if (!isWaliUmum) {
+            if (curTab === 'single') {
+                if (!$('#inputTujuanNama').val() || !$('#inputTujuanNama').val().trim()) {
+                    showStep(3);
+                    $('#collapseStep3Card2').collapse('show');
+                    Swal.fire('Penerima Belum Diisi', 'Silakan isi nama penerima surat pada Kartu 2 terlebih dahulu.', 'warning');
+                    return;
+                }
+            } else if (selectedRecipients.length === 0) {
+                showStep(3);
+                $('#collapseStep3Card2').collapse('show');
+                Swal.fire('Penerima Belum Dipilih', 'Silakan pilih minimal 1 penerima surat pada Kartu 2.', 'warning');
+                return;
+            }
+        }
         if (typeof tinymce !== 'undefined') {
             tinymce.triggerSave();
         }
@@ -2897,12 +3638,12 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         var posisiMeta = {
-            'kanan':            { label: 'Kanan (Penanggung Jawab / Ketua)', badge: 'badge-primary', icon: 'fa-user-check', sub: 'Penanggung Jawab / Ketua', accent: 'border-accent-kanan' },
-            'kiri':             { label: 'Kiri (Sekretaris / Pelaksana)',     badge: 'badge-success', icon: 'fa-user-edit',  sub: 'Pelaksana / Sekretaris', accent: 'border-accent-kiri' },
-            'tengah':           { label: 'Tengah (Bendahara / Penyusun)',    badge: 'badge-warning text-dark', icon: 'fa-coins', sub: 'Bendahara / Penyusun', accent: 'border-accent-tengah' },
-            'mengetahui_tengah':{ label: 'Bawah Tengah (Mengetahui 1 Orang)',badge: 'badge-info',    icon: 'fa-stamp',      sub: 'Mengetahui / Pembina', accent: 'border-accent-mengetahui' },
-            'mengetahui_kiri':  { label: 'Bawah Kiri (Mengetahui Kiri)',     badge: 'badge-info',    icon: 'fa-stamp',      sub: 'Mengetahui Kiri', accent: 'border-accent-mengetahui' },
-            'mengetahui_kanan': { label: 'Bawah Kanan (Mengetahui Kanan)',    badge: 'badge-info',    icon: 'fa-stamp',      sub: 'Mengetahui Kanan', accent: 'border-accent-mengetahui' }
+            'kanan':            { label: 'Kanan (Penanggung Jawab / Ketua)', badge: 'badge-primary', icon: 'fa-user-check', sub: 'Penanggung Jawab / Ketua', accent: 'border-accent-kanan', defaultJabatan: 'Kepala TPQ' },
+            'kiri':             { label: 'Kiri (Sekretaris / Pelaksana)',     badge: 'badge-success', icon: 'fa-user-edit',  sub: 'Pelaksana / Sekretaris', accent: 'border-accent-kiri', defaultJabatan: 'Sekretaris' },
+            'tengah':           { label: 'Tengah (Bendahara / Penyusun)',    badge: 'badge-warning text-dark', icon: 'fa-coins', sub: 'Bendahara / Penyusun', accent: 'border-accent-tengah', defaultJabatan: 'Bendahara' },
+            'mengetahui_tengah':{ label: 'Bawah Tengah (Mengetahui 1 Orang)',badge: 'badge-info',    icon: 'fa-stamp',      sub: 'Mengetahui / Pembina', accent: 'border-accent-mengetahui', defaultJabatan: 'Kepala TPQ' },
+            'mengetahui_kiri':  { label: 'Bawah Kiri (Mengetahui Kiri)',     badge: 'badge-info',    icon: 'fa-stamp',      sub: 'Mengetahui Kiri', accent: 'border-accent-mengetahui', defaultJabatan: 'Ketua FKPQ' },
+            'mengetahui_kanan': { label: 'Bawah Kanan (Mengetahui Kanan)',    badge: 'badge-info',    icon: 'fa-stamp',      sub: 'Mengetahui Kanan', accent: 'border-accent-mengetahui', defaultJabatan: 'Pembina' }
         };
 
         var sumberLabelMap = {
@@ -2976,6 +3717,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     placeholder: '-- Cari atau Pilih Pejabat --',
                     allowClear: false,
                     matcher: matchSelect2Pejabat,
+                    templateResult: function(data) {
+                        if (!data.id) return data.text;
+                        if (data.element && data.element.disabled) {
+                            return $('<span style="color:#dc3545;font-weight:600;"></span>').text(data.text);
+                        }
+                        return data.text;
+                    },
                     language: {
                         noResults: function() {
                             return 'Pejabat tidak ditemukan. Coba ganti sumber (Guru/Kontak/FKPQ) atau ketik manual.';
@@ -3114,8 +3862,83 @@ document.addEventListener('DOMContentLoaded', function() {
             // Inisialisasi Select2 pada semua select pejabat yang baru dibuat
             initSelect2Signers($container);
 
+            syncUniquePosisiLocks();
+            syncUniqueSignerNameLocks();
             updatePreview();
             syncBackwardCompat();
+        }
+
+        /* ---- Kunci nama pejabat yang sudah dipilih di kartu lain ---- */
+        function syncUniqueSignerNameLocks() {
+            var $cards = $('#signerCardsContainer .signer-card');
+            var usedEntries = [];
+            $cards.each(function() {
+                var idx = parseInt($(this).attr('data-signer-index'));
+                var sumber = $(this).find('.signer-sumber').val() || 'guru';
+                var refId = $(this).find('.signer-ref-select').val() || '';
+                if (refId) {
+                    usedEntries.push({ idx: idx, key: sumber + '|' + String(refId) });
+                }
+            });
+
+            $cards.each(function() {
+                var myIdx = parseInt($(this).attr('data-signer-index'));
+                var mySumber = $(this).find('.signer-sumber').val() || 'guru';
+                var $sel = $(this).find('.signer-ref-select');
+                $sel.find('option').each(function() {
+                    var $opt = $(this);
+                    if (!$opt.val()) return;
+                    if (!$opt.data('orig-text')) {
+                        $opt.data('orig-text', $opt.text());
+                    }
+                    var optKey = mySumber + '|' + String($opt.val());
+                    var usedByOther = usedEntries.some(function(e) {
+                        return e.idx !== myIdx && e.key === optKey;
+                    });
+                    if (usedByOther) {
+                        $opt.prop('disabled', true)
+                            .css({ color: '#dc3545', 'font-weight': '600', 'background-color': '#fff5f5' })
+                            .text($opt.data('orig-text') + ' (Sudah Dipilih)');
+                    } else {
+                        $opt.prop('disabled', false)
+                            .css({ color: '', 'font-weight': '', 'background-color': '' })
+                            .text($opt.data('orig-text'));
+                    }
+                });
+            });
+        }
+
+        /* ---- Kunci opsi posisi yang sudah dipakai kartu lain agar 1 posisi = 1 pejabat ---- */
+        function syncUniquePosisiLocks() {
+            var $selects = $('#signerCardsContainer .signer-posisi');
+            var selectedMap = [];
+            $selects.each(function() {
+                selectedMap.push($(this).val());
+            });
+
+            $selects.each(function(myIdx) {
+                var $sel = $(this);
+                var myVal = $sel.val();
+                $sel.find('option').each(function() {
+                    var $opt = $(this);
+                    if (!$opt.data('orig-text')) {
+                        $opt.data('orig-text', $opt.text());
+                    }
+                    var optVal = $opt.val();
+                    var usedByOther = selectedMap.some(function(val, otherIdx) {
+                        return otherIdx !== myIdx && val === optVal;
+                    });
+                    if (usedByOther) {
+                        $opt.prop('disabled', true)
+                            .css({ color: '#dc3545', 'font-weight': '600', 'background-color': '#fff5f5' })
+                            .text($opt.data('orig-text') + ' (Sudah Dipilih)');
+                    } else {
+                        $opt.prop('disabled', false)
+                            .css({ color: '', 'font-weight': '', 'background-color': '' })
+                            .text($opt.data('orig-text'));
+                    }
+                });
+            });
         }
 
         /* ---- Collect state dari DOM ke array signers ---- */
@@ -3204,7 +4027,9 @@ document.addEventListener('DOMContentLoaded', function() {
             html += '<div class="preview-tanggal"><strong>' + escH(tanggalTtd) + '</strong></div>';
 
             function colHtml(s) {
-                var nm = s.nama ? '( ' + escH(s.nama) + ' )' : '( ____________________ )';
+                var nm = !s.nama
+                    ? '( ____________________ )'
+                    : (s.show_nip && s.nip ? '<span style="text-decoration: underline;">' + escH(s.nama) + '</span>' : escH(s.nama));
                 var spaceHtml = (s.mode_ttd === 'QR')
                     ? '<div class="preview-space-qr" title="QR Code Digital 10-Karakter Verifikasi Online"><i class="fas fa-qrcode"></i></div>'
                     : '<div class="preview-space-manual" title="Tanda Tangan & Cap Basah Fisik"><span>Tanda Tangan & Cap</span></div>';
@@ -3390,41 +4215,85 @@ document.addEventListener('DOMContentLoaded', function() {
                 $select.html(buildOptions(sumber, signers[idx] ? signers[idx].ref_id : ''));
                 initSelect2Signers($card);
             }
+            syncUniqueSignerNameLocks();
             serializeConfig();
         });
 
         /* ---- Event: Pilih Pejabat dari Dropdown (Select2) ---- */
         $(document).on('change', '#signerCardsContainer .signer-ref-select', function() {
-            var $opt  = $(this).find('option:selected');
-            var $card = $(this).closest('.signer-card');
+            var $sel   = $(this);
+            var $opt   = $sel.find('option:selected');
+            var $card  = $sel.closest('.signer-card');
+            var myIdx  = parseInt($card.attr('data-signer-index'));
+            var mySumber = $card.find('.signer-sumber').val() || 'guru';
+            var posisi = $card.find('.signer-posisi').val() || 'kanan';
+            var meta   = posisiMeta[posisi] || {};
+
             if ($opt.val()) {
+                var dupFound = false;
+                $('#signerCardsContainer .signer-card').each(function() {
+                    var otherIdx = parseInt($(this).attr('data-signer-index'));
+                    if (otherIdx !== myIdx) {
+                        var otherSumber = $(this).find('.signer-sumber').val() || 'guru';
+                        var otherRef    = $(this).find('.signer-ref-select').val() || '';
+                        if (otherSumber === mySumber && String(otherRef) === String($opt.val())) {
+                            dupFound = true;
+                        }
+                    }
+                });
+                if (dupFound) {
+                    $sel.val('').trigger('change.select2');
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire('Nama Sudah Dipilih', 'Nama penanda tangan yang sama tidak dapat dipilih dua kali dalam satu surat.', 'warning');
+                    }
+                    return;
+                }
+
                 $card.find('.signer-nama').val($opt.data('nama') || '');
-                if ($opt.data('jabatan')) {
-                    $card.find('.signer-jabatan').val($opt.data('jabatan'));
+                // Utamakan jabatan sesuai mode posisi surat; jangan timpa jabatan posisi oleh status guru
+                var curJab = ($card.find('.signer-jabatan').val() || '').trim();
+                if (!curJab) {
+                    $card.find('.signer-jabatan').val(meta.defaultJabatan || $opt.data('jabatan') || '');
                 }
-                if ($opt.data('instansi')) {
-                    $card.find('.signer-instansi').val($opt.data('instansi'));
-                    $card.find('.signer-show-instansi').prop('checked', true);
-                }
-                if ($opt.data('nip')) {
-                    $card.find('.signer-nip').val($opt.data('nip'));
-                    $card.find('.signer-show-nip').prop('checked', true);
-                }
+                $card.find('.signer-instansi').val($opt.data('instansi') || '');
+                $card.find('.signer-nip').val($opt.data('nip') || '');
+                $card.find('.signer-show-instansi').prop('checked', false);
+                $card.find('.signer-show-nip').prop('checked', false);
             } else {
                 $card.find('.signer-nama').val('');
-                $card.find('.signer-jabatan').val('');
                 $card.find('.signer-instansi').val('');
                 $card.find('.signer-nip').val('');
+                $card.find('.signer-show-instansi').prop('checked', false);
+                $card.find('.signer-show-nip').prop('checked', false);
             }
+            syncUniqueSignerNameLocks();
             serializeConfig();
         });
 
         /* ---- Event: Ganti Posisi Pejabat ---- */
         $(document).on('change', '#signerCardsContainer .signer-posisi', function() {
-            var $card  = $(this).closest('.signer-card');
-            var posisi = $(this).val();
+            var $sel   = $(this);
+            var $card  = $sel.closest('.signer-card');
+            var posisi = $sel.val();
             var idx    = parseInt($card.attr('data-signer-index'));
-            var meta   = posisiMeta[posisi] || { label: posisi, badge: 'badge-primary', icon: 'fa-user', sub: 'Pejabat', accent: 'border-accent-kanan' };
+
+            // Cek jika posisi sudah dipakai oleh kartu lain
+            var duplicateCard = false;
+            $('#signerCardsContainer .signer-card').each(function() {
+                if (parseInt($(this).attr('data-signer-index')) !== idx && $(this).find('.signer-posisi').val() === posisi) {
+                    duplicateCard = true;
+                }
+            });
+            if (duplicateCard) {
+                var prevPos = (signers[idx] && signers[idx].posisi) ? signers[idx].posisi : 'kanan';
+                $sel.val(prevPos);
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire('Posisi Sudah Dipilih', 'Setiap posisi kolom tanda tangan hanya boleh dipilih oleh satu pejabat.', 'warning');
+                }
+                return;
+            }
+
+            var meta   = posisiMeta[posisi] || { label: posisi, badge: 'badge-primary', icon: 'fa-user', sub: 'Pejabat', accent: 'border-accent-kanan', defaultJabatan: '' };
 
             $card.removeClass('border-accent-kanan border-accent-kiri border-accent-tengah border-accent-mengetahui').addClass(meta.accent);
 
@@ -3434,11 +4303,19 @@ document.addEventListener('DOMContentLoaded', function() {
             $badge.find('.label-posisi-text').text('Pejabat #' + (idx + 1) + ' — ' + (posisi === 'kanan' ? 'Kanan' : (posisi === 'kiri' ? 'Kiri' : (posisi === 'tengah' ? 'Tengah' : 'Mengetahui'))));
             $card.find('.signer-subtitle').text(meta.sub);
 
+            // Perbarui jabatan default jika masih kosong atau masih menggunakan default posisi lain
+            var defaultJabatanList = Object.keys(posisiMeta).map(function(k) { return posisiMeta[k].defaultJabatan; });
+            var curJab = ($card.find('.signer-jabatan').val() || '').trim();
+            if ((!curJab || defaultJabatanList.indexOf(curJab) !== -1) && meta.defaultJabatan) {
+                $card.find('.signer-jabatan').val(meta.defaultJabatan);
+            }
+
             if (posisi.indexOf('mengetahui') >= 0) {
                 $card.find('.wrap-label-mengetahui').removeClass('d-none');
             } else {
                 $card.find('.wrap-label-mengetahui').addClass('d-none');
             }
+            syncUniquePosisiLocks();
             serializeConfig();
         });
 
@@ -3499,6 +4376,9 @@ document.addEventListener('DOMContentLoaded', function() {
             },
             refresh: function() {
                 renderCards();
+            },
+            sync: function() {
+                serializeConfig();
             }
         };
 
@@ -3506,6 +4386,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var initialPreset = $('#selectedLayoutPreset').val() || 'preset_2';
         $('.preset-card[data-preset="'+initialPreset+'"]').addClass('selected');
         renderCards();
+        serializeConfig();
 
     })(window.jQuery || window.$);
 });

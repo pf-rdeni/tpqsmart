@@ -353,3 +353,183 @@ if (!function_exists('formatNamaGelar')) {
         return $formattedNama . $extraBracket;
     }
 }
+
+if (!function_exists('renderTujuanSuratHtml')) {
+    /**
+     * Merender blok tujuan surat (Kepada / Yth.) sesuai konfigurasi preset Kedinasan / Lembaga.
+     */
+    function renderTujuanSuratHtml(array $surat, array $penerima = [], array $cfg = [], ?array $tpq = null): string
+    {
+        $preset          = $cfg['preset'] ?? 'lembaga_umum';
+        $sapaanAwal      = (($cfg['sapaan_awal'] ?? 'Yth.') === 'Kepada Yth.') ? 'Kepada Yth.' : 'Yth.';
+        $sebutanMode     = $cfg['sebutan_mode'] ?? 'auto';
+        $urutanKedinasan = $cfg['urutan_kedinasan'] ?? 'nama_dulu';
+        $showJabatan     = !isset($cfg['show_jabatan']) || !empty($cfg['show_jabatan']);
+        $showInstansi    = !isset($cfg['show_instansi']) || !empty($cfg['show_instansi']);
+        $showAlamat      = !isset($cfg['show_alamat']) || !empty($cfg['show_alamat']);
+        $waliMode        = $cfg['wali_mode'] ?? 'individu';
+        $waliKelasMode   = $cfg['wali_kelas_mode'] ?? 'auto';
+        $waliKelasText   = trim((string)($cfg['wali_kelas_text'] ?? ''));
+        $showSantri      = !isset($cfg['show_santri']) || !empty($cfg['show_santri']);
+        $formatLokasi    = $cfg['format_lokasi'] ?? 'sebaris';
+        $indentYth       = !empty($cfg['indent_yth']) && $sapaanAwal === 'Yth.';
+
+        $tpqNamaRaw = trim((string)($tpq['NamaTpq'] ?? ''));
+        $tpqLabel   = $tpqNamaRaw !== ''
+            ? ((stripos($tpqNamaRaw, 'tpq') === 0) ? ucwords(strtolower($tpqNamaRaw)) : ('TPQ ' . ucwords(strtolower($tpqNamaRaw))))
+            : 'TPQ';
+
+        $normalizeLembaga = static function (?string $text) use ($tpqNamaRaw, $tpqLabel): string {
+            $t = trim((string)$text);
+            if ($t === '') {
+                return '';
+            }
+            if ($tpqNamaRaw !== '' && strcasecmp($t, $tpqNamaRaw) === 0) {
+                return $tpqLabel;
+            }
+            if ($t === strtoupper($t) && strlen($t) > 4 && strpos($t, ' ') === false) {
+                return 'TPQ ' . ucwords(strtolower($t));
+            }
+            return $t;
+        };
+
+        $rawNama = $penerima['wali'] ?? ($penerima['NamaPenerima'] ?? ($penerima['nama'] ?? ($surat['TujuanNama'] ?? '')));
+        // Hilangkan suffix "(Wali ...)" jika ada agar bersih
+        $rawNamaClean = trim((string)preg_replace('/\s*\(Wali\s+[^)]+\)\s*$/i', '', (string)$rawNama));
+        $namaFormatted = ($rawNamaClean !== '' && function_exists('formatNamaGelar'))
+            ? formatNamaGelar($rawNamaClean)
+            : ($rawNamaClean !== '' ? $rawNamaClean : '-');
+
+        $jabatanRaw  = $penerima['jabatan'] ?? ($penerima['JabatanPenerima'] ?? ($surat['TujuanJabatan'] ?? ''));
+        $jabatanNorm = $normalizeLembaga($jabatanRaw);
+        $instansiRaw = $penerima['instansi'] ?? ($surat['TujuanInstansi'] ?? '');
+        $instansiNorm = $normalizeLembaga($instansiRaw);
+        $alamat      = trim((string)($penerima['alamat'] ?? ($surat['TujuanAlamat'] ?? '')));
+        $kota        = trim((string)($penerima['kota'] ?? ($surat['TujuanKota'] ?? 'Tempat')));
+        if ($kota === '') {
+            $kota = 'Tempat';
+        }
+
+        // Tentukan sebutan sebelum nama
+        $sebutan = '';
+        if ($sebutanMode === 'bapak_ibu') {
+            $sebutan = 'Bapak/Ibu';
+        } elseif ($sebutanMode === 'ustadz_ustadzah') {
+            $sebutan = 'Ustadz/Ustadzah';
+        } elseif ($sebutanMode === 'bapak') {
+            $sebutan = 'Bapak';
+        } elseif ($sebutanMode === 'ibu') {
+            $sebutan = 'Ibu';
+        } elseif ($sebutanMode === 'auto') {
+            if ($preset === 'lembaga_guru') {
+                $sebutan = $penerima['sapaan_otomatis'] ?? '';
+                if ($sebutan === '' && !empty($penerima['jenis_kelamin'])) {
+                    $jk = strtolower(trim((string)$penerima['jenis_kelamin']));
+                    $sebutan = (strpos($jk, 'l') === 0) ? 'Ustadz' : ((strpos($jk, 'p') === 0) ? 'Ustadzah' : 'Ustadz/Ustadzah');
+                }
+                if ($sebutan === '') {
+                    $sebutan = 'Ustadz/Ustadzah';
+                }
+            } elseif ($preset === 'lembaga_wali') {
+                $sebutan = $penerima['sapaan_wali'] ?? 'Bapak/Ibu';
+            } elseif ($preset === 'lembaga_umum') {
+                $sebutan = 'Bapak/Ibu';
+            }
+        }
+
+        $namaDenganSebutan = trim(($sebutan !== '' ? ($sebutan . ' ') : '') . $namaFormatted);
+        $lines = [];
+
+        if ($preset === 'lembaga_wali' && $waliMode === 'umum') {
+            $lines[] = ['text' => 'Bapak/Ibu Orang Tua / Wali Santri', 'bold' => true];
+            $kelasText = '';
+            if ($waliKelasMode === 'custom' && $waliKelasText !== '') {
+                $kelasText = $waliKelasText;
+            }
+            $lembagaBaris = trim(($kelasText !== '' ? ($kelasText . ' ') : '') . $tpqLabel);
+            if ($lembagaBaris !== '') {
+                $lines[] = ['text' => $lembagaBaris, 'bold' => false];
+            }
+        } elseif ($preset === 'lembaga_wali') {
+            $lines[] = ['text' => $namaDenganSebutan, 'bold' => true];
+            $santriNama = trim((string)($penerima['santri'] ?? ''));
+            if ($showSantri && $santriNama !== '') {
+                $lines[] = ['text' => 'Wali Santri Ananda ' . $santriNama, 'bold' => false];
+            }
+            $kelasStr = '';
+            if ($waliKelasMode === 'custom' && $waliKelasText !== '') {
+                $kelasStr = $waliKelasText;
+            } elseif ($waliKelasMode === 'auto' && !empty($penerima['kelas'])) {
+                $kelasStr = 'Kelas ' . $penerima['kelas'];
+            }
+            $barisKelas = trim(($kelasStr !== '' ? ($kelasStr . ' ') : '') . $tpqLabel);
+            if ($barisKelas !== '') {
+                $lines[] = ['text' => $barisKelas, 'bold' => false];
+            }
+        } elseif ($preset === 'lembaga_guru') {
+            $lines[] = ['text' => $namaDenganSebutan, 'bold' => true];
+            if ($showJabatan) {
+                $jabGuru = ($jabatanNorm !== '' && stripos($jabatanNorm, 'tpq') !== false)
+                    ? ('Guru ' . $jabatanNorm)
+                    : ('Guru ' . $tpqLabel);
+                $lines[] = ['text' => $jabGuru, 'bold' => false];
+            }
+        } elseif ($preset === 'kedinasan' && $urutanKedinasan === 'jabatan_dulu') {
+            $jabLine = trim($jabatanNorm . ($showInstansi && $instansiNorm !== '' ? (' ' . $instansiNorm) : ''));
+            if ($jabLine !== '') {
+                $lines[] = ['text' => $jabLine, 'bold' => true];
+                if ($namaFormatted !== '' && $namaFormatted !== '-') {
+                    $lines[] = ['text' => 'u.p. ' . $namaDenganSebutan, 'bold' => false];
+                }
+            } else {
+                $lines[] = ['text' => $namaDenganSebutan, 'bold' => true];
+            }
+        } else {
+            // Default: Kedinasan (nama dulu) atau Lembaga Umum
+            $lines[] = ['text' => $namaDenganSebutan, 'bold' => true];
+            if ($showJabatan && $jabatanNorm !== '') {
+                $lines[] = ['text' => $jabatanNorm, 'bold' => false];
+            }
+            if ($showInstansi && $instansiNorm !== '' && strcasecmp($instansiNorm, $jabatanNorm) !== 0) {
+                $lines[] = ['text' => $instansiNorm, 'bold' => false];
+            }
+        }
+
+        if ($showAlamat && $alamat !== '') {
+            $lines[] = ['text' => $alamat, 'bold' => false];
+        }
+
+        // Susun HTML output
+        $indentStyle = $indentYth ? 'padding-left: 26pt;' : '';
+        $html = '';
+
+        if ($sapaanAwal === 'Kepada Yth.') {
+            $html .= '<div>Kepada Yth.</div>';
+            foreach ($lines as $ln) {
+                $txt = esc($ln['text']);
+                $html .= '<div>' . (!empty($ln['bold']) ? '<strong>' . $txt . '</strong>' : $txt) . '</div>';
+            }
+        } else {
+            $first = array_shift($lines);
+            if ($first) {
+                $txt = esc($first['text']);
+                $html .= '<div>Yth. ' . (!empty($first['bold']) ? '<strong>' . $txt . '</strong>' : $txt) . '</div>';
+            } else {
+                $html .= '<div>Yth. -</div>';
+            }
+            foreach ($lines as $ln) {
+                $txt = esc($ln['text']);
+                $html .= '<div style="' . $indentStyle . '">' . (!empty($ln['bold']) ? '<strong>' . $txt . '</strong>' : $txt) . '</div>';
+            }
+        }
+
+        if ($formatLokasi === 'dua_baris') {
+            $html .= '<div style="' . $indentStyle . '">di</div>';
+            $html .= '<div style="' . $indentStyle . '"><strong>' . esc($kota) . '</strong></div>';
+        } else {
+            $html .= '<div style="' . $indentStyle . '">di <strong>' . esc($kota) . '</strong></div>';
+        }
+
+        return $html;
+    }
+}

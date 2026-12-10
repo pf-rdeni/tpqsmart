@@ -160,16 +160,6 @@
             line-height: 1.4;
         }
 
-        .salam-pembuka {
-            margin-bottom: 10px;
-            font-style: italic;
-        }
-
-        .salam-pembuka p,
-        .salam-penutup p {
-            margin: 0 0 4pt 0;
-        }
-
         .isi-surat {
             text-align: justify;
             margin-bottom: 15px;
@@ -292,7 +282,7 @@
                         </tr>
                     <?php endif; ?>
 
-                    <?php if (!empty($template['ShowLampiran']) && !empty($surat['Lampiran'])): ?>
+                    <?php if (!empty($surat['Lampiran'])): ?>
                         <tr>
                             <td>Lampiran</td>
                             <td>:</td>
@@ -320,51 +310,35 @@
     <!-- 4. TUJUAN SURAT -->
     <?php if (!empty($template['ShowTujuan'])): ?>
         <div class="tujuan-section">
-            <div>Kepada Yth.</div>
-            <div><strong><?= esc(function_exists('formatNamaGelar') ? formatNamaGelar($penerima['NamaPenerima'] ?? $surat['TujuanNama'] ?? '-') : ($penerima['NamaPenerima'] ?? $surat['TujuanNama'] ?? '-')) ?></strong></div>
-            <?php if (!empty($penerima['JabatanPenerima'] ?? $surat['TujuanJabatan'])): ?>
-                <div><?= esc($penerima['JabatanPenerima'] ?? $surat['TujuanJabatan']) ?></div>
-            <?php endif; ?>
-            <?php if (!empty($surat['TujuanInstansi'])): ?>
-                <div><?= esc($surat['TujuanInstansi']) ?></div>
-            <?php endif; ?>
-            <?php if (!empty($surat['TujuanAlamat'])): ?>
-                <div><?= esc($surat['TujuanAlamat']) ?></div>
-            <?php endif; ?>
-            <div>di -</div>
-            <div style="text-indent: 15px;"><strong><?= esc($surat['TujuanKota'] ?? 'Tempat') ?></strong></div>
+            <?= function_exists('renderTujuanSuratHtml')
+                ? renderTujuanSuratHtml($surat ?? [], $penerima ?? [], $tujuanConfig ?? [], $tpq ?? null)
+                : ('<div>Yth. <strong>' . esc($penerima['NamaPenerima'] ?? $surat['TujuanNama'] ?? '-') . '</strong></div><div>di ' . esc($surat['TujuanKota'] ?? 'Tempat') . '</div>') ?>
         </div>
     <?php endif; ?>
 
-    <!-- 5. SALAM PEMBUKA -->
-    <?php if (!empty($template['ShowSalam']) && !empty($surat['SalamPembuka'])): ?>
-        <div class="salam-pembuka"><?= $surat['SalamPembuka'] ?></div>
-    <?php endif; ?>
-
-    <!-- 6. ISI SURAT -->
-    <?php if (!empty($template['ShowIsi'])): ?>
+    <!-- 5. KONTEN TENGAH SURAT (1 EDITOR) -->
+    <?php if (!empty($template['ShowIsi']) || !isset($template['ShowIsi'])): ?>
         <div class="isi-surat">
-            <?php if (!empty($surat['MukadimahIsi'])): ?>
-                <div class="mukadimah-isi"><?= $surat['MukadimahIsi'] ?></div>
-            <?php endif; ?>
-
-            <div>
-                <?= str_replace('<!-- pagebreak -->', '<div style="page-break-before: always;"></div>', $renderedIsiSurat) ?>
-            </div>
-
-            <?php if (!empty($template['ShowPenutup']) && !empty($surat['Penutup'])): ?>
-                <div class="penutup-isi"><?= $surat['Penutup'] ?></div>
-            <?php endif; ?>
+            <?= str_replace('<!-- pagebreak -->', '<div style="page-break-before: always;"></div>', $renderedIsiSurat) ?>
         </div>
-    <?php endif; ?>
-
-    <!-- 7. SALAM PENUTUP -->
-    <?php if (!empty($template['ShowSalam']) && !empty($surat['SalamPenutup'])): ?>
-        <div class="salam-penutup"><?= $surat['SalamPenutup'] ?></div>
     <?php endif; ?>
 
     <!-- 8. BAGIAN TANDA TANGAN (DINAMIS & MULTI-SIGNER) -->
     <?php
+    if (!function_exists('formatSignerNamaHtml')) {
+        function formatSignerNamaHtml(?string $rawNama, bool $hasNip): string {
+            $nama = trim((string)$rawNama);
+            if ($nama === '' || $nama === '____________________') {
+                return '<td style="text-align: center; padding-top: 6pt; font-weight: bold;">( ____________________ )</td>';
+            }
+            if (function_exists('formatNamaGelar')) {
+                $nama = formatNamaGelar($nama);
+            }
+            $underline = $hasNip ? ' text-decoration: underline;' : '';
+            return '<td style="text-align: center; padding-top: 6pt; font-weight: bold;' . $underline . '">' . esc($nama) . '</td>';
+        }
+    }
+
     if (!function_exists('renderSignerPdfCell')) {
         function renderSignerPdfCell($s, $surat) {
             $namaDisplay = $s['nama'] ?? '____________________';
@@ -410,8 +384,9 @@
             $html .= '</td>';
             $html .= '</tr>';
 
+            $hasNip = !empty($s['show_nip']) && !empty($s['nip']);
             $html .= '<tr>';
-            $html .= '<td style="text-align: center; padding-top: 6pt; font-weight: bold; text-decoration: underline;">( ' . esc($namaDisplay) . ' )</td>';
+            $html .= formatSignerNamaHtml($namaDisplay, $hasNip);
             $html .= '</tr>';
 
             if (!empty($s['show_nip']) && !empty($s['nip'])) {
@@ -569,13 +544,7 @@
                                     </td>
                                 </tr>
                                 <tr>
-                                    <?php 
-                                        $namaTtd1Display = $ttd1['nama'] ?? '____________________';
-                                        if ($namaTtd1Display !== '____________________' && function_exists('formatNamaGelar')) {
-                                            $namaTtd1Display = formatNamaGelar($namaTtd1Display);
-                                        }
-                                    ?>
-                                    <td style="text-align: center; padding-top: 10pt; font-weight: bold; text-decoration: underline;">( <?= esc($namaTtd1Display) ?> )</td>
+                                    <?= formatSignerNamaHtml($ttd1['nama'] ?? '____________________', !empty($ttd1['nip'])) ?>
                                 </tr>
                                 <?php if (!empty($ttd1['nip'])): ?>
                                     <tr>
@@ -617,13 +586,7 @@
                                     </td>
                                 </tr>
                                 <tr>
-                                    <?php 
-                                        $namaTtd2Display = $ttd2['nama'] ?? '____________________';
-                                        if ($namaTtd2Display !== '____________________' && function_exists('formatNamaGelar')) {
-                                            $namaTtd2Display = formatNamaGelar($namaTtd2Display);
-                                        }
-                                    ?>
-                                    <td style="text-align: center; padding-top: 10pt; font-weight: bold; text-decoration: underline;">( <?= esc($namaTtd2Display) ?> )</td>
+                                    <?= formatSignerNamaHtml($ttd2['nama'] ?? '____________________', !empty($ttd2['nip'])) ?>
                                 </tr>
                                 <?php if (!empty($ttd2['nip'])): ?>
                                     <tr>

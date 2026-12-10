@@ -256,9 +256,7 @@
                                 'ShowLampiran'      => ['Baris Lampiran', 'Menampilkan jumlah lampiran', false],
                                 'ShowHal'           => ['Perihal / Hal', 'Menampilkan perihal surat', true],
                                 'ShowTujuan'        => ['Bagian Tujuan', 'Kepada Yth. & Alamat', true],
-                                'ShowSalam'         => ['Salam Pembuka & Penutup', 'Assalamu\'alaikum dll', true],
-                                'ShowIsi'           => ['Isi Surat', 'Teks mukadimah & konten utama', true],
-                                'ShowPenutup'       => ['Kalimat Penutup', 'Demikian surat ini kami sampaikan...', true],
+                                'ShowIsi'           => ['Konten Tengah Surat', 'Isi lengkap surat (salam, isi, penutup)', true],
                                 'ShowTempatTanggal' => ['Tempat & Tanggal', 'Tempat dan tanggal surat', true],
                                 'ShowMengetahui'    => ['Bagian Tanda Tangan', 'Mengetahui / Yang Membuat', true],
                                 'ShowQrCode'        => ['QR Code Tanda Tangan', 'Dukungan QR validasi digital', true],
@@ -291,65 +289,40 @@
                         <h3 class="card-title font-weight-bold"><i class="fas fa-edit mr-2"></i>5. Teks & Konten Default</h3>
                     </div>
                     <div class="card-body">
-                        <?php
-                            $hasSeparateTmpl = !empty(trim(strip_tags($template['SalamPembuka'] ?? '')))
-                                || !empty(trim(strip_tags($template['MukadimahIsi'] ?? '')))
-                                || !empty(trim(strip_tags($template['Penutup'] ?? '')))
-                                || !empty(trim(strip_tags($template['SalamPenutup'] ?? '')));
-                            $initialTmplMode = (!empty($isEdit) && !$hasSeparateTmpl && !empty(trim(strip_tags($template['IsiSurat'] ?? ''))))
-                                ? 'bebas'
-                                : 'terstruktur';
-                        ?>
-                        <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap py-2 px-3 mb-3" style="gap: 8px;">
-                            <div>
-                                <strong class="small text-dark"><i class="fas fa-columns text-info mr-1"></i> Mode Penulisan Template:</strong>
-                                <div class="small text-muted" id="tmplEditorModeHint"></div>
-                            </div>
-                            <div class="btn-group btn-group-sm ml-auto" role="group">
-                                <button type="button" class="btn btn-info active btn-tmpl-editor-mode" data-mode="terstruktur">
-                                    <i class="fas fa-layer-group mr-1"></i> Terstruktur
-                                </button>
-                                <button type="button" class="btn btn-outline-info btn-tmpl-editor-mode" data-mode="bebas">
-                                    <i class="fas fa-file-word mr-1"></i> Bebas / MS Word (1 Editor)
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="form-group structured-tmpl-group">
-                            <label>Salam Pembuka</label>
-                            <textarea name="SalamPembuka" id="editorSalamPembuka" class="form-control tinymce-surat-compact" rows="2"><?= esc(old('SalamPembuka', $template['SalamPembuka'] ?? ($initialTmplMode === 'bebas' ? '' : 'Assalamu\'alaikum Warahmatullahi Wabarakatuh'))) ?></textarea>
-                        </div>
-
-                        <div class="form-group structured-tmpl-group">
-                            <label>Mukadimah / Paragraf Pembuka</label>
-                            <textarea name="MukadimahIsi" id="editorMukadimahIsi" class="form-control tinymce-surat-compact" rows="2" 
-                                      placeholder="Puji syukur kehadirat Allah SWT..."><?= esc(old('MukadimahIsi', $template['MukadimahIsi'] ?? ($initialTmplMode === 'bebas' ? '' : 'Dengan hormat, sehubungan dengan...'))) ?></textarea>
-                        </div>
-
                         <div class="form-group">
-                            <label id="labelTmplIsiSurat">Isi Pokok Surat</label>
-                            <textarea name="IsiSurat" id="editorIsiSurat" class="form-control" rows="8" 
-                                      placeholder="Tuliskan isi pokok surat atau gunakan format tabel..."><?= esc(old('IsiSurat', $template['IsiSurat'] ?? '')) ?></textarea>
+                            <label>Konten Tengah Surat (Salam Pembuka, Isi, s/d Salam Penutup)</label>
+                            <textarea name="IsiSurat" id="editorIsiSurat" class="form-control" rows="10" 
+                                      placeholder="Tuliskan isi lengkap surat (atau copy-paste dari MS Word)..."><?= esc(old('IsiSurat', $template['IsiSurat'] ?? '')) ?></textarea>
                             <small class="text-muted d-block mt-1">
                                 <i class="fas fa-info-circle"></i> Placeholder yang dapat digunakan: <code>{{NOMOR_SURAT}}</code>, <code>{{TANGGAL_SURAT}}</code>, <code>{{NAMA_TUJUAN}}</code>, <code>{{JABATAN_TUJUAN}}</code>, <code>{{NAMA_GURU}}</code>, <code>{{NAMA_SANTRI}}</code>, <code>{{NAMA_TPQ}}</code>.
                             </small>
                         </div>
 
-                        <div class="form-group structured-tmpl-group">
-                            <label>Kalimat Penutup</label>
-                            <textarea name="Penutup" id="editorPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc(old('Penutup', $template['Penutup'] ?? ($initialTmplMode === 'bebas' ? '' : 'Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.'))) ?></textarea>
-                        </div>
-
-                        <div class="form-group structured-tmpl-group">
-                            <label>Salam Penutup</label>
-                            <textarea name="SalamPenutup" id="editorSalamPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc(old('SalamPenutup', $template['SalamPenutup'] ?? ($initialTmplMode === 'bebas' ? '' : 'Wassalamu\'alaikum Warahmatullahi Wabarakatuh'))) ?></textarea>
-                        </div>
-
                         <div class="form-group">
                             <label>Format Penomoran Surat</label>
-                            <input type="text" name="FormatNomor" class="form-control" 
-                                   value="<?= esc(old('FormatNomor', $template['FormatNomor'] ?? '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]')) ?>">
-                            <small class="text-muted">Token: <code>[NO:3]</code>, <code>[KODE-TPQ]</code>, <code>[KODE-KAT]</code>, <code>[BLN-ROMAWI]</code>, <code>[TAHUN]</code></small>
+                            <div class="input-group">
+                                <input type="text" name="FormatNomor" id="inputTemplateFormatNomor" class="form-control" 
+                                       value="<?= esc(old('FormatNomor', $template['FormatNomor'] ?? '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]')) ?>">
+                                <div class="input-group-append">
+                                    <button type="button" class="btn btn-outline-secondary" id="btnResetTemplateFormatNomor" title="Reset ke Format Default">
+                                        <i class="fas fa-undo mr-1"></i> Reset Default
+                                    </button>
+                                </div>
+                            </div>
+                            <?= view('backend/administrasi/_partials/penomoran_tokens', [
+                                'targetInputSelector' => '#inputTemplateFormatNomor',
+                            ]) ?>
+                            <script>
+                            document.addEventListener('DOMContentLoaded', function() {
+                                var btnReset = document.getElementById('btnResetTemplateFormatNomor');
+                                if (btnReset) {
+                                    btnReset.addEventListener('click', function() {
+                                        var inp = document.getElementById('inputTemplateFormatNomor');
+                                        if (inp) inp.value = '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]';
+                                    });
+                                }
+                            });
+                            </script>
                         </div>
                     </div>
                 </div>
@@ -399,20 +372,11 @@
                                 <div class="text-muted">di - Tempat</div>
                             </div>
 
-                            <!-- Salam Pembuka -->
-                            <div class="my-2 outline-section font-italic" id="sec-ShowSalam" style="font-size: 10px;">
-                                Assalamu'alaikum Wr. Wb.
-                            </div>
-
-                            <!-- Isi Surat -->
-                            <div class="my-2 p-1 border border-dashed rounded outline-section" id="sec-ShowIsi" style="background: #fafafa; font-size: 10px;">
-                                <div class="text-muted mb-1">[Mukadimah dan paragraf pembuka...]</div>
-                                <div class="text-dark">[Isi pokok surat, waktu, tempat, atau agenda kegiatan...]</div>
-                            </div>
-
-                            <!-- Penutup -->
-                            <div class="my-2 outline-section text-muted" id="sec-ShowPenutup" style="font-size: 10px;">
-                                [Kalimat penutup dan ucapan terima kasih...]
+                            <!-- Konten Tengah Surat -->
+                            <div class="my-2 p-2 border border-dashed rounded outline-section" id="sec-ShowIsi" style="background: #fafafa; font-size: 10px;">
+                                <div class="font-italic mb-1">Assalamu'alaikum Wr. Wb.</div>
+                                <div class="text-dark mb-1">[Konten tengah surat: pembuka, isi, acara, penutup...]</div>
+                                <div class="font-italic">Wassalamu'alaikum Wr. Wb.</div>
                             </div>
 
                             <!-- Tanggal & TTD -->
@@ -452,14 +416,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize TinyMCE for Isi Surat (MS Word-like)
     if (typeof window.initSuratTinyMce === 'function') {
         window.initSuratTinyMce({
-            selector: '.tinymce-surat-compact',
-            compact: true,
-            height: 135
-        });
-
-        window.initSuratTinyMce({
             selector: '#editorIsiSurat',
-            height: 400,
+            height: 420,
             placeholderLabel: '{ Variabel Dinamis }',
             placeholders: [
                 { text: '{{NOMOR_SURAT}} - Nomor Surat', value: '{{NOMOR_SURAT}}' },
@@ -474,21 +432,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 { text: '{{NAMA_TPQ}} - Nama Lembaga', value: '{{NAMA_TPQ}}' },
                 { text: '{{ALAMAT_TPQ}} - Alamat Lembaga', value: '{{ALAMAT_TPQ}}' }
             ]
-        });
-    }
-
-    if (typeof window.initSuratEditorModeToggle === 'function') {
-        window.initSuratEditorModeToggle({
-            initialMode: '<?= $initialTmplMode ?>',
-            salamPembukaId: 'editorSalamPembuka',
-            mukadimahId: 'editorMukadimahIsi',
-            isiId: 'editorIsiSurat',
-            penutupId: 'editorPenutup',
-            salamPenutupId: 'editorSalamPenutup',
-            structuredGroupSelector: '.structured-tmpl-group',
-            isiLabelSelector: '#labelTmplIsiSurat',
-            modeBtnSelector: '.btn-tmpl-editor-mode',
-            modeHintSelector: '#tmplEditorModeHint'
         });
     }
 

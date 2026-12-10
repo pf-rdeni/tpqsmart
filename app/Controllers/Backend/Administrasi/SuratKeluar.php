@@ -293,18 +293,26 @@ class SuratKeluar extends BaseController
 
         if ($type === 'guru') {
             $builder = $db->table('tbl_guru')
-                          ->select('IdGuru as id, Nama as nama, TempatTugas as info, NoHp as kontak')
+                          ->select('IdGuru as id, Nama as nama, JenisKelamin, Jabatan, TempatTugas as info, NoHp as kontak')
                           ->where('Status', 1);
             if (!empty($idTpq)) {
                 $builder->where('IdTpq', $idTpq);
             }
             $raw = $builder->orderBy('Nama', 'ASC')->get()->getResultArray();
             foreach ($raw as $r) {
+                $jkRaw = strtolower(trim($r['JenisKelamin'] ?? ''));
+                $sapaan = (strpos($jkRaw, 'l') === 0)
+                    ? 'Ustadz'
+                    : ((strpos($jkRaw, 'p') === 0) ? 'Ustadzah' : 'Ustadz/Ustadzah');
                 $results[] = [
-                    'id'     => $r['id'],
-                    'nama'   => formatNamaGelar($r['nama']),
-                    'info'   => $r['info'],
-                    'kontak' => $r['kontak']
+                    'id'              => $r['id'],
+                    'nama'            => formatNamaGelar($r['nama']),
+                    'info'            => $r['info'],
+                    'jabatan'         => $r['Jabatan'] ?? '',
+                    'tempat_tugas'    => $r['info'] ?? '',
+                    'jenis_kelamin'   => $r['JenisKelamin'] ?? '',
+                    'sapaan_otomatis' => $sapaan,
+                    'kontak'          => $r['kontak']
                 ];
             }
         } 
@@ -329,20 +337,22 @@ class SuratKeluar extends BaseController
             $raw = $builder->groupBy('s.IdSantri')->orderBy('s.NamaSantri', 'ASC')->get()->getResultArray();
 
             foreach ($raw as $r) {
-                $waliName = !empty($r['NamaAyah']) ? $r['NamaAyah'] : (!empty($r['NamaIbu']) ? $r['NamaIbu'] : (!empty($r['NamaWali']) ? $r['NamaWali'] : 'Orang Tua / Wali'));
-                $kontak   = !empty($r['NoHpAyah']) ? $r['NoHpAyah'] : $r['NoHpSantri'];
+                $waliName   = !empty($r['NamaAyah']) ? $r['NamaAyah'] : (!empty($r['NamaIbu']) ? $r['NamaIbu'] : (!empty($r['NamaWali']) ? $r['NamaWali'] : 'Orang Tua / Wali'));
+                $sapaanWali = !empty($r['NamaAyah']) ? 'Bapak' : (!empty($r['NamaIbu']) ? 'Ibu' : 'Bapak/Ibu');
+                $kontak     = !empty($r['NoHpAyah']) ? $r['NoHpAyah'] : $r['NoHpSantri'];
                 $waliFormatted   = formatNamaGelar($waliName);
                 $santriFormatted = formatNamaGelar($r['NamaSantri']);
 
                 if ($type === 'wali_santri') {
                     $results[] = [
-                        'id'     => $r['id'],
-                        'nama'   => $waliFormatted . ' (Wali ' . $santriFormatted . ')',
-                        'info'   => 'Kelas: ' . ($r['NamaKelas'] ?: '-'),
-                        'kontak' => $kontak,
-                        'santri' => $santriFormatted,
-                        'wali'   => $waliFormatted,
-                        'kelas'  => $r['NamaKelas']
+                        'id'          => $r['id'],
+                        'nama'        => $waliFormatted . ' (Wali ' . $santriFormatted . ')',
+                        'info'        => 'Kelas: ' . ($r['NamaKelas'] ?: '-'),
+                        'kontak'      => $kontak,
+                        'santri'      => $santriFormatted,
+                        'wali'        => $waliFormatted,
+                        'sapaan_wali' => $sapaanWali,
+                        'kelas'       => $r['NamaKelas']
                     ];
                 } else {
                     $results[] = [
@@ -402,7 +412,9 @@ class SuratKeluar extends BaseController
         $idTpq      = session()->get('IdTpq');
         $isAdmin    = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
         $postIdTpq  = $this->request->getPost('id_tpq');
-        $targetTpq  = ($postIdTpq !== null && $postIdTpq !== '') ? (int)$postIdTpq : ($isAdmin ? 0 : (int)$idTpq);
+        $targetTpq  = $isAdmin
+            ? (($postIdTpq !== null && $postIdTpq !== '') ? (string)$postIdTpq : '0')
+            : (string)$idTpq;
 
         $idKategori = (int)$this->request->getPost('id_kategori');
         $format     = $this->request->getPost('format') ?: '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]';
@@ -412,11 +424,11 @@ class SuratKeluar extends BaseController
         $kategori = $this->kategoriModel->find($idKategori);
         $kodeKat  = $kategori['Kode'] ?? 'SURAT';
 
-        if ($targetTpq === 0) {
+        if ($targetTpq === '0' || $targetTpq === '') {
             $kodeTpq = 'FKPQ';
         } else {
             $tpqData  = $this->tpqModel->find($targetTpq);
-            $kodeTpq  = !empty($tpqData['NamaTpq']) ? preg_replace('/[^A-Za-z0-9]/', '', substr($tpqData['NamaTpq'], 0, 10)) : 'TPQ';
+            $kodeTpq  = !empty($tpqData['NamaTpq']) ? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', substr($tpqData['NamaTpq'], 0, 12))) : 'TPQ';
         }
 
         // Hitung counter saat ini + 1 (simulasi, belum commit)
@@ -497,7 +509,16 @@ class SuratKeluar extends BaseController
     public function ajaxPreviewHtml()
     {
         $postData = $this->request->getPost();
-        $rendered = $this->prepareSuratViewData($postData);
+        $penerimaPreview = null;
+        if (!empty($postData['PenerimaFirst'])) {
+            $decodedFirst = is_string($postData['PenerimaFirst'])
+                ? json_decode($postData['PenerimaFirst'], true)
+                : $postData['PenerimaFirst'];
+            if (is_array($decodedFirst)) {
+                $penerimaPreview = $decodedFirst;
+            }
+        }
+        $rendered = $this->prepareSuratViewData($postData, $penerimaPreview);
 
         $lampiranRaw = $postData['LampiranList'] ?? '[]';
         $lampiranList = is_string($lampiranRaw) ? json_decode($lampiranRaw, true) : $lampiranRaw;
@@ -582,11 +603,8 @@ class SuratKeluar extends BaseController
             'TujuanInstansi'   => $this->request->getPost('TujuanInstansi'),
             'TujuanAlamat'     => $this->request->getPost('TujuanAlamat'),
             'TujuanKota'       => $this->request->getPost('TujuanKota') ?: 'Tempat',
-            'SalamPembuka'     => $this->request->getPost('SalamPembuka'),
-            'MukadimahIsi'     => $this->request->getPost('MukadimahIsi'),
+            'TujuanConfig'     => $this->request->getPost('TujuanConfig') ?: null,
             'IsiSurat'         => $this->request->getPost('IsiSurat'),
-            'Penutup'          => $this->request->getPost('Penutup'),
-            'SalamPenutup'     => $this->request->getPost('SalamPenutup'),
             'TempatTtd'              => $this->request->getPost('TempatTtd') ?: 'Bintan',
             'TanggalTtd'             => $this->request->getPost('TanggalTtd') ?: date('Y-m-d'),
             'IdPenandaTangan1'       => $this->request->getPost('IdPenandaTangan1') ?: null,
@@ -1124,6 +1142,7 @@ class SuratKeluar extends BaseController
         }
         if (!empty($surat['SumberKop'])) {
             $template['SumberKop'] = $surat['SumberKop'];
+            $template['ShowKopLembaga'] = ($surat['SumberKop'] === 'TanpaKop') ? 0 : 1;
         }
         if (isset($surat['IdKopCustom']) && $surat['IdKopCustom'] !== null && $surat['IdKopCustom'] !== '') {
             $template['IdKopCustom'] = (int)$surat['IdKopCustom'];
@@ -1359,6 +1378,52 @@ class SuratKeluar extends BaseController
             }
         }
 
+        // Enrich metadata penerima (untuk cetakPdf / cetakZip dari DB tbl_surat_penerima)
+        $penerima = is_array($penerima) ? $penerima : [];
+        if (!empty($penerima['TipePenerima']) && !empty($penerima['IdReferensi'])) {
+            $dbEnrich = \Config\Database::connect();
+            $tipeP    = $penerima['TipePenerima'];
+            $refId    = $penerima['IdReferensi'];
+            if ($tipeP === 'Guru') {
+                $gRow = $dbEnrich->table('tbl_guru')->select('JenisKelamin, Jabatan, TempatTugas')->where('IdGuru', $refId)->get()->getRowArray();
+                if ($gRow) {
+                    $jkRaw = strtolower(trim($gRow['JenisKelamin'] ?? ''));
+                    $penerima['jenis_kelamin']   = $gRow['JenisKelamin'] ?? '';
+                    $penerima['sapaan_otomatis'] = (strpos($jkRaw, 'l') === 0) ? 'Ustadz' : ((strpos($jkRaw, 'p') === 0) ? 'Ustadzah' : 'Ustadz/Ustadzah');
+                    $penerima['jabatan']         = $gRow['Jabatan'] ?? ($penerima['JabatanPenerima'] ?? '');
+                    $penerima['tempat_tugas']    = $gRow['TempatTugas'] ?? '';
+                }
+            } elseif ($tipeP === 'Wali Santri' || $tipeP === 'Santri') {
+                $sRow = $dbEnrich->table('tbl_santri_baru s')
+                    ->select('s.NamaSantri, s.NamaAyah, s.NamaIbu, s.NamaWali, COALESCE(k_ks.NamaKelas, k.NamaKelas) as NamaKelas')
+                    ->join('tbl_kelas k', 'k.IdKelas = s.IdKelas', 'left')
+                    ->join('tbl_kelas_santri ks', 'ks.IdSantri = s.IdSantri AND ks.Status = 1', 'left')
+                    ->join('tbl_kelas k_ks', 'k_ks.IdKelas = ks.IdKelas', 'left')
+                    ->where('s.IdSantri', $refId)
+                    ->get()->getRowArray();
+                if ($sRow) {
+                    $waliName = !empty($sRow['NamaAyah']) ? $sRow['NamaAyah'] : (!empty($sRow['NamaIbu']) ? $sRow['NamaIbu'] : (!empty($sRow['NamaWali']) ? $sRow['NamaWali'] : ''));
+                    $penerima['sapaan_wali'] = !empty($sRow['NamaAyah']) ? 'Bapak' : (!empty($sRow['NamaIbu']) ? 'Ibu' : 'Bapak/Ibu');
+                    $penerima['wali']        = $waliName ? formatNamaGelar($waliName) : ($penerima['NamaPenerima'] ?? '');
+                    $penerima['santri']      = !empty($sRow['NamaSantri']) ? formatNamaGelar($sRow['NamaSantri']) : '';
+                    $penerima['kelas']       = $sRow['NamaKelas'] ?? '';
+                }
+            } elseif ($tipeP === 'Master') {
+                $mRow = $dbEnrich->table('tbl_surat_tujuan_master')->where('Id', $refId)->get()->getRowArray();
+                if ($mRow) {
+                    $penerima['jabatan']  = $mRow['Jabatan'] ?? ($penerima['JabatanPenerima'] ?? '');
+                    $penerima['instansi'] = $mRow['Instansi'] ?? '';
+                    $penerima['alamat']   = $mRow['Alamat'] ?? '';
+                    $penerima['kota']     = $mRow['Kota'] ?? '';
+                }
+            }
+        }
+
+        $tujuanConfig = null;
+        if (!empty($surat['TujuanConfig'])) {
+            $tujuanConfig = is_string($surat['TujuanConfig']) ? json_decode($surat['TujuanConfig'], true) : $surat['TujuanConfig'];
+        }
+
         // 3. Substitusi Variabel Isi Surat
         $isiSurat = $surat['IsiSurat'] ?? '';
         $namaTujuanFinal = $penerima['NamaPenerima'] ?? $surat['TujuanNama'] ?? '-';
@@ -1384,6 +1449,8 @@ class SuratKeluar extends BaseController
         return [
             'surat'            => $surat,
             'penerima'         => $penerima,
+            'tujuanConfig'     => is_array($tujuanConfig) ? $tujuanConfig : [],
+            'tpq'              => $tpq,
             'template'         => $template,
             'kopImageSrc'      => $kopImageSrc,
             'kopText'          => $kopText,
