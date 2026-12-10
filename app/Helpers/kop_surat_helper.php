@@ -1,5 +1,24 @@
 <?php
 
+if (!function_exists('resolveKopImageDataUri')) {
+    /**
+     * Konversi file gambar kop menjadi data URI base64.
+     */
+    function resolveKopImageDataUri(string $relativeDir, ?string $filename): ?string
+    {
+        if (empty($filename)) {
+            return null;
+        }
+        $path = FCPATH . trim($relativeDir, '/\\') . '/' . $filename;
+        if (!file_exists($path)) {
+            return null;
+        }
+        $ext  = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = ($ext === 'png') ? 'image/png' : (($ext === 'webp') ? 'image/webp' : 'image/jpeg');
+        return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
+    }
+}
+
 if (!function_exists('getKopSuratData')) {
     /**
      * Helper Unified untuk Merender Kop Surat Lembaga
@@ -11,19 +30,18 @@ if (!function_exists('getKopSuratData')) {
      * - Kop Kepanitiaan Custom (tbl_surat_kop_custom)
      * - Tanpa Kop
      *
-     * @param string $sumberKop ('TPQ', 'MDA', 'FKPQ', 'Kepanitiaan', 'TanpaKop')
-     * @param int|null $idTpq
+     * @param string|null $sumberKop ('TPQ', 'MDA', 'FKPQ', 'Kepanitiaan', 'TanpaKop')
+     * @param int|string|null $idTpq
      * @param int|string|null $idKopCustom
      * @return array ['imageSrc' => string|null, 'text' => array|null, 'hasGaris' => bool]
      */
-    function getKopSuratData(?string $sumberKop, ?int $idTpq = null, $idKopCustom = null): array
+    function getKopSuratData(?string $sumberKop, $idTpq = null, $idKopCustom = null): array
     {
         $idKopCustom = !empty($idKopCustom) ? (int)$idKopCustom : null;
-        $idTpq       = !empty($idTpq) ? (int)$idTpq : null;
+        $idTpq       = ($idTpq !== null && $idTpq !== '' && (string)$idTpq !== '0') ? (string)$idTpq : null;
         $db = \Config\Database::connect();
         $kopImageSrc = null;
         $kopText     = null;
-        $hasGaris    = true;
 
         if ($sumberKop === 'TanpaKop') {
             return [
@@ -36,85 +54,77 @@ if (!function_exists('getKopSuratData')) {
         if ($sumberKop === 'Kepanitiaan' && !empty($idKopCustom)) {
             $kopRow = $db->table('tbl_surat_kop_custom')->where('Id', (int)$idKopCustom)->get()->getRowArray();
             if ($kopRow && !empty($kopRow['GambarKop'])) {
-                $path = FCPATH . 'uploads/kop_custom/' . $kopRow['GambarKop'];
-                if (!file_exists($path)) {
-                    $path = FCPATH . 'uploads/administrasi/kop/' . $kopRow['GambarKop'];
-                }
-                if (file_exists($path)) {
-                    $ext  = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-                    $mime = ($ext === 'png') ? 'image/png' : (($ext === 'webp') ? 'image/webp' : 'image/jpeg');
-                    $kopImageSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
-                }
+                $kopImageSrc = resolveKopImageDataUri('uploads/kop_custom', $kopRow['GambarKop'])
+                    ?? resolveKopImageDataUri('uploads/administrasi/kop', $kopRow['GambarKop']);
             }
         } elseif ($sumberKop === 'FKPQ') {
             $fkpq = $db->table('tbl_fkpq')->get()->getRowArray();
-            if ($fkpq && !empty($fkpq['KopSurat'])) {
-                $path = FCPATH . 'uploads/kop/' . $fkpq['KopSurat'];
-                if (file_exists($path)) {
-                    $ext  = pathinfo($path, PATHINFO_EXTENSION);
-                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $kopImageSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
-                }
+            if ($fkpq) {
+                $kopFile     = $fkpq['KopLembaga'] ?? ($fkpq['KopSurat'] ?? null);
+                $kopImageSrc = resolveKopImageDataUri('uploads/kop', $kopFile);
             }
 
             if (!$kopImageSrc) {
+                $namaFkpq = $fkpq['NamaFkpq'] ?? ($fkpq['NamaLembaga'] ?? 'FORUM KOMUNIKASI PENDIDIKAN AL-QUR\'AN (FKPQ)');
+                $noTelp   = $fkpq['NoHp'] ?? ($fkpq['NoTelp'] ?? '');
                 $kopText = [
-                    'nama'        => !empty($fkpq['NamaLembaga']) ? $fkpq['NamaLembaga'] : 'FORUM KOMUNIKASI PENDIDIKAN AL-QUR\'AN (FKPQ)',
-                    'namaLembaga' => !empty($fkpq['NamaLembaga']) ? $fkpq['NamaLembaga'] : 'FORUM KOMUNIKASI PENDIDIKAN AL-QUR\'AN (FKPQ)',
+                    'nama'        => $namaFkpq,
+                    'namaLembaga' => $namaFkpq,
                     'subJudul'    => 'KABUPATEN BINTAN - KEPULAUAN RIAU',
                     'alamat'      => !empty($fkpq['Alamat']) ? $fkpq['Alamat'] : 'Sekretariat: Kemenag Kab. Bintan',
-                    'kontak'      => !empty($fkpq['NoTelp']) ? ('Telp/WA: ' . $fkpq['NoTelp']) : '',
+                    'kontak'      => !empty($noTelp) ? ('Telp/WA: ' . $noTelp) : '',
                     'noIzin'      => '',
                 ];
             }
         } elseif ($sumberKop === 'MDA') {
-            $mda = $db->table('tbl_mda')->get()->getRowArray();
-            if ($mda && !empty($mda['KopSurat'])) {
-                $path = FCPATH . 'uploads/kop/' . $mda['KopSurat'];
-                if (file_exists($path)) {
-                    $ext  = pathinfo($path, PATHINFO_EXTENSION);
-                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $kopImageSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
-                }
+            $mda = null;
+            if ($idTpq !== null) {
+                $mda = $db->table('tbl_mda')->where('IdTpq', $idTpq)->get()->getRowArray();
+            }
+            if (!$mda) {
+                $mda = $db->table('tbl_mda')->get()->getRowArray();
+            }
+            if ($mda) {
+                $kopFile     = $mda['KopLembaga'] ?? ($mda['KopSurat'] ?? null);
+                $kopImageSrc = resolveKopImageDataUri('uploads/kop', $kopFile);
             }
 
             if (!$kopImageSrc) {
+                $namaMda = $mda['NamaTpq'] ?? ($mda['NamaMda'] ?? 'MADRASAH DINIYAH TAKMILIYAH AWALIYAH');
+                $noTelp  = $mda['NoHp'] ?? ($mda['NoTelp'] ?? '');
                 $kopText = [
-                    'nama'        => !empty($mda['NamaMda']) ? $mda['NamaMda'] : 'MADRASAH DINIYAH TAKMILIYAH AWALIYAH',
-                    'namaLembaga' => !empty($mda['NamaMda']) ? $mda['NamaMda'] : 'MADRASAH DINIYAH TAKMILIYAH AWALIYAH',
+                    'nama'        => $namaMda,
+                    'namaLembaga' => $namaMda,
                     'subJudul'    => 'KABUPATEN BINTAN',
                     'alamat'      => !empty($mda['Alamat']) ? $mda['Alamat'] : '',
-                    'kontak'      => !empty($mda['NoTelp']) ? ('Telp: ' . $mda['NoTelp']) : '',
+                    'kontak'      => !empty($noTelp) ? ('Telp: ' . $noTelp) : '',
                     'noIzin'      => '',
                 ];
             }
         } else {
             // Default: Kop TPQ
             $tpq = null;
-            if (!empty($idTpq)) {
-                $tpq = $db->table('tbl_tpq')->where('IdTpq', (int)$idTpq)->get()->getRowArray();
+            if ($idTpq !== null) {
+                $tpq = $db->table('tbl_tpq')->where('IdTpq', $idTpq)->get()->getRowArray();
             }
             if (!$tpq) {
                 $tpq = $db->table('tbl_tpq')->get()->getRowArray();
             }
 
-            if ($tpq && !empty($tpq['KopSurat'])) {
-                $path = FCPATH . 'uploads/kop/' . $tpq['KopSurat'];
-                if (file_exists($path)) {
-                    $ext  = pathinfo($path, PATHINFO_EXTENSION);
-                    $mime = ($ext === 'png') ? 'image/png' : 'image/jpeg';
-                    $kopImageSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
-                }
+            if ($tpq) {
+                $kopFile     = $tpq['KopLembaga'] ?? ($tpq['KopSurat'] ?? null);
+                $kopImageSrc = resolveKopImageDataUri('uploads/kop', $kopFile);
             }
 
             if (!$kopImageSrc) {
                 $namaTpq = !empty($tpq['NamaTpq']) ? strtoupper($tpq['NamaTpq']) : 'TAMAN PENDIDIKAN AL-QUR\'AN';
+                $noTelp  = $tpq['NoHp'] ?? ($tpq['NoTelp'] ?? '');
                 $kopText = [
                     'nama'        => $namaTpq,
                     'namaLembaga' => $namaTpq,
                     'subJudul'    => 'LEMBAGA PENDIDIKAN AL-QUR\'AN',
                     'alamat'      => !empty($tpq['Alamat']) ? $tpq['Alamat'] : '',
-                    'kontak'      => !empty($tpq['NoTelp']) ? ('Telp/HP: ' . $tpq['NoTelp']) : '',
+                    'kontak'      => !empty($noTelp) ? ('Telp/HP: ' . $noTelp) : '',
                     'noIzin'      => !empty($tpq['NomorIjinOperasional']) ? ('Izin Operasional: ' . $tpq['NomorIjinOperasional']) : '',
                 ];
             }

@@ -139,6 +139,7 @@ class SuratKeluar extends BaseController
             'listTpq'      => $listTpq,
             'idTpq'        => $idTpq,
             'isAdmin'      => $isAdmin,
+            'hasMda'       => $this->hasMdaSetting($idTpq, $isAdmin),
         ];
 
         return view('backend/administrasi/surat_keluar/wizard', $data);
@@ -193,6 +194,7 @@ class SuratKeluar extends BaseController
             'listTpq'       => $listTpq,
             'idTpq'         => $idTpq,
             'isAdmin'       => $isAdmin,
+            'hasMda'        => $this->hasMdaSetting($idTpq, $isAdmin),
         ];
 
         return view('backend/administrasi/surat_keluar/wizard', $data);
@@ -254,6 +256,7 @@ class SuratKeluar extends BaseController
             'listTpq'       => $listTpq,
             'idTpq'         => $idTpq,
             'isAdmin'       => $isAdmin,
+            'hasMda'        => $this->hasMdaSetting($idTpq, $isAdmin),
         ];
 
         return view('backend/administrasi/surat_keluar/wizard', $data);
@@ -1034,6 +1037,18 @@ class SuratKeluar extends BaseController
     // Private Helpers
     // ----------------------------------------------------------------
 
+    private function hasMdaSetting($idTpq, bool $isAdmin): bool
+    {
+        if ($isAdmin) {
+            return true;
+        }
+        if (empty($idTpq) || (string)$idTpq === '0') {
+            return false;
+        }
+        $toolsModel = new \App\Models\ToolsModel();
+        return $toolsModel->getSettingAsBoolStrict((string)$idTpq, 'MDA_S1_ApakahMemilikiLembagaMDATA', false);
+    }
+
     private function formatStringNomor($format, $urutan, $kodeTpq, $kodeKat, $bulan, $tahun)
     {
         $romawiMap = [
@@ -1102,13 +1117,16 @@ class SuratKeluar extends BaseController
             $template['IdKopCustom'] = null;
         }
 
-        $idTpq = isset($surat['IdTpq']) ? (int)$surat['IdTpq'] : 0;
-        $tpq   = ($idTpq > 0) ? $this->tpqModel->find($idTpq) : null;
+        $sessionTpq = session()->get('IdTpq');
+        $isAdmin    = ($sessionTpq === '0' || $sessionTpq === 0 || empty($sessionTpq));
+        $idTpqRaw   = $isAdmin ? ($surat['IdTpq'] ?? '0') : $sessionTpq;
+        $idTpq      = ($idTpqRaw !== null && $idTpqRaw !== '' && (string)$idTpqRaw !== '0') ? (string)$idTpqRaw : null;
+        $tpq        = ($idTpq !== null) ? $this->tpqModel->find($idTpq) : null;
 
         // 1. Resolve Kop menggunakan Helper Unified
         $sumberKop   = $template['SumberKop'] ?? 'TPQ';
         $idKopCustom = !empty($template['IdKopCustom']) ? (int)$template['IdKopCustom'] : null;
-        $kopData     = getKopSuratData($sumberKop, $idTpq ?: null, $idKopCustom);
+        $kopData     = getKopSuratData($sumberKop, $idTpq, $idKopCustom);
         $kopImageSrc = $kopData['imageSrc'];
         $kopText     = $kopData['text'];
 

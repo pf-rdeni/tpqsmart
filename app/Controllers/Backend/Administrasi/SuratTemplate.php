@@ -49,6 +49,9 @@ class SuratTemplate extends BaseController
         $kopList  = $this->kopModel->where('IsActive', 1)->findAll();
         $listTpq  = $this->helpFunction->getDataTpq(false);
 
+        $toolsModel = new \App\Models\ToolsModel();
+        $hasMda = $isAdmin ? true : $toolsModel->getSettingAsBoolStrict((string)$idTpq, 'MDA_S1_ApakahMemilikiLembagaMDATA', false);
+
         $data = [
             'page_title' => 'Buat Template Surat Baru',
             'template'   => null,
@@ -57,6 +60,7 @@ class SuratTemplate extends BaseController
             'listTpq'    => $listTpq,
             'idTpq'      => $isAdmin ? 0 : (int)$idTpq,
             'isAdmin'    => $isAdmin,
+            'hasMda'     => $hasMda,
         ];
 
         return view('backend/administrasi/template/form', $data);
@@ -149,6 +153,9 @@ class SuratTemplate extends BaseController
         $kopList  = $this->kopModel->where('IsActive', 1)->findAll();
         $listTpq  = $this->helpFunction->getDataTpq(false);
 
+        $toolsModel = new \App\Models\ToolsModel();
+        $hasMda = $isAdmin ? true : $toolsModel->getSettingAsBoolStrict((string)$idTpq, 'MDA_S1_ApakahMemilikiLembagaMDATA', false);
+
         $data = [
             'page_title' => 'Edit Template Surat',
             'template'   => $template,
@@ -157,6 +164,7 @@ class SuratTemplate extends BaseController
             'listTpq'    => $listTpq,
             'idTpq'      => $idTpq,
             'isAdmin'    => $isAdmin,
+            'hasMda'     => $hasMda,
         ];
 
         return view('backend/administrasi/template/form', $data);

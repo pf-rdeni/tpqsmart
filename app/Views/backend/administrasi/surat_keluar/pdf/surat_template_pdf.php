@@ -165,6 +165,11 @@
             font-style: italic;
         }
 
+        .salam-pembuka p,
+        .salam-penutup p {
+            margin: 0 0 4pt 0;
+        }
+
         .isi-surat {
             text-align: justify;
             margin-bottom: 15px;
@@ -333,14 +338,14 @@
 
     <!-- 5. SALAM PEMBUKA -->
     <?php if (!empty($template['ShowSalam']) && !empty($surat['SalamPembuka'])): ?>
-        <div class="salam-pembuka"><?= esc($surat['SalamPembuka']) ?>,</div>
+        <div class="salam-pembuka"><?= $surat['SalamPembuka'] ?></div>
     <?php endif; ?>
 
     <!-- 6. ISI SURAT -->
     <?php if (!empty($template['ShowIsi'])): ?>
         <div class="isi-surat">
             <?php if (!empty($surat['MukadimahIsi'])): ?>
-                <p><?= esc($surat['MukadimahIsi']) ?></p>
+                <div class="mukadimah-isi"><?= $surat['MukadimahIsi'] ?></div>
             <?php endif; ?>
 
             <div>
@@ -348,14 +353,14 @@
             </div>
 
             <?php if (!empty($template['ShowPenutup']) && !empty($surat['Penutup'])): ?>
-                <p><?= esc($surat['Penutup']) ?></p>
+                <div class="penutup-isi"><?= $surat['Penutup'] ?></div>
             <?php endif; ?>
         </div>
     <?php endif; ?>
 
     <!-- 7. SALAM PENUTUP -->
     <?php if (!empty($template['ShowSalam']) && !empty($surat['SalamPenutup'])): ?>
-        <div class="salam-penutup"><?= esc($surat['SalamPenutup']) ?></div>
+        <div class="salam-penutup"><?= $surat['SalamPenutup'] ?></div>
     <?php endif; ?>
 
     <!-- 8. BAGIAN TANDA TANGAN (DINAMIS & MULTI-SIGNER) -->

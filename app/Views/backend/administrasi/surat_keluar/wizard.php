@@ -483,7 +483,7 @@
         <?php if (!empty($isEdit) && !empty($surat['Id'])): ?>
             <input type="hidden" name="IdSurat" id="wizardIdSurat" value="<?= esc($surat['Id']) ?>">
         <?php endif; ?>
-        <input type="hidden" name="IdTpq" id="wizardIdTpq" value="<?= esc($isAdmin ? ($surat['IdTpq'] ?? 0) : (int)$idTpq) ?>">
+        <input type="hidden" name="IdTpq" id="wizardIdTpq" value="<?= esc($isAdmin ? ($surat['IdTpq'] ?? '0') : $idTpq) ?>">
         <input type="hidden" name="Status" id="wizardStatus" value="Final">
 
         <!-- ============================================================== -->
@@ -625,10 +625,17 @@
                                 <!-- Sumber Kop -->
                                 <div class="col-md-6 form-group">
                                     <label class="small font-weight-bold">Sumber Kop Surat</label>
-                                    <?php $currentSumberKop = $surat['SumberKop'] ?? ($templateSurat['SumberKop'] ?? 'TPQ'); ?>
+                                    <?php
+                                        $currentSumberKop = $surat['SumberKop'] ?? ($templateSurat['SumberKop'] ?? 'TPQ');
+                                        if ($currentSumberKop === 'MDA' && empty($hasMda)) {
+                                            $currentSumberKop = 'TPQ';
+                                        }
+                                    ?>
                                     <select name="SumberKop" id="optSumberKop" class="form-control form-control-sm">
                                         <option value="TPQ" <?= ($currentSumberKop === 'TPQ') ? 'selected' : '' ?>>Kop Profil TPQ</option>
-                                        <option value="MDA" <?= ($currentSumberKop === 'MDA') ? 'selected' : '' ?>>Kop Profil MDA / MDTA</option>
+                                        <?php if (!empty($hasMda)): ?>
+                                            <option value="MDA" <?= ($currentSumberKop === 'MDA') ? 'selected' : '' ?>>Kop Profil MDA / MDTA</option>
+                                        <?php endif; ?>
                                         <option value="FKPQ" <?= ($currentSumberKop === 'FKPQ') ? 'selected' : '' ?>>Kop FKPQ</option>
                                         <option value="Kepanitiaan" <?= ($currentSumberKop === 'Kepanitiaan') ? 'selected' : '' ?>>Kop Kepanitiaan Khusus</option>
                                         <option value="TanpaKop" <?= ($currentSumberKop === 'TanpaKop') ? 'selected' : '' ?>>Tanpa Kop (Kertas Kop Cetak / Polos)</option>
@@ -755,18 +762,43 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
+                    <?php
+                        $isEditOrDup = !empty($isEdit) || !empty($isDuplicate);
+                        $hasSeparateSurat = !empty(trim(strip_tags($surat['SalamPembuka'] ?? '')))
+                            || !empty(trim(strip_tags($surat['MukadimahIsi'] ?? '')))
+                            || !empty(trim(strip_tags($surat['Penutup'] ?? '')))
+                            || !empty(trim(strip_tags($surat['SalamPenutup'] ?? '')));
+                        $initialEditorMode = ($isEditOrDup && !$hasSeparateSurat && !empty(trim(strip_tags($surat['IsiSurat'] ?? ''))))
+                            ? 'bebas'
+                            : 'terstruktur';
+                    ?>
+                    <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap py-2 px-3 mb-3" style="gap: 8px;">
+                        <div>
+                            <strong class="small text-dark"><i class="fas fa-columns text-info mr-1"></i> Mode Penulisan Bagian Tengah:</strong>
+                            <div class="small text-muted" id="editorModeHint"></div>
+                        </div>
+                        <div class="btn-group btn-group-sm ml-auto" role="group">
+                            <button type="button" class="btn btn-info active btn-editor-mode" data-mode="terstruktur">
+                                <i class="fas fa-layer-group mr-1"></i> Terstruktur
+                            </button>
+                            <button type="button" class="btn btn-outline-info btn-editor-mode" data-mode="bebas">
+                                <i class="fas fa-file-word mr-1"></i> Bebas / MS Word (1 Editor)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group structured-editor-group">
                         <label>Salam Pembuka</label>
-                        <input type="text" name="SalamPembuka" id="inputSalamPembuka" class="form-control" value="<?= esc($surat['SalamPembuka'] ?? "Assalamu'alaikum Warahmatullahi Wabarakatuh") ?>">
+                        <textarea name="SalamPembuka" id="inputSalamPembuka" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['SalamPembuka'] ?? ($initialEditorMode === 'bebas' ? '' : "Assalamu'alaikum Warahmatullahi Wabarakatuh")) ?></textarea>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group structured-editor-group">
                         <label>Mukadimah / Pembuka</label>
-                        <textarea name="MukadimahIsi" id="inputMukadimahIsi" class="form-control" rows="2"><?= esc($surat['MukadimahIsi'] ?? 'Dengan hormat, sehubungan dengan...') ?></textarea>
+                        <textarea name="MukadimahIsi" id="inputMukadimahIsi" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['MukadimahIsi'] ?? ($initialEditorMode === 'bebas' ? '' : 'Dengan hormat, sehubungan dengan...')) ?></textarea>
                     </div>
 
                     <div class="form-group">
-                        <label>Isi Pokok Surat <span class="text-danger">*</span></label>
+                        <label id="labelIsiSuratMain">Isi Pokok Surat <span class="text-danger">*</span></label>
                         <textarea name="IsiSurat" id="inputIsiSurat" class="form-control" rows="7" placeholder="Ketik isi surat di sini..."><?= esc($surat['IsiSurat'] ?? '') ?></textarea>
                         <small class="text-muted d-block mt-1">
                             Tips mengetik: <strong>Enter</strong> = paragraf baru, <strong>Shift+Enter</strong> = baris baru rapat, <strong>Tab</strong> = menjorok ke dalam (<em>indent</em>).
@@ -774,14 +806,14 @@
                         </small>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group structured-editor-group">
                         <label>Kalimat Penutup</label>
-                        <textarea name="Penutup" id="inputPenutup" class="form-control" rows="2"><?= esc($surat['Penutup'] ?? 'Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.') ?></textarea>
+                        <textarea name="Penutup" id="inputPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['Penutup'] ?? ($initialEditorMode === 'bebas' ? '' : 'Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.')) ?></textarea>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group structured-editor-group">
                         <label>Salam Penutup</label>
-                        <input type="text" name="SalamPenutup" id="inputSalamPenutup" class="form-control" value="<?= esc($surat['SalamPenutup'] ?? "Wassalamu'alaikum Warahmatullahi Wabarakatuh") ?>">
+                        <textarea name="SalamPenutup" id="inputSalamPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc($surat['SalamPenutup'] ?? ($initialEditorMode === 'bebas' ? '' : "Wassalamu'alaikum Warahmatullahi Wabarakatuh")) ?></textarea>
                     </div>
 
                     <!-- Panel Lampiran Surat (Desain Lanjutan & Upload File Merge PDF) -->
@@ -1780,6 +1812,12 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         window.initSuratTinyMce({
+            selector: '.tinymce-surat-compact',
+            compact: true,
+            height: 135
+        });
+
+        window.initSuratTinyMce({
             selector: '#editorLampiranDesain',
             height: 360,
             placeholderLabel: '{ Variabel }',
@@ -1790,6 +1828,19 @@ document.addEventListener('DOMContentLoaded', function() {
             ]
         });
     }
+
+    var wizardEditorModeCtrl = window.initSuratEditorModeToggle ? window.initSuratEditorModeToggle({
+        initialMode: '<?= $initialEditorMode ?>',
+        salamPembukaId: 'inputSalamPembuka',
+        mukadimahId: 'inputMukadimahIsi',
+        isiId: 'inputIsiSurat',
+        penutupId: 'inputPenutup',
+        salamPenutupId: 'inputSalamPenutup',
+        structuredGroupSelector: '.structured-editor-group',
+        isiLabelSelector: '#labelIsiSuratMain',
+        modeBtnSelector: '.btn-editor-mode',
+        modeHintSelector: '#editorModeHint'
+    }) : null;
 
     // ---- Manajemen Lampiran Surat (Desain & Upload File) ----
     function syncLampiranHidden() {
@@ -2152,7 +2203,11 @@ document.addEventListener('DOMContentLoaded', function() {
         $.getJSON('<?= base_url('backend/administrasi/surat-keluar/ajax-template') ?>/' + id, function(res) {
             if (res.success) {
                 let t = res.template;
-                $('#optSumberKop').val(t.SumberKop);
+                let resolvedKop = t.SumberKop;
+                if (resolvedKop === 'MDA' && !<?= !empty($hasMda) ? 'true' : 'false' ?>) {
+                    resolvedKop = 'TPQ';
+                }
+                $('#optSumberKop').val(resolvedKop);
                 if (t.SumberKop === 'Kepanitiaan') {
                     $('#wrapperKopCustomWizard').show();
                     $('#optIdKopCustom').val(t.IdKopCustom);
@@ -2169,20 +2224,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 $('#optMarginKiri').val(t.MarginKiri);
                 $('#optMarginKanan').val(t.MarginKanan);
 
-                if (t.SalamPembuka) $('#inputSalamPembuka').val(t.SalamPembuka);
-                if (t.MukadimahIsi) $('#inputMukadimahIsi').val(t.MukadimahIsi);
-                if (t.IsiSurat) {
-                    if (typeof tinymce !== 'undefined' && tinymce.get('inputIsiSurat')) {
-                        tinymce.get('inputIsiSurat').setContent(t.IsiSurat);
-                    } else {
-                        $('#inputIsiSurat').val(t.IsiSurat);
-                    }
+                let detectedMode = window.detectSuratEditorMode ? window.detectSuratEditorMode(t) : 'terstruktur';
+                if (wizardEditorModeCtrl) {
+                    wizardEditorModeCtrl.setMode(detectedMode, false);
                 }
-                if (t.Penutup) $('#inputPenutup').val(t.Penutup);
-                if (t.SalamPenutup) $('#inputSalamPenutup').val(t.SalamPenutup);
+                window.setSuratEditorContent('inputSalamPembuka', detectedMode === 'bebas' ? '' : (t.SalamPembuka || ''));
+                window.setSuratEditorContent('inputMukadimahIsi', detectedMode === 'bebas' ? '' : (t.MukadimahIsi || ''));
+                window.setSuratEditorContent('inputIsiSurat', t.IsiSurat || '');
+                window.setSuratEditorContent('inputPenutup', detectedMode === 'bebas' ? '' : (t.Penutup || ''));
+                window.setSuratEditorContent('inputSalamPenutup', detectedMode === 'bebas' ? '' : (t.SalamPenutup || ''));
                 if (t.FormatNomor) $('#inputFormatNomor').val(t.FormatNomor);
 
-                if (t.IdTpq !== undefined && t.IdTpq !== null) {
+                if (<?= $isAdmin ? 'true' : 'false' ?> && t.IdTpq !== undefined && t.IdTpq !== null && String(t.IdTpq) !== '0') {
                     $('#wizardIdTpq').val(t.IdTpq);
                 }
 

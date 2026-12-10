@@ -194,12 +194,14 @@
                                         <strong>Kop TPQ</strong> <small class="text-muted">(Menggunakan kop profil lembaga TPQ)</small>
                                     </label>
                                 </div>
-                                <div class="custom-control custom-radio mb-2">
-                                    <input type="radio" id="kopMDA" name="SumberKop" value="MDA" class="custom-control-input radio-kop" <?= $currentKop === 'MDA' ? 'checked' : '' ?>>
-                                    <label class="custom-control-label" for="kopMDA">
-                                        <strong>Kop MDTA / MDA</strong> <small class="text-muted">(Profil lembaga MDA)</small>
-                                    </label>
-                                </div>
+                                <?php if (!empty($hasMda)): ?>
+                                    <div class="custom-control custom-radio mb-2">
+                                        <input type="radio" id="kopMDA" name="SumberKop" value="MDA" class="custom-control-input radio-kop" <?= $currentKop === 'MDA' ? 'checked' : '' ?>>
+                                        <label class="custom-control-label" for="kopMDA">
+                                            <strong>Kop MDTA / MDA</strong> <small class="text-muted">(Profil lembaga MDA)</small>
+                                        </label>
+                                    </div>
+                                <?php endif; ?>
                                 <div class="custom-control custom-radio mb-2">
                                     <input type="radio" id="kopFKPQ" name="SumberKop" value="FKPQ" class="custom-control-input radio-kop" <?= $currentKop === 'FKPQ' ? 'checked' : '' ?>>
                                     <label class="custom-control-label" for="kopFKPQ">
@@ -289,20 +291,43 @@
                         <h3 class="card-title font-weight-bold"><i class="fas fa-edit mr-2"></i>5. Teks & Konten Default</h3>
                     </div>
                     <div class="card-body">
-                        <div class="form-group">
+                        <?php
+                            $hasSeparateTmpl = !empty(trim(strip_tags($template['SalamPembuka'] ?? '')))
+                                || !empty(trim(strip_tags($template['MukadimahIsi'] ?? '')))
+                                || !empty(trim(strip_tags($template['Penutup'] ?? '')))
+                                || !empty(trim(strip_tags($template['SalamPenutup'] ?? '')));
+                            $initialTmplMode = (!empty($isEdit) && !$hasSeparateTmpl && !empty(trim(strip_tags($template['IsiSurat'] ?? ''))))
+                                ? 'bebas'
+                                : 'terstruktur';
+                        ?>
+                        <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap py-2 px-3 mb-3" style="gap: 8px;">
+                            <div>
+                                <strong class="small text-dark"><i class="fas fa-columns text-info mr-1"></i> Mode Penulisan Template:</strong>
+                                <div class="small text-muted" id="tmplEditorModeHint"></div>
+                            </div>
+                            <div class="btn-group btn-group-sm ml-auto" role="group">
+                                <button type="button" class="btn btn-info active btn-tmpl-editor-mode" data-mode="terstruktur">
+                                    <i class="fas fa-layer-group mr-1"></i> Terstruktur
+                                </button>
+                                <button type="button" class="btn btn-outline-info btn-tmpl-editor-mode" data-mode="bebas">
+                                    <i class="fas fa-file-word mr-1"></i> Bebas / MS Word (1 Editor)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-group structured-tmpl-group">
                             <label>Salam Pembuka</label>
-                            <input type="text" name="SalamPembuka" class="form-control" 
-                                   value="<?= esc(old('SalamPembuka', $template['SalamPembuka'] ?? 'Assalamu\'alaikum Warahmatullahi Wabarakatuh')) ?>">
+                            <textarea name="SalamPembuka" id="editorSalamPembuka" class="form-control tinymce-surat-compact" rows="2"><?= esc(old('SalamPembuka', $template['SalamPembuka'] ?? ($initialTmplMode === 'bebas' ? '' : 'Assalamu\'alaikum Warahmatullahi Wabarakatuh'))) ?></textarea>
                         </div>
 
-                        <div class="form-group">
+                        <div class="form-group structured-tmpl-group">
                             <label>Mukadimah / Paragraf Pembuka</label>
-                            <textarea name="MukadimahIsi" class="form-control" rows="2" 
-                                      placeholder="Puji syukur kehadirat Allah SWT..."><?= esc(old('MukadimahIsi', $template['MukadimahIsi'] ?? 'Dengan hormat, sehubungan dengan...')) ?></textarea>
+                            <textarea name="MukadimahIsi" id="editorMukadimahIsi" class="form-control tinymce-surat-compact" rows="2" 
+                                      placeholder="Puji syukur kehadirat Allah SWT..."><?= esc(old('MukadimahIsi', $template['MukadimahIsi'] ?? ($initialTmplMode === 'bebas' ? '' : 'Dengan hormat, sehubungan dengan...'))) ?></textarea>
                         </div>
 
                         <div class="form-group">
-                            <label>Isi Pokok Surat</label>
+                            <label id="labelTmplIsiSurat">Isi Pokok Surat</label>
                             <textarea name="IsiSurat" id="editorIsiSurat" class="form-control" rows="8" 
                                       placeholder="Tuliskan isi pokok surat atau gunakan format tabel..."><?= esc(old('IsiSurat', $template['IsiSurat'] ?? '')) ?></textarea>
                             <small class="text-muted d-block mt-1">
@@ -310,15 +335,14 @@
                             </small>
                         </div>
 
-                        <div class="form-group">
+                        <div class="form-group structured-tmpl-group">
                             <label>Kalimat Penutup</label>
-                            <textarea name="Penutup" class="form-control" rows="2"><?= esc(old('Penutup', $template['Penutup'] ?? 'Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.')) ?></textarea>
+                            <textarea name="Penutup" id="editorPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc(old('Penutup', $template['Penutup'] ?? ($initialTmplMode === 'bebas' ? '' : 'Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.'))) ?></textarea>
                         </div>
 
-                        <div class="form-group">
+                        <div class="form-group structured-tmpl-group">
                             <label>Salam Penutup</label>
-                            <input type="text" name="SalamPenutup" class="form-control" 
-                                   value="<?= esc(old('SalamPenutup', $template['SalamPenutup'] ?? 'Wassalamu\'alaikum Warahmatullahi Wabarakatuh')) ?>">
+                            <textarea name="SalamPenutup" id="editorSalamPenutup" class="form-control tinymce-surat-compact" rows="2"><?= esc(old('SalamPenutup', $template['SalamPenutup'] ?? ($initialTmplMode === 'bebas' ? '' : 'Wassalamu\'alaikum Warahmatullahi Wabarakatuh'))) ?></textarea>
                         </div>
 
                         <div class="form-group">
@@ -428,6 +452,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize TinyMCE for Isi Surat (MS Word-like)
     if (typeof window.initSuratTinyMce === 'function') {
         window.initSuratTinyMce({
+            selector: '.tinymce-surat-compact',
+            compact: true,
+            height: 135
+        });
+
+        window.initSuratTinyMce({
             selector: '#editorIsiSurat',
             height: 400,
             placeholderLabel: '{ Variabel Dinamis }',
@@ -444,6 +474,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 { text: '{{NAMA_TPQ}} - Nama Lembaga', value: '{{NAMA_TPQ}}' },
                 { text: '{{ALAMAT_TPQ}} - Alamat Lembaga', value: '{{ALAMAT_TPQ}}' }
             ]
+        });
+    }
+
+    if (typeof window.initSuratEditorModeToggle === 'function') {
+        window.initSuratEditorModeToggle({
+            initialMode: '<?= $initialTmplMode ?>',
+            salamPembukaId: 'editorSalamPembuka',
+            mukadimahId: 'editorMukadimahIsi',
+            isiId: 'editorIsiSurat',
+            penutupId: 'editorPenutup',
+            salamPenutupId: 'editorSalamPenutup',
+            structuredGroupSelector: '.structured-tmpl-group',
+            isiLabelSelector: '#labelTmplIsiSurat',
+            modeBtnSelector: '.btn-tmpl-editor-mode',
+            modeHintSelector: '#tmplEditorModeHint'
         });
     }
 
