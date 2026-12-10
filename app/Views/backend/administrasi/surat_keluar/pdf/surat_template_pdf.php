@@ -42,7 +42,9 @@
                 margin: 0;
                 padding: 15px 0;
                 display: flex;
-                justify-content: center;
+                flex-direction: column;
+                align-items: center;
+                gap: 18px;
                 min-height: 100%;
             }
             .page-sheet {
@@ -54,6 +56,42 @@
                 box-sizing: border-box;
                 margin: 0 auto;
             }
+            .page-sheet.page-sheet-landscape {
+                width: <?= max($paperWidthMm, $paperHeightMm) ?>mm;
+                min-height: <?= min($paperWidthMm, $paperHeightMm) ?>mm;
+            }
+        }
+        .lampiran-header {
+            font-weight: bold;
+            border-bottom: 1.5px solid #000;
+            padding-bottom: 4px;
+            margin-bottom: 12px;
+        }
+        .lampiran-body {
+            text-align: justify;
+            line-height: 1.5;
+        }
+        .lampiran-body p {
+            margin: 0 0 6pt 0;
+        }
+        .lampiran-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0;
+        }
+        .lampiran-body table, .lampiran-body th, .lampiran-body td {
+            border: 1px solid #000;
+        }
+        .lampiran-body th, .lampiran-body td {
+            padding: 4px 6px;
+            vertical-align: top;
+        }
+        .lampiran-image-wrap {
+            text-align: center;
+        }
+        .lampiran-image-wrap img {
+            max-width: 100%;
+            height: auto;
         }
 
         body {
@@ -596,5 +634,39 @@
     <?php endif; ?>
 
     </div>
+
+    <?php if (!empty($lampiranList) && is_array($lampiranList)): ?>
+        <?php foreach ($lampiranList as $idxLamp => $lamp): ?>
+            <?php
+                $isLampLandscape = (($lamp['Orientasi'] ?? 'Portrait') === 'Landscape');
+                $jenisLamp       = $lamp['JenisLampiran'] ?? 'File';
+                $tipeLamp        = strtolower($lamp['TipeFile'] ?? '');
+            ?>
+            <div class="page-sheet <?= $isLampLandscape ? 'page-sheet-landscape' : '' ?>">
+                <?php if ($jenisLamp === 'File' && $tipeLamp === 'pdf'): ?>
+                    <?php if (!empty($lamp['JudulLampiran'])): ?>
+                        <div class="lampiran-header"><?= esc($lamp['JudulLampiran']) ?></div>
+                    <?php endif; ?>
+                    <div style="border: 1px dashed #6c757d; background: #f8f9fa; padding: 18px; text-align: center; border-radius: 4px; font-family: sans-serif;">
+                        <div style="font-size: 13pt; font-weight: bold; color: #c82333; margin-bottom: 6px;">
+                            Lampiran File PDF #<?= $idxLamp + 1 ?>: <?= esc($lamp['NamaFile'] ?? 'Dokumen.pdf') ?>
+                        </div>
+                        <div style="font-size: 9.5pt; color: #555; margin-bottom: 10px;">
+                            Seluruh halaman PDF ini akan digabungkan otomatis menjadi halaman lanjutan saat Generate / Cetak PDF.
+                        </div>
+                        <?php if (!empty($lamp['PathFile']) && file_exists(FCPATH . ltrim($lamp['PathFile'], '/\\'))): ?>
+                            <embed src="<?= base_url(ltrim($lamp['PathFile'], '/\\')) ?>" type="application/pdf" width="100%" height="520px" style="border: 1px solid #dee2e6;">
+                        <?php endif; ?>
+                    </div>
+                <?php else: ?>
+                    <?= view('backend/administrasi/surat_keluar/pdf/lampiran_desain_pdf', [
+                        'lampiran' => $lamp,
+                        'template' => $template ?? [],
+                        'isPdf'    => false,
+                    ]) ?>
+                <?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
 </body>
 </html>

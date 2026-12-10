@@ -13,10 +13,15 @@ class SuratLampiranModel extends Model
 
     protected $allowedFields = [
         'IdSurat',
+        'JenisLampiran',
+        'JudulLampiran',
+        'KontenHtml',
         'NamaFile',
         'PathFile',
         'Ukuran',
         'TipeFile',
+        'Orientasi',
+        'Urutan',
     ];
 
     protected $useTimestamps = true;
@@ -25,6 +30,9 @@ class SuratLampiranModel extends Model
 
     public function getBySurat(int $idSurat): array
     {
-        return $this->where('IdSurat', $idSurat)->orderBy('Id', 'ASC')->findAll();
+        return $this->where('IdSurat', $idSurat)
+                    ->orderBy('Urutan', 'ASC')
+                    ->orderBy('Id', 'ASC')
+                    ->findAll();
     }
 }

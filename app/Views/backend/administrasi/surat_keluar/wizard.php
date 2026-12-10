@@ -783,6 +783,32 @@
                         <label>Salam Penutup</label>
                         <input type="text" name="SalamPenutup" id="inputSalamPenutup" class="form-control" value="<?= esc($surat['SalamPenutup'] ?? "Wassalamu'alaikum Warahmatullahi Wabarakatuh") ?>">
                     </div>
+
+                    <!-- Panel Lampiran Surat (Desain Lanjutan & Upload File Merge PDF) -->
+                    <div class="card card-outline card-info mt-4 mb-0">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
+                            <div>
+                                <h6 class="mb-0 font-weight-bold text-info">
+                                    <i class="fas fa-paperclip mr-1"></i> Lampiran Surat (Opsional &mdash; Digabung ke Halaman Berikutnya)
+                                </h6>
+                            </div>
+                            <div class="d-flex flex-wrap ml-auto" style="gap: 6px;">
+                                <button type="button" class="btn btn-info btn-xs font-weight-bold" id="btnTambahLampiranDesain">
+                                    <i class="fas fa-file-alt mr-1"></i> + Desain Lampiran
+                                </button>
+                                <button type="button" class="btn btn-outline-info btn-xs font-weight-bold" id="btnTambahLampiranFile">
+                                    <i class="fas fa-upload mr-1"></i> + Upload File (PDF / Gambar)
+                                </button>
+                                <input type="file" id="fileUploadLampiran" accept=".pdf,image/*" multiple style="display: none;">
+                            </div>
+                        </div>
+                        <div class="card-body p-3">
+                            <input type="hidden" name="LampiranList" id="inputLampiranList" value="">
+                            <div id="lampiranItemsContainer">
+                                <div class="text-muted small text-center py-2">Belum ada lampiran. Klik <strong>+ Desain Lampiran</strong> atau <strong>+ Upload File</strong> untuk menyertakan halaman lampiran.</div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="card-footer wizard-footer d-flex justify-content-between align-items-center flex-wrap shadow-sm">
                     <button type="button" class="btn btn-outline-secondary btn-prev px-4 py-2 font-weight-bold shadow-sm mb-1" data-prev="1" style="border-radius: 6px; min-width: 130px;">
@@ -1580,6 +1606,44 @@
     </div>
 </div>
 
+<!-- Modal Desain Lampiran (TinyMCE Lanjutan Halaman) -->
+<div class="modal fade" id="modalDesainLampiran" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title font-weight-bold"><i class="fas fa-file-alt mr-2"></i>Desain Halaman Lampiran</h5>
+                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="lampiranEditIndex" value="-1">
+                <div class="row">
+                    <div class="col-md-8 form-group">
+                        <label class="small font-weight-bold">Judul / Header Lampiran (Opsional)</label>
+                        <input type="text" id="lampiranJudulInput" class="form-control" placeholder="Contoh: Lampiran I : Susunan Acara Haflah Akhirussanah">
+                    </div>
+                    <div class="col-md-4 form-group">
+                        <label class="small font-weight-bold">Orientasi Halaman</label>
+                        <select id="lampiranOrientasiInput" class="form-control">
+                            <option value="Portrait">Portrait (Tegak)</option>
+                            <option value="Landscape">Landscape (Mendatar / Tabel Lebar)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold">Isi Konten Lampiran</label>
+                    <textarea id="editorLampiranDesain" class="form-control" rows="10"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-info font-weight-bold" id="btnSimpanLampiranDesain">
+                    <i class="fas fa-check mr-1"></i> Simpan Lampiran
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?= $this->include('backend/administrasi/_partials/tinymce_surat') ?>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -1587,6 +1651,8 @@ document.addEventListener('DOMContentLoaded', function() {
     let selectedRecipients = [];
     let isEditMode = <?= !empty($isEdit) ? 'true' : 'false' ?>;
     let isDuplicateMode = <?= !empty($isDuplicate) ? 'true' : 'false' ?>;
+    let lampiranList = <?= json_encode($lampiranList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    if (!Array.isArray(lampiranList)) { lampiranList = []; }
     let btnSubmitDefaultHtml = isEditMode 
         ? '<i class="fas fa-save mr-1"></i> Simpan' 
         : '<i class="fas fa-save mr-2"></i> Finalisasi & Simpan Surat';
@@ -1712,7 +1778,201 @@ document.addEventListener('DOMContentLoaded', function() {
                 { text: '{{NAMA_GURU}} - Nama Guru', value: '{{NAMA_GURU}}' }
             ]
         });
+
+        window.initSuratTinyMce({
+            selector: '#editorLampiranDesain',
+            height: 360,
+            placeholderLabel: '{ Variabel }',
+            placeholders: [
+                { text: '{{NOMOR_SURAT}} - Nomor Surat', value: '{{NOMOR_SURAT}}' },
+                { text: '{{TANGGAL_SURAT}} - Tanggal Surat', value: '{{TANGGAL_SURAT}}' },
+                { text: '{{NAMA_TUJUAN}} - Nama Penerima', value: '{{NAMA_TUJUAN}}' }
+            ]
+        });
     }
+
+    // ---- Manajemen Lampiran Surat (Desain & Upload File) ----
+    function syncLampiranHidden() {
+        $('#inputLampiranList').val(JSON.stringify(lampiranList));
+    }
+
+    function escapeHtmlLamp(str) {
+        return String(str || '').replace(/[&<>"']/g, function(m) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+        });
+    }
+
+    function renderLampiranList() {
+        syncLampiranHidden();
+        const $wrap = $('#lampiranItemsContainer');
+        if (!lampiranList.length) {
+            $wrap.html('<div class="text-muted small text-center py-2">Belum ada lampiran. Klik <strong>+ Desain Lampiran</strong> atau <strong>+ Upload File</strong> untuk menyertakan halaman lampiran.</div>');
+            return;
+        }
+
+        let html = '<div class="list-group list-group-flush">';
+        lampiranList.forEach(function(item, idx) {
+            const isDesain = (item.JenisLampiran === 'Desain');
+            const tipe = (item.TipeFile || '').toLowerCase();
+            const badge = isDesain
+                ? '<span class="badge badge-info mr-2">Desain HTML</span>'
+                : (tipe === 'pdf'
+                    ? '<span class="badge badge-danger mr-2">File PDF</span>'
+                    : '<span class="badge badge-success mr-2">Gambar</span>');
+            const title = isDesain
+                ? (item.JudulLampiran || 'Halaman Lampiran #' + (idx + 1))
+                : (item.NamaFile || item.JudulLampiran || 'Lampiran File #' + (idx + 1));
+            const orientBadge = (tipe !== 'pdf')
+                ? '<span class="badge badge-light border ml-2">' + escapeHtmlLamp(item.Orientasi || 'Portrait') + '</span>'
+                : '';
+
+            html += '<div class="list-group-item px-2 py-2 d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">';
+            html += '  <div class="d-flex align-items-center">';
+            html += '    <span class="text-muted font-weight-bold mr-2">' + (idx + 1) + '.</span>';
+            html += '    ' + badge + '<strong>' + escapeHtmlLamp(title) + '</strong>' + orientBadge;
+            html += '  </div>';
+            html += '  <div class="btn-group btn-group-xs">';
+            if (idx > 0) {
+                html += '<button type="button" class="btn btn-outline-secondary btn-xs btn-lamp-up" data-idx="' + idx + '" title="Naikkan Urutan"><i class="fas fa-arrow-up"></i></button>';
+            }
+            if (idx < lampiranList.length - 1) {
+                html += '<button type="button" class="btn btn-outline-secondary btn-xs btn-lamp-down" data-idx="' + idx + '" title="Turunkan Urutan"><i class="fas fa-arrow-down"></i></button>';
+            }
+            if (isDesain) {
+                html += '<button type="button" class="btn btn-outline-warning btn-xs btn-lamp-edit" data-idx="' + idx + '" title="Edit Desain"><i class="fas fa-edit"></i></button>';
+            }
+            html += '    <button type="button" class="btn btn-outline-danger btn-xs btn-lamp-del" data-idx="' + idx + '" title="Hapus"><i class="fas fa-trash"></i></button>';
+            html += '  </div>';
+            html += '</div>';
+        });
+        html += '</div>';
+        $wrap.html(html);
+    }
+
+    renderLampiranList();
+
+    $('#btnTambahLampiranDesain').on('click', function() {
+        $('#lampiranEditIndex').val(-1);
+        $('#lampiranJudulInput').val('Lampiran ' + (lampiranList.length + 1) + ' : ');
+        $('#lampiranOrientasiInput').val('Portrait');
+        if (typeof tinymce !== 'undefined' && tinymce.get('editorLampiranDesain')) {
+            tinymce.get('editorLampiranDesain').setContent('');
+        } else {
+            $('#editorLampiranDesain').val('');
+        }
+        $('#modalDesainLampiran').modal('show');
+    });
+
+    $('#btnSimpanLampiranDesain').on('click', function() {
+        if (typeof tinymce !== 'undefined' && tinymce.get('editorLampiranDesain')) {
+            tinymce.get('editorLampiranDesain').save();
+        }
+        const editIdx = parseInt($('#lampiranEditIndex').val(), 10);
+        const judul   = $('#lampiranJudulInput').val().trim();
+        const orient  = $('#lampiranOrientasiInput').val() || 'Portrait';
+        const konten  = (typeof tinymce !== 'undefined' && tinymce.get('editorLampiranDesain'))
+            ? tinymce.get('editorLampiranDesain').getContent()
+            : $('#editorLampiranDesain').val();
+
+        if (!konten || konten.trim() === '') {
+            Swal.fire('Perhatian', 'Isi konten lampiran tidak boleh kosong.', 'warning');
+            return;
+        }
+
+        const item = {
+            JenisLampiran: 'Desain',
+            JudulLampiran: judul,
+            KontenHtml: konten,
+            Orientasi: orient
+        };
+
+        if (editIdx >= 0 && editIdx < lampiranList.length) {
+            lampiranList[editIdx] = item;
+        } else {
+            lampiranList.push(item);
+        }
+        renderLampiranList();
+        $('#modalDesainLampiran').modal('hide');
+    });
+
+    $('#btnTambahLampiranFile').on('click', function() {
+        $('#fileUploadLampiran').click();
+    });
+
+    $('#fileUploadLampiran').on('change', function() {
+        const files = this.files;
+        if (!files || !files.length) return;
+
+        Array.from(files).forEach(function(file) {
+            const fd = new FormData();
+            fd.append('file', file);
+            fd.append('<?= csrf_token() ?>', '<?= csrf_hash() ?>');
+
+            $.ajax({
+                url: '<?= base_url('backend/administrasi/surat-keluar/ajax-upload-lampiran') ?>',
+                type: 'POST',
+                data: fd,
+                processData: false,
+                contentType: false,
+                dataType: 'json',
+                success: function(res) {
+                    if (res.success && res.lampiran) {
+                        lampiranList.push(res.lampiran);
+                        renderLampiranList();
+                    } else {
+                        Swal.fire('Gagal Upload', res.message || 'Gagal mengunggah file lampiran.', 'error');
+                    }
+                },
+                error: function() {
+                    Swal.fire('Error', 'Terjadi kesalahan saat mengunggah file lampiran.', 'error');
+                }
+            });
+        });
+
+        $(this).val('');
+    });
+
+    $(document).on('click', '.btn-lamp-up', function() {
+        const idx = parseInt($(this).data('idx'), 10);
+        if (idx > 0) {
+            const tmp = lampiranList[idx - 1];
+            lampiranList[idx - 1] = lampiranList[idx];
+            lampiranList[idx] = tmp;
+            renderLampiranList();
+        }
+    });
+
+    $(document).on('click', '.btn-lamp-down', function() {
+        const idx = parseInt($(this).data('idx'), 10);
+        if (idx < lampiranList.length - 1) {
+            const tmp = lampiranList[idx + 1];
+            lampiranList[idx + 1] = lampiranList[idx];
+            lampiranList[idx] = tmp;
+            renderLampiranList();
+        }
+    });
+
+    $(document).on('click', '.btn-lamp-edit', function() {
+        const idx = parseInt($(this).data('idx'), 10);
+        const item = lampiranList[idx];
+        if (!item) return;
+
+        $('#lampiranEditIndex').val(idx);
+        $('#lampiranJudulInput').val(item.JudulLampiran || '');
+        $('#lampiranOrientasiInput').val(item.Orientasi || 'Portrait');
+        if (typeof tinymce !== 'undefined' && tinymce.get('editorLampiranDesain')) {
+            tinymce.get('editorLampiranDesain').setContent(item.KontenHtml || '');
+        } else {
+            $('#editorLampiranDesain').val(item.KontenHtml || '');
+        }
+        $('#modalDesainLampiran').modal('show');
+    });
+
+    $(document).on('click', '.btn-lamp-del', function() {
+        const idx = parseInt($(this).data('idx'), 10);
+        lampiranList.splice(idx, 1);
+        renderLampiranList();
+    });
 
     // Switch step navigation
     function showStep(stepNum) {

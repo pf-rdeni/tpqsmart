@@ -8,6 +8,7 @@ use App\Models\Administrasi\SuratTemplateModel;
 use App\Models\Administrasi\SuratKategoriModel;
 use App\Models\Administrasi\SuratNomorModel;
 use App\Models\Administrasi\SuratPenerimaModel;
+use App\Models\Administrasi\SuratLampiranModel;
 use App\Models\Administrasi\SuratTujuanMasterModel;
 use App\Models\Administrasi\SuratKopCustomModel;
 use App\Models\GuruModel;
@@ -26,6 +27,7 @@ class SuratKeluar extends BaseController
     protected $kategoriModel;
     protected $nomorModel;
     protected $penerimaModel;
+    protected $lampiranModel;
     protected $tujuanMasterModel;
     protected $kopCustomModel;
     protected $guruModel;
@@ -40,6 +42,7 @@ class SuratKeluar extends BaseController
         $this->kategoriModel     = new SuratKategoriModel();
         $this->nomorModel        = new SuratNomorModel();
         $this->penerimaModel     = new SuratPenerimaModel();
+        $this->lampiranModel     = new SuratLampiranModel();
         $this->tujuanMasterModel = new SuratTujuanMasterModel();
         $this->kopCustomModel    = new SuratKopCustomModel();
         $this->guruModel         = new GuruModel();
@@ -124,6 +127,7 @@ class SuratKeluar extends BaseController
             'page_title'   => 'Buat Surat Keluar Baru',
             'surat'        => null,
             'penerima'     => [],
+            'lampiranList' => [],
             'isEdit'       => false,
             'isDuplicate'  => false,
             'templates'    => $templates,
@@ -158,6 +162,7 @@ class SuratKeluar extends BaseController
         }
 
         $penerima     = $this->penerimaModel->getBySurat($id);
+        $lampiranList = $this->lampiranModel->getBySurat((int)$id);
         $templates    = $this->templateModel->getActiveByTpq($isAdmin ? null : $idTpq);
         $kategori     = $this->kategoriModel->getByJenis('Keluar');
         $kopCustom    = $this->kopCustomModel->where('IsActive', 1)->findAll();
@@ -176,6 +181,7 @@ class SuratKeluar extends BaseController
             'surat'         => $surat,
             'templateSurat' => $templateSurat,
             'penerima'      => $penerima,
+            'lampiranList'  => $lampiranList,
             'isEdit'        => true,
             'isDuplicate'   => false,
             'templates'     => $templates,
@@ -209,7 +215,8 @@ class SuratKeluar extends BaseController
             return redirect()->to(base_url('backend/administrasi/surat-keluar'))->with('error', 'Akses ditolak');
         }
 
-        $penerima = $this->penerimaModel->getBySurat($id);
+        $penerima     = $this->penerimaModel->getBySurat($id);
+        $lampiranList = $this->lampiranModel->getBySurat((int)$id);
 
         // Reset atribut khusus untuk duplikasi
         $surat['Id']         = null;
@@ -235,6 +242,7 @@ class SuratKeluar extends BaseController
             'surat'         => $surat,
             'templateSurat' => $templateSurat,
             'penerima'      => $penerima,
+            'lampiranList'  => $lampiranList,
             'isEdit'        => false,
             'isDuplicate'   => true,
             'templates'     => $templates,
@@ -427,12 +435,70 @@ class SuratKeluar extends BaseController
     }
 
     /**
+     * AJAX: Upload file lampiran (PDF / Gambar) sebelum finalisasi
+     */
+    public function ajaxUploadLampiran()
+    {
+        $file = $this->request->getFile('file');
+        if (!$file || !$file->isValid() || $file->hasMoved()) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'File tidak valid atau gagal diunggah.'
+            ]);
+        }
+
+        $ext = strtolower($file->getClientExtension());
+        $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+        if (!in_array($ext, $allowedExt, true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Format file harus PDF, JPG, PNG, atau WEBP.'
+            ]);
+        }
+
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Ukuran file maksimal 5 MB.'
+            ]);
+        }
+
+        $uploadDir = FCPATH . 'uploads/administrasi/lampiran/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0775, true);
+        }
+
+        $origName   = $file->getClientName();
+        $size       = $file->getSize();
+        $randomName = $file->getRandomName();
+        $file->move($uploadDir, $randomName);
+
+        return $this->response->setJSON([
+            'success'  => true,
+            'lampiran' => [
+                'JenisLampiran' => 'File',
+                'JudulLampiran' => pathinfo($origName, PATHINFO_FILENAME),
+                'KontenHtml'    => '',
+                'NamaFile'      => $origName,
+                'PathFile'      => 'uploads/administrasi/lampiran/' . $randomName,
+                'Ukuran'        => $size,
+                'TipeFile'      => $ext,
+                'Orientasi'     => 'Portrait',
+            ]
+        ]);
+    }
+
+    /**
      * AJAX: Preview HTML Surat (Step 7)
      */
     public function ajaxPreviewHtml()
     {
         $postData = $this->request->getPost();
         $rendered = $this->prepareSuratViewData($postData);
+
+        $lampiranRaw = $postData['LampiranList'] ?? '[]';
+        $lampiranList = is_string($lampiranRaw) ? json_decode($lampiranRaw, true) : $lampiranRaw;
+        $rendered['lampiranList'] = is_array($lampiranList) ? $lampiranList : [];
 
         return $this->response->setJSON([
             'success' => true,
@@ -585,6 +651,11 @@ class SuratKeluar extends BaseController
             }
         }
 
+        // Simpan Lampiran Surat (Desain & File)
+        $lampiranRaw  = $this->request->getPost('LampiranList');
+        $lampiranList = !empty($lampiranRaw) && is_string($lampiranRaw) ? json_decode($lampiranRaw, true) : (is_array($lampiranRaw) ? $lampiranRaw : []);
+        $this->saveLampiranSurat((int)$idSurat, is_array($lampiranList) ? $lampiranList : []);
+
         // ====================================================================
         // Fase 3 & 6: Proses PenandaTanganConfig, Token QR 10 Karakter & Auto-Save
         // ====================================================================
@@ -670,8 +741,9 @@ class SuratKeluar extends BaseController
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Akses ditolak: Dokumen bukan milik lembaga Anda');
         }
 
-        $template = $this->templateModel->find($surat['IdTemplate']);
-        $penerima = $this->penerimaModel->getBySurat($idSurat);
+        $template     = $this->templateModel->find($surat['IdTemplate']);
+        $penerima     = $this->penerimaModel->getBySurat($idSurat);
+        $lampiranList = $this->lampiranModel->getBySurat((int)$idSurat);
 
         if (empty($penerima)) {
             $penerima = [[
@@ -710,6 +782,7 @@ class SuratKeluar extends BaseController
                 $viewData = $this->prepareSuratViewData($surat, $p, $template);
                 $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
                 $mpdf->WriteHTML($html);
+                $this->appendLampiranToMpdf($mpdf, $lampiranList, $template);
             }
 
             $cleanNomor   = preg_replace('/[^A-Za-z0-9\-]/', '-', $surat['NomorSurat'] ?: 'SURAT');
@@ -763,8 +836,9 @@ class SuratKeluar extends BaseController
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Akses ditolak: Dokumen bukan milik lembaga Anda');
         }
 
-        $template = $this->templateModel->find($surat['IdTemplate']);
-        $penerima = $this->penerimaModel->getBySurat($idSurat);
+        $template     = $this->templateModel->find($surat['IdTemplate']);
+        $penerima     = $this->penerimaModel->getBySurat($idSurat);
+        $lampiranList = $this->lampiranModel->getBySurat((int)$idSurat);
 
         if (empty($penerima)) {
             $penerima = [[
@@ -804,6 +878,7 @@ class SuratKeluar extends BaseController
             $viewData = $this->prepareSuratViewData($surat, $p, $template);
             $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
             $mpdf->WriteHTML($html);
+            $this->appendLampiranToMpdf($mpdf, $lampiranList, $template);
             $pdfContent = $mpdf->Output('', 'S');
 
             $cleanPenerima = preg_replace('/[^A-Za-z0-9]/', '_', $p['NamaPenerima'] ?: 'Penerima');
@@ -841,13 +916,118 @@ class SuratKeluar extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
         }
 
-        // Hapus penerima & revoke token tanda tangan
+        // Hapus penerima, lampiran, & revoke token tanda tangan
         $this->penerimaModel->where('IdSurat', $id)->delete();
+        $this->saveLampiranSurat((int)$id, []);
         $tokenModel = new \App\Models\Administrasi\SuratSignerTokenModel();
         $tokenModel->revokeBySurat($id, 'Surat telah dihapus dari sistem');
         $this->suratModel->delete($id);
 
         return $this->response->setJSON(['success' => true, 'message' => 'Surat berhasil dihapus']);
+    }
+
+    /**
+     * Sinkronisasi lampiran surat ke tbl_surat_lampiran dan bersihkan file fisik yang tidak dipakai
+     */
+    private function saveLampiranSurat(int $idSurat, array $lampiranList): void
+    {
+        $oldItems = $this->lampiranModel->getBySurat($idSurat);
+        $oldPaths = array_filter(array_column($oldItems, 'PathFile'));
+
+        $this->lampiranModel->where('IdSurat', $idSurat)->delete();
+
+        $newPaths = [];
+        foreach ($lampiranList as $idx => $item) {
+            $jenis = ($item['JenisLampiran'] ?? 'File') === 'Desain' ? 'Desain' : 'File';
+            $path  = $jenis === 'File' ? ($item['PathFile'] ?? null) : null;
+            if (!empty($path)) {
+                $newPaths[] = $path;
+            }
+
+            $this->lampiranModel->insert([
+                'IdSurat'       => $idSurat,
+                'JenisLampiran' => $jenis,
+                'JudulLampiran' => $item['JudulLampiran'] ?? null,
+                'KontenHtml'    => $jenis === 'Desain' ? ($item['KontenHtml'] ?? '') : null,
+                'NamaFile'      => $jenis === 'File' ? ($item['NamaFile'] ?? 'Lampiran') : null,
+                'PathFile'      => $path,
+                'Ukuran'        => $jenis === 'File' ? (int)($item['Ukuran'] ?? 0) : null,
+                'TipeFile'      => $jenis === 'File' ? ($item['TipeFile'] ?? null) : null,
+                'Orientasi'     => (($item['Orientasi'] ?? 'Portrait') === 'Landscape') ? 'Landscape' : 'Portrait',
+                'Urutan'        => $idx + 1,
+            ]);
+        }
+
+        // Hapus file fisik yang sudah tidak dipakai di baris manapun
+        $removedPaths = array_diff($oldPaths, $newPaths);
+        foreach ($removedPaths as $relPath) {
+            $stillUsed = $this->lampiranModel->where('PathFile', $relPath)->countAllResults();
+            if ($stillUsed === 0) {
+                $fullPath = FCPATH . ltrim($relPath, '/\\');
+                if (file_exists($fullPath)) {
+                    @unlink($fullPath);
+                }
+            }
+        }
+    }
+
+    /**
+     * Gabungkan seluruh lampiran (Desain HTML, Gambar, & PDF eksternal) ke instance mPDF
+     */
+    private function appendLampiranToMpdf(Mpdf $mpdf, array $lampiranList, array $template): void
+    {
+        if (empty($lampiranList)) {
+            return;
+        }
+
+        foreach ($lampiranList as $lamp) {
+            $jenis  = $lamp['JenisLampiran'] ?? 'File';
+            $orient = (($lamp['Orientasi'] ?? 'Portrait') === 'Landscape') ? 'L' : 'P';
+
+            if ($jenis === 'Desain') {
+                $mpdf->AddPage($orient);
+                $html = view('backend/administrasi/surat_keluar/pdf/lampiran_desain_pdf', [
+                    'lampiran' => $lamp,
+                    'template' => $template,
+                    'isPdf'    => true,
+                ]);
+                $mpdf->WriteHTML($html);
+                continue;
+            }
+
+            $relPath  = $lamp['PathFile'] ?? '';
+            $fullPath = FCPATH . ltrim($relPath, '/\\');
+            if ($relPath === '' || !file_exists($fullPath)) {
+                continue;
+            }
+
+            $ext = strtolower($lamp['TipeFile'] ?: pathinfo($fullPath, PATHINFO_EXTENSION));
+            if ($ext === 'pdf') {
+                try {
+                    $pageCount = $mpdf->setSourceFile($fullPath);
+                    for ($pageNo = 1; $pageNo <= $pageCount; $pageNo++) {
+                        $tplId   = $mpdf->importPage($pageNo);
+                        $tplSize = $mpdf->getTemplateSize($tplId);
+                        $pOrient = ($tplSize['width'] > $tplSize['height']) ? 'L' : 'P';
+                        $mpdf->AddPageByArray([
+                            'orientation' => $pOrient,
+                            'sheet-size'  => [$tplSize['width'], $tplSize['height']],
+                        ]);
+                        $mpdf->useTemplate($tplId);
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'Gagal merge lampiran PDF (' . $relPath . '): ' . $e->getMessage());
+                }
+            } else {
+                $mpdf->AddPage($orient);
+                $html = view('backend/administrasi/surat_keluar/pdf/lampiran_desain_pdf', [
+                    'lampiran' => $lamp,
+                    'template' => $template,
+                    'isPdf'    => true,
+                ]);
+                $mpdf->WriteHTML($html);
+            }
+        }
     }
 
     // ----------------------------------------------------------------

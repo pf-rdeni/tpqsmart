@@ -1102,6 +1102,7 @@ $routes->get('backend/administrasi/surat-keluar/ajax-template/(:num)', 'Backend\
 $routes->get('backend/administrasi/surat-keluar/ajax-recipients', 'Backend\Administrasi\SuratKeluar::ajaxGetRecipients');
 $routes->post('backend/administrasi/surat-keluar/ajax-generate-nomor', 'Backend\Administrasi\SuratKeluar::ajaxGenerateNomor');
 $routes->post('backend/administrasi/surat-keluar/ajax-preview-html', 'Backend\Administrasi\SuratKeluar::ajaxPreviewHtml');
+$routes->post('backend/administrasi/surat-keluar/ajax-upload-lampiran', 'Backend\Administrasi\SuratKeluar::ajaxUploadLampiran');
 $routes->post('backend/administrasi/surat-keluar/simpan', 'Backend\Administrasi\SuratKeluar::simpan');
 $routes->get('backend/administrasi/surat-keluar/cetak/(:num)', 'Backend\Administrasi\SuratKeluar::cetakPdf/$1');
 $routes->get('backend/administrasi/surat-keluar/cetak-zip/(:num)', 'Backend\Administrasi\SuratKeluar::cetakZip/$1');
