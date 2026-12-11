@@ -607,16 +607,23 @@
                                 <tr>
                                     <?= formatSignerNamaHtml($ttd2['nama'] ?? '____________________', !empty($ttd2['nip'])) ?>
                                 </tr>
-                                <?php if (!empty($ttd2['nip'])): ?>
-                                    <tr>
-                                        <td style="text-align: center; font-size: 9pt; padding-top: 2pt;">NIP/ID: <?= esc($ttd2['nip']) ?></td>
-                                    </tr>
-                                <?php endif; ?>
-                            </table>
-                        </td>
-                    <?php endif; ?>
-                </tr>
-            </table>
+        <?php if (!empty($ttd2['nip'])): ?>
+            <tr>
+                <td style="text-align: center; font-size: 9pt; padding-top: 2pt;">NIP/ID: <?= esc($ttd2['nip']) ?></td>
+            </tr>
+        <?php endif; ?>
+        </table>
+        </td>
+        <?php endif; ?>
+        </tr>
+        </table>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($hasQrSignature) && empty($isPdf)): ?>
+        <div style="margin-top: 28pt; border-top: 0.5pt solid #cbd5e1; padding-top: 5pt; font-family: Arial, sans-serif; font-size: 7.5pt; color: #555555; line-height: 1.4;">
+            Dokumen ini telah ditandatangani secara elektronik menggunakan QR Code oleh Sistem TPQ Smart.<br>
+            Keabsahan dokumen dapat diverifikasi dengan memindai QR Code pada bagian tanda tangan.
         </div>
     <?php endif; ?>
 

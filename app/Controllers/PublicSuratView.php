@@ -139,6 +139,9 @@ class PublicSuratView extends BaseController
         $viewData                 = $sk->prepareSuratViewData($surat, $penerima, $template);
         $viewData['lampiranList'] = $lampiranList;
         $viewData['isPdf']        = true;
+        if (!empty($viewData['hasQrSignature'])) {
+            $mpdf->SetHTMLFooter($sk->buildQrFooterHtml());
+        }
 
         $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
         $mpdf->WriteHTML($html);

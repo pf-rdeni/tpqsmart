@@ -819,6 +819,9 @@ class SuratKeluar extends BaseController
 
                 $viewData = $this->prepareSuratViewData($surat, $p, $template);
                 $viewData['isPdf'] = true;
+                if ($idx === 0 && !empty($viewData['hasQrSignature'])) {
+                    $mpdf->SetHTMLFooter($this->buildQrFooterHtml());
+                }
                 $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
                 $mpdf->WriteHTML($html);
                 $this->appendLampiranToMpdf($mpdf, $lampiranList, $template);
@@ -917,6 +920,9 @@ class SuratKeluar extends BaseController
 
             $viewData = $this->prepareSuratViewData($surat, $p, $template);
             $viewData['isPdf'] = true;
+            if (!empty($viewData['hasQrSignature'])) {
+                $mpdf->SetHTMLFooter($this->buildQrFooterHtml());
+            }
             $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
             $mpdf->WriteHTML($html);
             $this->appendLampiranToMpdf($mpdf, $lampiranList, $template);
@@ -1863,6 +1869,17 @@ class SuratKeluar extends BaseController
 
         $renderedIsiSurat = str_replace(array_keys($placeholders), array_values($placeholders), $isiSurat);
 
+        $hasQrSignature = false;
+        foreach ($renderedSigners as $rs) {
+            if (($rs['mode'] ?? '') === 'QR') {
+                $hasQrSignature = true;
+                break;
+            }
+        }
+        if (!$hasQrSignature && (($surat['ModeTtd1'] ?? '') === 'QR' || ($surat['ModeTtd2'] ?? '') === 'QR')) {
+            $hasQrSignature = true;
+        }
+
         return [
             'surat'            => $surat,
             'penerima'         => $penerima,
@@ -1876,9 +1893,21 @@ class SuratKeluar extends BaseController
             'ttdConfig'        => $ttdConfig,
             'renderedSigners'  => $renderedSigners,
             'renderedIsiSurat' => $renderedIsiSurat,
+            'hasQrSignature'   => $hasQrSignature,
             'watermarkText'    => $this->resolveWatermarkText($surat['Status'] ?? 'Final'),
             'isPdf'            => false,
         ];
+    }
+
+    /**
+     * Footer resmi gaya ringkas SRIKANDI / BSrE untuk surat bertanda tangan QR
+     */
+    public function buildQrFooterHtml(): string
+    {
+        return '<div style="border-top: 0.5pt solid #cbd5e1; padding-top: 4pt; font-family: Arial, sans-serif; font-size: 7.5pt; color: #555555; line-height: 1.35;">'
+            . 'Dokumen ini telah ditandatangani secara elektronik menggunakan QR Code oleh Sistem TPQ Smart.<br>'
+            . 'Keabsahan dokumen dapat diverifikasi dengan memindai QR Code pada bagian tanda tangan.'
+            . '</div>';
     }
 
     /**
