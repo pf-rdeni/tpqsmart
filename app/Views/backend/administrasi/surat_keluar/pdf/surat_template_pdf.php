@@ -28,6 +28,68 @@
         $marginRightMm  = !empty($template['MarginKanan']) ? (float)$template['MarginKanan'] : 15;
     ?>
     <style>
+        <?php if (empty($isPdf)): ?>
+        @font-face {
+            font-family: 'Times New Roman';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed.ttf') ?>') format('truetype');
+            font-weight: normal; font-style: normal;
+        }
+        @font-face {
+            font-family: 'Times New Roman';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed-Bold.ttf') ?>') format('truetype');
+            font-weight: bold; font-style: normal;
+        }
+        @font-face {
+            font-family: 'Times New Roman';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed-Italic.ttf') ?>') format('truetype');
+            font-weight: normal; font-style: italic;
+        }
+        @font-face {
+            font-family: 'Times New Roman';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed-BoldItalic.ttf') ?>') format('truetype');
+            font-weight: bold; font-style: italic;
+        }
+        @font-face {
+            font-family: 'Arial';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSans.ttf') ?>') format('truetype');
+            font-weight: normal; font-style: normal;
+        }
+        @font-face {
+            font-family: 'Arial';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSans-Bold.ttf') ?>') format('truetype');
+            font-weight: bold; font-style: normal;
+        }
+        @font-face {
+            font-family: 'Arial';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSans-Oblique.ttf') ?>') format('truetype');
+            font-weight: normal; font-style: italic;
+        }
+        @font-face {
+            font-family: 'Arial';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSans-BoldOblique.ttf') ?>') format('truetype');
+            font-weight: bold; font-style: italic;
+        }
+        @font-face {
+            font-family: 'Calibri';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed.ttf') ?>') format('truetype');
+            font-weight: normal; font-style: normal;
+        }
+        @font-face {
+            font-family: 'Calibri';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed-Bold.ttf') ?>') format('truetype');
+            font-weight: bold; font-style: normal;
+        }
+        @font-face {
+            font-family: 'Calibri';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed-Oblique.ttf') ?>') format('truetype');
+            font-weight: normal; font-style: italic;
+        }
+        @font-face {
+            font-family: 'Calibri';
+            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed-BoldOblique.ttf') ?>') format('truetype');
+            font-weight: bold; font-style: italic;
+        }
+        <?php endif; ?>
         @page {
             size: <?= $paperWidthMm ?>mm <?= $paperHeightMm ?>mm;
             margin-top: <?= $marginTopMm ?>mm;
@@ -132,8 +194,17 @@
             height: auto;
         }
 
+        <?php
+        $rawFontFamily = trim((string) ($template['FontFamily'] ?? 'Times New Roman'));
+        if (!empty($isPdf)) {
+            $fontKey = strtolower($rawFontFamily);
+            $cssFontFamily = $fontKey === 'arial' ? 'dejavusans' : ($fontKey === 'calibri' ? 'dejavusanscondensed' : 'dejavuserifcondensed');
+        } else {
+            $cssFontFamily = "'" . esc($rawFontFamily) . "', serif";
+        }
+        ?>
         body {
-            font-family: <?= !empty($template['FontFamily']) ? esc($template['FontFamily']) : 'Times New Roman' ?>, serif;
+            font-family: <?= $cssFontFamily ?>;
             font-size: <?= !empty($template['FontSize']) ? (int)$template['FontSize'] : 12 ?>pt;
             color: #000;
             line-height: 1.5;

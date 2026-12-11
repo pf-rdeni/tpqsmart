@@ -808,10 +808,14 @@ class SuratKeluar extends BaseController
         $marginLeft   = (isset($surat['MarginKiri']) && $surat['MarginKiri'] !== '' && $surat['MarginKiri'] !== null) ? (float)$surat['MarginKiri'] : (!empty($template['MarginKiri']) ? (float)$template['MarginKiri'] : 25);
         $marginRight  = (isset($surat['MarginKanan']) && $surat['MarginKanan'] !== '' && $surat['MarginKanan'] !== null) ? (float)$surat['MarginKanan'] : (!empty($template['MarginKanan']) ? (float)$template['MarginKanan'] : 15);
 
+        $fontFamily   = !empty($surat['FontFamily']) ? $surat['FontFamily'] : ($template['FontFamily'] ?? 'Times New Roman');
+        $defaultFont  = $this->resolveMpdfDefaultFont($fontFamily);
+
         try {
             $mpdf = new Mpdf([
                 'format'        => $mpdfFormat,
                 'orientation'   => $orientasi,
+                'default_font'  => $defaultFont,
                 'margin_top'    => $marginTop,
                 'margin_bottom' => $marginBottom,
                 'margin_left'   => $marginLeft,
@@ -908,6 +912,9 @@ class SuratKeluar extends BaseController
         $marginLeft   = (isset($surat['MarginKiri']) && $surat['MarginKiri'] !== '' && $surat['MarginKiri'] !== null) ? (float)$surat['MarginKiri'] : (!empty($template['MarginKiri']) ? (float)$template['MarginKiri'] : 25);
         $marginRight  = (isset($surat['MarginKanan']) && $surat['MarginKanan'] !== '' && $surat['MarginKanan'] !== null) ? (float)$surat['MarginKanan'] : (!empty($template['MarginKanan']) ? (float)$template['MarginKanan'] : 15);
 
+        $fontFamily   = !empty($surat['FontFamily']) ? $surat['FontFamily'] : ($template['FontFamily'] ?? 'Times New Roman');
+        $defaultFont  = $this->resolveMpdfDefaultFont($fontFamily);
+
         $zipFile = tempnam(sys_get_temp_dir(), 'zip_surat_');
         $zip     = new ZipArchive();
 
@@ -921,6 +928,7 @@ class SuratKeluar extends BaseController
             $mpdf = new Mpdf([
                 'format'        => $mpdfFormat,
                 'orientation'   => $orientasi,
+                'default_font'  => $defaultFont,
                 'margin_top'    => $marginTop,
                 'margin_bottom' => $marginBottom,
                 'margin_left'   => $marginLeft,
@@ -1968,6 +1976,21 @@ class SuratKeluar extends BaseController
         }
 
         return $guruList;
+    }
+
+    /**
+     * Resolve nama font internal mPDF agar metrik identik dengan @font-face di browser
+     */
+    public function resolveMpdfDefaultFont(?string $fontFamily): string
+    {
+        $key = strtolower(trim((string) $fontFamily));
+        if ($key === 'arial') {
+            return 'dejavusans';
+        }
+        if ($key === 'calibri') {
+            return 'dejavusanscondensed';
+        }
+        return 'dejavuserifcondensed';
     }
 
     /**

@@ -127,10 +127,13 @@ class PublicSuratView extends BaseController
         $mKiri     = (isset($surat['MarginKiri']) && $surat['MarginKiri'] !== '' && $surat['MarginKiri'] !== null) ? (float) $surat['MarginKiri'] : (!empty($template['MarginKiri']) ? (float) $template['MarginKiri'] : 25);
         $mKanan    = (isset($surat['MarginKanan']) && $surat['MarginKanan'] !== '' && $surat['MarginKanan'] !== null) ? (float) $surat['MarginKanan'] : (!empty($template['MarginKanan']) ? (float) $template['MarginKanan'] : 15);
 
+        $fontFamily = !empty($surat['FontFamily']) ? $surat['FontFamily'] : ($template['FontFamily'] ?? 'Times New Roman');
+
         $mpdf = new Mpdf([
             'mode'          => 'utf-8',
             'format'        => $sk->resolveMpdfPaperFormat($ukuran),
             'orientation'   => $orientasi,
+            'default_font'  => $sk->resolveMpdfDefaultFont($fontFamily),
             'margin_top'    => $mAtas,
             'margin_bottom' => $mBawah,
             'margin_left'   => $mKiri,
@@ -156,5 +159,42 @@ class PublicSuratView extends BaseController
             ->setHeader('Content-Type', 'application/pdf')
             ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
             ->setBody($mpdf->Output($filename, 'S'));
+    }
+
+    /**
+     * Serve file font TTF langsung dari vendor/mpdf/mpdf/ttfonts tanpa duplikasi di public/
+     */
+    public function font(string $filename = '')
+    {
+        $allowed = [
+            'DejaVuSerifCondensed.ttf',
+            'DejaVuSerifCondensed-Bold.ttf',
+            'DejaVuSerifCondensed-Italic.ttf',
+            'DejaVuSerifCondensed-BoldItalic.ttf',
+            'DejaVuSans.ttf',
+            'DejaVuSans-Bold.ttf',
+            'DejaVuSans-Oblique.ttf',
+            'DejaVuSans-BoldOblique.ttf',
+            'DejaVuSansCondensed.ttf',
+            'DejaVuSansCondensed-Bold.ttf',
+            'DejaVuSansCondensed-Oblique.ttf',
+            'DejaVuSansCondensed-BoldOblique.ttf',
+        ];
+
+        $cleanName = basename($filename);
+        if (!in_array($cleanName, $allowed, true)) {
+            return $this->response->setStatusCode(404);
+        }
+
+        $path = ROOTPATH . 'vendor/mpdf/mpdf/ttfonts/' . $cleanName;
+        if (!is_file($path)) {
+            return $this->response->setStatusCode(404);
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', 'font/ttf')
+            ->setHeader('Cache-Control', 'public, max-age=31536000')
+            ->setHeader('Access-Control-Allow-Origin', '*')
+            ->setBody(file_get_contents($path));
     }
 }

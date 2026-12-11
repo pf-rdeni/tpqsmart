@@ -1210,6 +1210,7 @@ $routes->get('surat/review/(:alphanum)/pdf', 'PublicSuratReview::downloadPdf/$1'
 // Public Penerima Surat (Tanpa Login, Token-Based Per Individu)
 $routes->get('surat/lihat/(:alphanum)', 'PublicSuratView::index/$1');
 $routes->get('surat/lihat/(:alphanum)/pdf', 'PublicSuratView::downloadPdf/$1');
+$routes->get('assets/fonts/surat/(:segment)', 'PublicSuratView::font/$1');
 
 $routes->get('logout', 'Dashboard::logout');
 

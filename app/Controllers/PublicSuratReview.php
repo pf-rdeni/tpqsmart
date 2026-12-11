@@ -202,10 +202,13 @@ class PublicSuratReview extends BaseController
         $mKiri     = (isset($surat['MarginKiri']) && $surat['MarginKiri'] !== '' && $surat['MarginKiri'] !== null) ? (float) $surat['MarginKiri'] : (!empty($template['MarginKiri']) ? (float) $template['MarginKiri'] : 25);
         $mKanan    = (isset($surat['MarginKanan']) && $surat['MarginKanan'] !== '' && $surat['MarginKanan'] !== null) ? (float) $surat['MarginKanan'] : (!empty($template['MarginKanan']) ? (float) $template['MarginKanan'] : 15);
 
+        $fontFamily = !empty($surat['FontFamily']) ? $surat['FontFamily'] : ($template['FontFamily'] ?? 'Times New Roman');
+
         $mpdf = new Mpdf([
             'mode'          => 'utf-8',
             'format'        => $sk->resolveMpdfPaperFormat($ukuran),
             'orientation'   => $orientasi,
+            'default_font'  => $sk->resolveMpdfDefaultFont($fontFamily),
             'margin_top'    => $mAtas,
             'margin_bottom' => $mBawah,
             'margin_left'   => $mKiri,
