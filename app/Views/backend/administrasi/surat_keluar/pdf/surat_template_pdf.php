@@ -452,8 +452,20 @@
 
     <!-- 5. KONTEN TENGAH SURAT (1 EDITOR) -->
     <?php if (!empty($template['ShowIsi']) || !isset($template['ShowIsi'])): ?>
+        <?php
+        $isiRender = str_replace('<!-- pagebreak -->', '<div style="page-break-before: always;"></div>', $renderedIsiSurat);
+        if (!empty($isPdf) && $isiRender !== '') {
+            $isiRender = preg_replace_callback('/font-family\s*:([^;"<>]+)/i', function ($m) {
+                $val = strtolower($m[1]);
+                if (strpos($val, 'arial') !== false || strpos($val, 'calibri') !== false || strpos($val, 'helvetica') !== false || strpos($val, 'sans-serif') !== false) {
+                    return 'font-family: freesans';
+                }
+                return 'font-family: freeserif';
+            }, $isiRender);
+        }
+        ?>
         <div class="isi-surat">
-            <?= str_replace('<!-- pagebreak -->', '<div style="page-break-before: always;"></div>', $renderedIsiSurat) ?>
+            <?= $isiRender ?>
         </div>
     <?php endif; ?>
 
