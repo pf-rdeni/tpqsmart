@@ -1984,13 +1984,10 @@ class SuratKeluar extends BaseController
     public function resolveMpdfDefaultFont(?string $fontFamily): string
     {
         $key = strtolower(trim((string) $fontFamily));
-        if ($key === 'arial') {
-            return 'dejavusans';
+        if (in_array($key, ['arial', 'calibri'], true)) {
+            return 'freesans';
         }
-        if ($key === 'calibri') {
-            return 'dejavusanscondensed';
-        }
-        return 'dejavuserifcondensed';
+        return 'freeserif';
     }
 
     /**

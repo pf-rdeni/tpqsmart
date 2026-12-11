@@ -167,6 +167,14 @@ class PublicSuratView extends BaseController
     public function font(string $filename = '')
     {
         $allowed = [
+            'FreeSerif.ttf',
+            'FreeSerifBold.ttf',
+            'FreeSerifItalic.ttf',
+            'FreeSerifBoldItalic.ttf',
+            'FreeSans.ttf',
+            'FreeSansBold.ttf',
+            'FreeSansOblique.ttf',
+            'FreeSansBoldOblique.ttf',
             'DejaVuSerifCondensed.ttf',
             'DejaVuSerifCondensed-Bold.ttf',
             'DejaVuSerifCondensed-Italic.ttf',

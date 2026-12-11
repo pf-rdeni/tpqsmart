@@ -31,62 +31,62 @@
         <?php if (empty($isPdf)): ?>
         @font-face {
             font-family: 'Times New Roman';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSerif.ttf') ?>') format('truetype');
             font-weight: normal; font-style: normal;
         }
         @font-face {
             font-family: 'Times New Roman';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed-Bold.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSerifBold.ttf') ?>') format('truetype');
             font-weight: bold; font-style: normal;
         }
         @font-face {
             font-family: 'Times New Roman';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed-Italic.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSerifItalic.ttf') ?>') format('truetype');
             font-weight: normal; font-style: italic;
         }
         @font-face {
             font-family: 'Times New Roman';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSerifCondensed-BoldItalic.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSerifBoldItalic.ttf') ?>') format('truetype');
             font-weight: bold; font-style: italic;
         }
         @font-face {
             font-family: 'Arial';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSans.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSans.ttf') ?>') format('truetype');
             font-weight: normal; font-style: normal;
         }
         @font-face {
             font-family: 'Arial';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSans-Bold.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSansBold.ttf') ?>') format('truetype');
             font-weight: bold; font-style: normal;
         }
         @font-face {
             font-family: 'Arial';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSans-Oblique.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSansOblique.ttf') ?>') format('truetype');
             font-weight: normal; font-style: italic;
         }
         @font-face {
             font-family: 'Arial';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSans-BoldOblique.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSansBoldOblique.ttf') ?>') format('truetype');
             font-weight: bold; font-style: italic;
         }
         @font-face {
             font-family: 'Calibri';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSans.ttf') ?>') format('truetype');
             font-weight: normal; font-style: normal;
         }
         @font-face {
             font-family: 'Calibri';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed-Bold.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSansBold.ttf') ?>') format('truetype');
             font-weight: bold; font-style: normal;
         }
         @font-face {
             font-family: 'Calibri';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed-Oblique.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSansOblique.ttf') ?>') format('truetype');
             font-weight: normal; font-style: italic;
         }
         @font-face {
             font-family: 'Calibri';
-            src: url('<?= base_url('assets/fonts/surat/DejaVuSansCondensed-BoldOblique.ttf') ?>') format('truetype');
+            src: url('<?= base_url('assets/fonts/surat/FreeSansBoldOblique.ttf') ?>') format('truetype');
             font-weight: bold; font-style: italic;
         }
         <?php endif; ?>
@@ -201,7 +201,7 @@
         $rawFontFamily = trim((string) ($template['FontFamily'] ?? 'Times New Roman'));
         if (!empty($isPdf)) {
             $fontKey = strtolower($rawFontFamily);
-            $cssFontFamily = $fontKey === 'arial' ? 'dejavusans' : ($fontKey === 'calibri' ? 'dejavusanscondensed' : 'dejavuserifcondensed');
+            $cssFontFamily = in_array($fontKey, ['arial', 'calibri'], true) ? 'freesans' : 'freeserif';
         } else {
             $cssFontFamily = "'" . esc($rawFontFamily) . "', serif";
         }
