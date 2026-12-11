@@ -97,6 +97,9 @@
             margin-left: <?= $marginLeftMm ?>mm;
             margin-right: <?= $marginRightMm ?>mm;
             margin-footer: 5mm;
+            <?php if (!empty($hasQrSignature) && !empty($isPdf)): ?>
+            footer: html_qrfooter;
+            <?php endif; ?>
         }
 
         @media screen {
@@ -282,12 +285,18 @@
         .isi-surat table {
             width: 100%;
             border-collapse: collapse;
-            margin: 10px 0;
+            margin: 6px 0;
         }
 
-        .isi-surat table, .isi-surat th, .isi-surat td {
+        .isi-surat th, .isi-surat td {
+            padding: 3px 6px;
+            vertical-align: top;
+        }
+
+        .isi-surat table[border="1"],
+        .isi-surat table[border="1"] th,
+        .isi-surat table[border="1"] td {
             border: 1px solid #444;
-            padding: 5px 8px;
         }
 
         .salam-penutup {
@@ -358,6 +367,14 @@
 </head>
 <body>
     <div class="page-sheet" id="mainPageSheet">
+    <?php if (!empty($hasQrSignature) && !empty($isPdf)): ?>
+        <htmlpagefooter name="qrfooter">
+            <div style="border-top: 0.5pt solid #cbd5e1; padding-top: 4pt; font-family: dejavusans, sans-serif; font-size: 7.5pt; color: #555555; line-height: 1.35;">
+                Dokumen ini telah ditandatangani secara elektronik menggunakan QR Code oleh Sistem TPQ Smart.<br>
+                Keabsahan dokumen dapat diverifikasi dengan memindai QR Code pada bagian tanda tangan.
+            </div>
+        </htmlpagefooter>
+    <?php endif; ?>
     <?php if (empty($isPdf)): ?>
         <div class="page-overflow-guide" id="mainPageOverflowGuide">
             <span>Batas Kertas <?= esc($rawKertas) ?> (<?= $paperHeightMm ?>mm) &bull; Konten di bawah garis ini pindah ke Halaman 2 PDF</span>
