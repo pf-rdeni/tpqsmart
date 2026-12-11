@@ -119,12 +119,13 @@ class PublicSuratView extends BaseController
         $lampiranList = $this->lampiranModel->getBySurat((int) $surat['Id']);
         $template     = !empty($surat['IdTemplate']) ? $this->templateModel->find($surat['IdTemplate']) : null;
 
-        $ukuran    = $template['UkuranKertas'] ?? 'A4';
-        $orientasi = ($template['Orientasi'] ?? 'Portrait') === 'Landscape' ? 'L' : 'P';
-        $mAtas     = !empty($template['MarginAtas']) ? (float) $template['MarginAtas'] : 20;
-        $mBawah    = !empty($template['MarginBawah']) ? (float) $template['MarginBawah'] : 20;
-        $mKiri     = !empty($template['MarginKiri']) ? (float) $template['MarginKiri'] : 25;
-        $mKanan    = !empty($template['MarginKanan']) ? (float) $template['MarginKanan'] : 15;
+        $ukuran    = !empty($surat['UkuranKertas']) ? $surat['UkuranKertas'] : ($template['UkuranKertas'] ?? 'A4');
+        $orientRaw = !empty($surat['Orientasi']) ? $surat['Orientasi'] : ($template['Orientasi'] ?? 'Portrait');
+        $orientasi = strtolower($orientRaw) === 'landscape' ? 'L' : 'P';
+        $mAtas     = (isset($surat['MarginAtas']) && $surat['MarginAtas'] !== '' && $surat['MarginAtas'] !== null) ? (float) $surat['MarginAtas'] : (!empty($template['MarginAtas']) ? (float) $template['MarginAtas'] : 20);
+        $mBawah    = (isset($surat['MarginBawah']) && $surat['MarginBawah'] !== '' && $surat['MarginBawah'] !== null) ? (float) $surat['MarginBawah'] : (!empty($template['MarginBawah']) ? (float) $template['MarginBawah'] : 20);
+        $mKiri     = (isset($surat['MarginKiri']) && $surat['MarginKiri'] !== '' && $surat['MarginKiri'] !== null) ? (float) $surat['MarginKiri'] : (!empty($template['MarginKiri']) ? (float) $template['MarginKiri'] : 25);
+        $mKanan    = (isset($surat['MarginKanan']) && $surat['MarginKanan'] !== '' && $surat['MarginKanan'] !== null) ? (float) $surat['MarginKanan'] : (!empty($template['MarginKanan']) ? (float) $template['MarginKanan'] : 15);
 
         $mpdf = new Mpdf([
             'mode'          => 'utf-8',
@@ -137,15 +138,15 @@ class PublicSuratView extends BaseController
             'margin_footer' => 5,
         ]);
 
-        $viewData                 = $sk->prepareSuratViewData($surat, $penerima, $template);
-        $viewData['lampiranList'] = $lampiranList;
-        $viewData['isPdf']        = true;
+        $viewData          = $sk->prepareSuratViewData($surat, $penerima, $template);
+        $viewData['isPdf'] = true;
         if (!empty($viewData['hasQrSignature'])) {
             $mpdf->SetHTMLFooter($sk->buildQrFooterHtml());
         }
 
         $html = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
         $mpdf->WriteHTML($html);
+        $sk->appendLampiranToMpdf($mpdf, $lampiranList, $viewData['template'] ?? ($template ?? []));
 
         $cleanNomor = preg_replace('/[^A-Za-z0-9\-]/', '-', $surat['NomorSurat'] ?: 'SURAT');
         $cleanNama  = preg_replace('/[^A-Za-z0-9]/', '', $penerima['NamaPenerima'] ?: 'DOKUMEN');

@@ -589,6 +589,14 @@ class SuratKeluar extends BaseController
             'IdKategori'       => $idKategori,
             'SumberKop'        => $sumberKopPost,
             'IdKopCustom'      => $idKopCustomPost,
+            'UkuranKertas'     => $this->request->getPost('UkuranKertas') ?: null,
+            'Orientasi'        => $this->request->getPost('Orientasi') ?: null,
+            'MarginAtas'       => $this->request->getPost('MarginAtas') !== '' ? $this->request->getPost('MarginAtas') : null,
+            'MarginBawah'      => $this->request->getPost('MarginBawah') !== '' ? $this->request->getPost('MarginBawah') : null,
+            'MarginKiri'       => $this->request->getPost('MarginKiri') !== '' ? $this->request->getPost('MarginKiri') : null,
+            'MarginKanan'      => $this->request->getPost('MarginKanan') !== '' ? $this->request->getPost('MarginKanan') : null,
+            'FontFamily'       => $this->request->getPost('FontFamily') ?: null,
+            'FontSize'         => $this->request->getPost('FontSize') !== '' ? $this->request->getPost('FontSize') : null,
             'JenisSurat'       => 'Keluar',
             'NomorSurat'       => $this->request->getPost('NomorSurat'),
             'UrutanNomor'      => $urutan,
@@ -789,15 +797,16 @@ class SuratKeluar extends BaseController
             ]];
         }
 
-        // Inisialisasi mPDF
-        $ukuranKertas = !empty($template['UkuranKertas']) ? $template['UkuranKertas'] : 'A4';
+        // Inisialisasi mPDF (utamakan override per surat, lalu fallback ke template)
+        $ukuranKertas = !empty($surat['UkuranKertas']) ? $surat['UkuranKertas'] : (!empty($template['UkuranKertas']) ? $template['UkuranKertas'] : 'A4');
         $mpdfFormat   = $this->resolveMpdfPaperFormat($ukuranKertas);
         $dompdfFormat = $this->resolveDompdfPaperFormat($ukuranKertas);
-        $orientasi    = !empty($template['Orientasi']) ? ($template['Orientasi'] === 'Landscape' ? 'L' : 'P') : 'P';
-        $marginTop    = !empty($template['MarginAtas']) ? (float)$template['MarginAtas'] : 20;
-        $marginBottom = !empty($template['MarginBawah']) ? (float)$template['MarginBawah'] : 20;
-        $marginLeft   = !empty($template['MarginKiri']) ? (float)$template['MarginKiri'] : 25;
-        $marginRight  = !empty($template['MarginKanan']) ? (float)$template['MarginKanan'] : 15;
+        $orientasiRaw = !empty($surat['Orientasi']) ? $surat['Orientasi'] : ($template['Orientasi'] ?? 'Portrait');
+        $orientasi    = strtolower($orientasiRaw) === 'landscape' ? 'L' : 'P';
+        $marginTop    = (isset($surat['MarginAtas']) && $surat['MarginAtas'] !== '' && $surat['MarginAtas'] !== null) ? (float)$surat['MarginAtas'] : (!empty($template['MarginAtas']) ? (float)$template['MarginAtas'] : 20);
+        $marginBottom = (isset($surat['MarginBawah']) && $surat['MarginBawah'] !== '' && $surat['MarginBawah'] !== null) ? (float)$surat['MarginBawah'] : (!empty($template['MarginBawah']) ? (float)$template['MarginBawah'] : 20);
+        $marginLeft   = (isset($surat['MarginKiri']) && $surat['MarginKiri'] !== '' && $surat['MarginKiri'] !== null) ? (float)$surat['MarginKiri'] : (!empty($template['MarginKiri']) ? (float)$template['MarginKiri'] : 25);
+        $marginRight  = (isset($surat['MarginKanan']) && $surat['MarginKanan'] !== '' && $surat['MarginKanan'] !== null) ? (float)$surat['MarginKanan'] : (!empty($template['MarginKanan']) ? (float)$template['MarginKanan'] : 15);
 
         try {
             $mpdf = new Mpdf([
@@ -890,13 +899,14 @@ class SuratKeluar extends BaseController
             ]];
         }
 
-        $ukuranKertas = !empty($template['UkuranKertas']) ? $template['UkuranKertas'] : 'A4';
+        $ukuranKertas = !empty($surat['UkuranKertas']) ? $surat['UkuranKertas'] : (!empty($template['UkuranKertas']) ? $template['UkuranKertas'] : 'A4');
         $mpdfFormat   = $this->resolveMpdfPaperFormat($ukuranKertas);
-        $orientasi    = !empty($template['Orientasi']) ? ($template['Orientasi'] === 'Landscape' ? 'L' : 'P') : 'P';
-        $marginTop    = !empty($template['MarginAtas']) ? (float)$template['MarginAtas'] : 20;
-        $marginBottom = !empty($template['MarginBawah']) ? (float)$template['MarginBawah'] : 20;
-        $marginLeft   = !empty($template['MarginKiri']) ? (float)$template['MarginKiri'] : 25;
-        $marginRight  = !empty($template['MarginKanan']) ? (float)$template['MarginKanan'] : 15;
+        $orientasiRaw = !empty($surat['Orientasi']) ? $surat['Orientasi'] : ($template['Orientasi'] ?? 'Portrait');
+        $orientasi    = strtolower($orientasiRaw) === 'landscape' ? 'L' : 'P';
+        $marginTop    = (isset($surat['MarginAtas']) && $surat['MarginAtas'] !== '' && $surat['MarginAtas'] !== null) ? (float)$surat['MarginAtas'] : (!empty($template['MarginAtas']) ? (float)$template['MarginAtas'] : 20);
+        $marginBottom = (isset($surat['MarginBawah']) && $surat['MarginBawah'] !== '' && $surat['MarginBawah'] !== null) ? (float)$surat['MarginBawah'] : (!empty($template['MarginBawah']) ? (float)$template['MarginBawah'] : 20);
+        $marginLeft   = (isset($surat['MarginKiri']) && $surat['MarginKiri'] !== '' && $surat['MarginKiri'] !== null) ? (float)$surat['MarginKiri'] : (!empty($template['MarginKiri']) ? (float)$template['MarginKiri'] : 25);
+        $marginRight  = (isset($surat['MarginKanan']) && $surat['MarginKanan'] !== '' && $surat['MarginKanan'] !== null) ? (float)$surat['MarginKanan'] : (!empty($template['MarginKanan']) ? (float)$template['MarginKanan'] : 15);
 
         $zipFile = tempnam(sys_get_temp_dir(), 'zip_surat_');
         $zip     = new ZipArchive();
@@ -1434,7 +1444,7 @@ class SuratKeluar extends BaseController
     /**
      * Gabungkan seluruh lampiran (Desain HTML, Gambar, & PDF eksternal) ke instance mPDF
      */
-    private function appendLampiranToMpdf(Mpdf $mpdf, array $lampiranList, array $template): void
+    public function appendLampiranToMpdf(Mpdf $mpdf, array $lampiranList, array $template): void
     {
         if (empty($lampiranList)) {
             return;

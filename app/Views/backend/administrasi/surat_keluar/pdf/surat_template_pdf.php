@@ -77,6 +77,27 @@
                 width: <?= max($paperWidthMm, $paperHeightMm) ?>mm;
                 min-height: <?= min($paperWidthMm, $paperHeightMm) ?>mm;
             }
+            .page-overflow-guide {
+                display: none;
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: <?= $paperHeightMm ?>mm;
+                border-top: 1.5pt dashed #dc3545;
+                z-index: 98;
+                pointer-events: none;
+            }
+            .page-overflow-guide span {
+                position: absolute;
+                right: 6px;
+                top: -16px;
+                background: #dc3545;
+                color: #fff;
+                font-family: Arial, sans-serif;
+                font-size: 7.5pt;
+                padding: 1px 6px;
+                border-radius: 3px;
+            }
         }
         .lampiran-header {
             font-weight: bold;
@@ -265,7 +286,12 @@
     </style>
 </head>
 <body>
-    <div class="page-sheet">
+    <div class="page-sheet" id="mainPageSheet">
+    <?php if (empty($isPdf)): ?>
+        <div class="page-overflow-guide" id="mainPageOverflowGuide">
+            <span>Batas Kertas <?= esc($rawKertas) ?> (<?= $paperHeightMm ?>mm) &bull; Konten di bawah garis ini pindah ke Halaman 2 PDF</span>
+        </div>
+    <?php endif; ?>
     <?php if (!empty($watermarkText) && empty($isPdf)): ?>
         <div class="watermark-overlay"><?= esc($watermarkText) ?></div>
     <?php endif; ?>
@@ -666,5 +692,19 @@
             </div>
         <?php endforeach; ?>
     <?php endif; ?>
+<?php if (empty($isPdf)): ?>
+<script>
+(function() {
+    var sheet = document.getElementById('mainPageSheet');
+    var guide = document.getElementById('mainPageOverflowGuide');
+    if (sheet && guide) {
+        var limitPx = Math.round((<?= (float) $paperHeightMm ?> * 96) / 25.4);
+        if (sheet.scrollHeight > limitPx + 4) {
+            guide.style.display = 'block';
+        }
+    }
+})();
+</script>
+<?php endif; ?>
 </body>
 </html>
