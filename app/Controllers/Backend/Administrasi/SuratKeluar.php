@@ -807,6 +807,7 @@ class SuratKeluar extends BaseController
                 'margin_bottom' => $marginBottom,
                 'margin_left'   => $marginLeft,
                 'margin_right'  => $marginRight,
+                'margin_footer' => 5,
                 'tempDir'       => sys_get_temp_dir(),
             ]);
             $this->applyMpdfWatermark($mpdf, $surat['Status'] ?? 'Final');
@@ -914,6 +915,7 @@ class SuratKeluar extends BaseController
                 'margin_bottom' => $marginBottom,
                 'margin_left'   => $marginLeft,
                 'margin_right'  => $marginRight,
+                'margin_footer' => 5,
                 'tempDir'       => sys_get_temp_dir(),
             ]);
             $this->applyMpdfWatermark($mpdf, $surat['Status'] ?? 'Final');

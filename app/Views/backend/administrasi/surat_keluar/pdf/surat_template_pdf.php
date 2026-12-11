@@ -34,6 +34,7 @@
             margin-bottom: <?= $marginBottomMm ?>mm;
             margin-left: <?= $marginLeftMm ?>mm;
             margin-right: <?= $marginRightMm ?>mm;
+            margin-footer: 5mm;
         }
 
         @media screen {
@@ -121,7 +122,7 @@
 
         .header-kop {
             text-align: center;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
             width: 100%;
         }
 
@@ -162,7 +163,7 @@
         .meta-surat-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
             font-size: inherit;
         }
 
@@ -172,14 +173,14 @@
         }
 
         .tujuan-section {
-            margin-bottom: 15px;
+            margin-bottom: 10px;
             line-height: 1.4;
         }
 
         .isi-surat {
             text-align: justify;
-            margin-bottom: 15px;
-            line-height: 1.5;
+            margin-bottom: 10px;
+            line-height: 1.45;
         }
 
         .isi-surat p {
@@ -205,7 +206,7 @@
 
         .ttd-section {
             width: 100%;
-            margin-top: 20px;
+            margin-top: 12px;
             page-break-inside: avoid;
         }
 

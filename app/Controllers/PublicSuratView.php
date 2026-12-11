@@ -121,10 +121,10 @@ class PublicSuratView extends BaseController
 
         $ukuran    = $template['UkuranKertas'] ?? 'A4';
         $orientasi = ($template['Orientasi'] ?? 'Portrait') === 'Landscape' ? 'L' : 'P';
-        $mAtas     = $template['MarginAtas'] ?? 20;
-        $mBawah    = $template['MarginBawah'] ?? 20;
-        $mKiri     = $template['MarginKiri'] ?? 20;
-        $mKanan    = $template['MarginKanan'] ?? 20;
+        $mAtas     = !empty($template['MarginAtas']) ? (float) $template['MarginAtas'] : 20;
+        $mBawah    = !empty($template['MarginBawah']) ? (float) $template['MarginBawah'] : 20;
+        $mKiri     = !empty($template['MarginKiri']) ? (float) $template['MarginKiri'] : 25;
+        $mKanan    = !empty($template['MarginKanan']) ? (float) $template['MarginKanan'] : 15;
 
         $mpdf = new Mpdf([
             'mode'          => 'utf-8',
@@ -134,6 +134,7 @@ class PublicSuratView extends BaseController
             'margin_bottom' => $mBawah,
             'margin_left'   => $mKiri,
             'margin_right'  => $mKanan,
+            'margin_footer' => 5,
         ]);
 
         $viewData                 = $sk->prepareSuratViewData($surat, $penerima, $template);
