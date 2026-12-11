@@ -32,15 +32,21 @@
             width: 100%;
             overflow-x: auto;
             overflow-y: hidden;
-            display: flex;
-            justify-content: center;
+            -webkit-overflow-scrolling: touch;
+        }
+        #previewSizeBox {
+            margin: 0 auto;
+            overflow: hidden;
+        }
+        #previewZoomStage {
+            transform-origin: top left;
         }
         #suratPreviewFrame {
             border: none;
             background: transparent;
-            width: 820px;
-            min-height: 900px;
-            transform-origin: top center;
+            width: 840px;
+            min-height: 950px;
+            display: block;
         }
     </style>
 </head>
@@ -87,12 +93,16 @@
                 <small class="text-dark font-weight-bold"><i class="fas fa-file-alt mr-1"></i> Dokumen Surat</small>
                 <div class="btn-group btn-group-sm">
                     <button type="button" class="btn btn-light" id="btnZoomOut"><i class="fas fa-search-minus"></i></button>
-                    <button type="button" class="btn btn-light" id="btnZoomFit">Fit</button>
+                    <button type="button" class="btn btn-light" id="btnZoomFit">Fit <span id="zoomPctLabel" class="text-muted"></span></button>
                     <button type="button" class="btn btn-light" id="btnZoomIn"><i class="fas fa-search-plus"></i></button>
                 </div>
             </div>
             <div class="preview-iframe-wrap" id="previewIframeWrap">
-                <iframe id="suratPreviewFrame" srcdoc="<?= esc($previewHtml) ?>"></iframe>
+                <div id="previewSizeBox">
+                    <div id="previewZoomStage">
+                        <iframe id="suratPreviewFrame" srcdoc="<?= esc($previewHtml) ?>"></iframe>
+                    </div>
+                </div>
             </div>
         </div>
     <?php endif; ?>
@@ -102,35 +112,53 @@
 <script>
 (function() {
     let currentScale = 1;
+    let naturalWidth = 840;
+    let naturalHeight = 1150;
     const frame = document.getElementById('suratPreviewFrame');
     const wrap = document.getElementById('previewIframeWrap');
+    const sizeBox = document.getElementById('previewSizeBox');
+    const stage = document.getElementById('previewZoomStage');
+    const pctLabel = document.getElementById('zoomPctLabel');
 
-    function applyZoom(scale) {
-        currentScale = Math.max(0.35, Math.min(1.2, scale));
-        if (!frame) return;
-        frame.style.transform = 'scale(' + currentScale + ')';
+    function measureFrame() {
         try {
             const doc = frame.contentDocument || frame.contentWindow.document;
             if (doc && doc.body) {
-                const h = Math.max(doc.body.scrollHeight, 950);
-                frame.style.height = h + 'px';
-                wrap.style.height = Math.ceil(h * currentScale) + 20 + 'px';
+                naturalWidth = Math.max(doc.documentElement.scrollWidth || 0, doc.body.scrollWidth || 0, 840);
+                naturalHeight = Math.max(doc.documentElement.scrollHeight || 0, doc.body.scrollHeight || 0, 1000);
+                frame.style.width = naturalWidth + 'px';
+                frame.style.height = naturalHeight + 'px';
+                stage.style.width = naturalWidth + 'px';
+                stage.style.height = naturalHeight + 'px';
             }
         } catch (err) {}
     }
 
+    function applyZoom(scale) {
+        currentScale = Math.max(0.3, Math.min(1.5, scale));
+        if (!frame || !stage || !sizeBox) return;
+        measureFrame();
+        stage.style.transform = 'scale(' + currentScale + ')';
+        sizeBox.style.width = Math.round(naturalWidth * currentScale) + 'px';
+        sizeBox.style.height = Math.round(naturalHeight * currentScale) + 'px';
+        if (pctLabel) {
+            pctLabel.textContent = '(' + Math.round(currentScale * 100) + '%)';
+        }
+    }
+
     function fitToWidth() {
         if (!wrap) return;
-        const avail = wrap.clientWidth - 8;
-        applyZoom(avail < 820 ? (avail / 820) : 1);
+        measureFrame();
+        const avail = Math.max(wrap.clientWidth - 4, 240);
+        applyZoom(avail < naturalWidth ? (avail / naturalWidth) : 1);
     }
 
     if (frame) {
-        frame.addEventListener('load', () => setTimeout(fitToWidth, 150));
+        frame.addEventListener('load', () => setTimeout(fitToWidth, 200));
         window.addEventListener('resize', fitToWidth);
     }
-    document.getElementById('btnZoomOut').addEventListener('click', () => applyZoom(currentScale - 0.1));
-    document.getElementById('btnZoomIn').addEventListener('click', () => applyZoom(currentScale + 0.1));
+    document.getElementById('btnZoomOut').addEventListener('click', () => applyZoom(currentScale - 0.12));
+    document.getElementById('btnZoomIn').addEventListener('click', () => applyZoom(currentScale + 0.12));
     document.getElementById('btnZoomFit').addEventListener('click', fitToWidth);
 })();
 </script>
