@@ -148,20 +148,9 @@
                 left: 0;
                 right: 0;
                 top: <?= $paperHeightMm ?>mm;
-                border-top: 1.5pt dashed #dc3545;
+                border-top: 1px dashed #dc3545;
                 z-index: 98;
                 pointer-events: none;
-            }
-            .page-overflow-guide span {
-                position: absolute;
-                right: 6px;
-                top: -16px;
-                background: #dc3545;
-                color: #fff;
-                font-family: Arial, sans-serif;
-                font-size: 7.5pt;
-                padding: 1px 6px;
-                border-radius: 3px;
             }
         }
         .lampiran-header {
@@ -376,9 +365,7 @@
         </htmlpagefooter>
     <?php endif; ?>
     <?php if (empty($isPdf)): ?>
-        <div class="page-overflow-guide" id="mainPageOverflowGuide">
-            <span>Batas Kertas <?= esc($rawKertas) ?> (<?= $paperHeightMm ?>mm) &bull; Konten di bawah garis ini pindah ke Halaman 2 PDF</span>
-        </div>
+        <div class="page-overflow-guide" id="mainPageOverflowGuide"></div>
     <?php endif; ?>
     <?php if (!empty($watermarkText) && empty($isPdf)): ?>
         <div class="watermark-overlay"><?= esc($watermarkText) ?></div>
