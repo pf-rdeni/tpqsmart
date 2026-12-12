@@ -42,6 +42,8 @@
                             <option value="">-- Semua Status --</option>
                             <option value="Final" <?= (request()->getGet('status') == 'Final') ? 'selected' : '' ?>>Final</option>
                             <option value="Draft" <?= (request()->getGet('status') == 'Draft') ? 'selected' : '' ?>>Draft</option>
+                            <option value="Dibatalkan" <?= (request()->getGet('status') == 'Dibatalkan') ? 'selected' : '' ?>>Dibatalkan</option>
+                            <option value="Diarsipkan" <?= (request()->getGet('status') == 'Diarsipkan') ? 'selected' : '' ?>>Diarsipkan</option>
                         </select>
 
                         <button type="submit" class="btn btn-outline-secondary btn-sm mr-2">
@@ -53,22 +55,62 @@
                     </form>
                 </div>
 
+                <?php
+                $suratAktif = array_values(array_filter($suratList, fn($item) => ($item['Status'] ?? '') !== 'Diarsipkan'));
+                $suratArsip = array_values(array_filter($suratList, fn($item) => ($item['Status'] ?? '') === 'Diarsipkan'));
+                $isArsipTabDefault = (request()->getGet('status') === 'Diarsipkan');
+                $tabDatasets = [
+                    [
+                        'tableId'  => 'tableSuratKeluar',
+                        'paneId'   => 'paneSuratAktif',
+                        'title'    => 'Surat Aktif',
+                        'icon'     => 'fas fa-envelope-open-text',
+                        'badgeCls' => 'badge-primary',
+                        'rows'     => $suratAktif,
+                        'active'   => !$isArsipTabDefault,
+                    ],
+                    [
+                        'tableId'  => 'tableSuratArsip',
+                        'paneId'   => 'paneSuratArsip',
+                        'title'    => 'Arsip Surat',
+                        'icon'     => 'fas fa-archive',
+                        'badgeCls' => 'badge-secondary',
+                        'rows'     => $suratArsip,
+                        'active'   => $isArsipTabDefault,
+                    ],
+                ];
+                ?>
+
                 <div class="card-body">
-                    <table class="table table-bordered table-striped table-hover" id="tableSuratKeluar">
-                        <thead class="thead-light">
-                            <tr>
-                                <th style="width: 40px;" class="text-center">No</th>
-                                <th style="width: 90px;" class="text-center">Aksi</th>
-                                <th>Nomor Surat</th>
-                                <th style="width: 90px;">Tanggal</th>
-                                <th>Perihal / Hal</th>
-                                <th>Tujuan / Penerima</th>
-                                <th>Kategori</th>
-                                <th style="width: 80px;" class="text-center">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php $no = 1; foreach ($suratList as $s): ?>
+                    <ul class="nav nav-tabs mb-3" id="suratKeluarTabs" role="tablist">
+                        <?php foreach ($tabDatasets as $tab): ?>
+                            <li class="nav-item">
+                                <a class="nav-link <?= $tab['active'] ? 'active' : '' ?>" id="<?= $tab['paneId'] ?>-tab" data-toggle="tab" href="#<?= $tab['paneId'] ?>" role="tab">
+                                    <i class="<?= $tab['icon'] ?> mr-1"></i> <?= $tab['title'] ?>
+                                    <span class="badge <?= $tab['badgeCls'] ?> ml-1"><?= count($tab['rows']) ?></span>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+
+                    <div class="tab-content" id="suratKeluarTabContent">
+                        <?php foreach ($tabDatasets as $tab): ?>
+                            <div class="tab-pane fade <?= $tab['active'] ? 'show active' : '' ?>" id="<?= $tab['paneId'] ?>" role="tabpanel">
+                                <table class="table table-bordered table-striped table-hover w-100" id="<?= $tab['tableId'] ?>">
+                                    <thead class="thead-light">
+                                        <tr>
+                                            <th style="width: 40px;" class="text-center">No</th>
+                                            <th style="width: 90px;" class="text-center">Aksi</th>
+                                            <th>Nomor Surat</th>
+                                            <th style="width: 90px;">Tanggal</th>
+                                            <th>Perihal / Hal</th>
+                                            <th>Tujuan / Penerima</th>
+                                            <th>Kategori</th>
+                                            <th style="width: 80px;" class="text-center">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php $no = 1; foreach ($tab['rows'] as $s): ?>
                                 <tr>
                                     <td class="text-center"><?= $no++ ?></td>
                                     <td class="text-center">
@@ -144,6 +186,11 @@
                                                         <i class="fas fa-ban mr-2"></i> Tarik / Batalkan
                                                     </a>
                                                 <?php endif; ?>
+                                                <?php if ($s['Status'] !== 'Diarsipkan'): ?>
+                                                    <a class="dropdown-item text-dark btn-ubah-status" href="javascript:void(0)" data-id="<?= $s['Id'] ?>" data-status="Diarsipkan" data-nomor="<?= esc($s['NomorSurat']) ?>">
+                                                        <i class="fas fa-archive mr-2 text-secondary"></i> Arsipkan
+                                                    </a>
+                                                <?php endif; ?>
 
                                                 <div class="dropdown-divider"></div>
 
@@ -200,6 +247,10 @@
                                                 <button type="button" class="btn btn-xs btn-warning dropdown-toggle" data-toggle="dropdown" title="Klik untuk ubah status">
                                                     <i class="fas fa-edit"></i> Draft
                                                 </button>
+                                            <?php elseif ($s['Status'] === 'Diarsipkan'): ?>
+                                                <button type="button" class="btn btn-xs btn-secondary dropdown-toggle" data-toggle="dropdown" title="Klik untuk ubah status">
+                                                    <i class="fas fa-archive"></i> Diarsipkan
+                                                </button>
                                             <?php else: ?>
                                                 <button type="button" class="btn btn-xs btn-danger dropdown-toggle" data-toggle="dropdown" title="Klik untuk ubah status">
                                                     <i class="fas fa-ban"></i> <?= esc($s['Status']) ?>
@@ -214,6 +265,9 @@
                                                 </a>
                                                 <a class="dropdown-item btn-ubah-status <?= $s['Status'] === 'Dibatalkan' ? 'active' : '' ?>" href="javascript:void(0)" data-id="<?= $s['Id'] ?>" data-status="Dibatalkan" data-nomor="<?= esc($s['NomorSurat']) ?>">
                                                     <i class="fas fa-ban text-danger mr-2"></i> Tarik / Batalkan
+                                                </a>
+                                                <a class="dropdown-item btn-ubah-status <?= $s['Status'] === 'Diarsipkan' ? 'active' : '' ?>" href="javascript:void(0)" data-id="<?= $s['Id'] ?>" data-status="Diarsipkan" data-nomor="<?= esc($s['NomorSurat']) ?>">
+                                                    <i class="fas fa-archive text-secondary mr-2"></i> Arsipkan
                                                 </a>
                                             </div>
                                         </div>
@@ -272,7 +326,10 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
         </div>
     </div>
 
@@ -390,12 +447,16 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     if ($.fn.DataTable) {
-        $('#tableSuratKeluar').DataTable({
+        $('#tableSuratKeluar, #tableSuratArsip').DataTable({
             responsive: true,
             language: { url: '//cdn.datatables.net/plug-ins/1.11.5/i18n/id.json' },
             columnDefs: [
                 { targets: [0, 1], orderable: false }
             ]
+        });
+
+        $('a[data-toggle="tab"]').on('shown.bs.tab', function() {
+            $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust().responsive.recalc();
         });
     }
 
@@ -434,7 +495,8 @@ document.addEventListener('DOMContentLoaded', function() {
         let labelMap = {
             'Final': 'Final (tanpa watermark)',
             'Draft': 'Draft (watermark DRAFT)',
-            'Dibatalkan': 'Dibatalkan / Ditarik (watermark DIBATALKAN)'
+            'Dibatalkan': 'Dibatalkan / Ditarik (watermark DIBATALKAN)',
+            'Diarsipkan': 'Diarsipkan (tidak dapat dilihat secara publik)'
         };
 
         Swal.fire({

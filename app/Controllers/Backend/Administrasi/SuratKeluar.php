@@ -1085,7 +1085,7 @@ class SuratKeluar extends BaseController
         }
 
         $newStatus = $this->request->getPost('status');
-        if (!in_array($newStatus, ['Draft', 'Final', 'Dibatalkan'], true)) {
+        if (!in_array($newStatus, ['Draft', 'Final', 'Dibatalkan', 'Diarsipkan'], true)) {
             return $this->response->setJSON(['success' => false, 'message' => 'Status tidak valid']);
         }
 
@@ -1101,10 +1101,15 @@ class SuratKeluar extends BaseController
             $this->activateSignerTokensForFinal((int) $id);
         }
 
+        $statusLabelMap = [
+            'Dibatalkan' => 'Dibatalkan / Ditarik',
+            'Diarsipkan' => 'Diarsipkan',
+        ];
+
         return $this->response->setJSON([
             'success' => true,
             'status'  => $newStatus,
-            'message' => 'Status surat berhasil diubah menjadi ' . ($newStatus === 'Dibatalkan' ? 'Dibatalkan / Ditarik' : $newStatus),
+            'message' => 'Status surat berhasil diubah menjadi ' . ($statusLabelMap[$newStatus] ?? $newStatus),
         ]);
     }
 

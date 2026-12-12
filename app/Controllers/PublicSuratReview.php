@@ -266,6 +266,14 @@ class PublicSuratReview extends BaseController
             ];
         }
 
+        if (($surat['Status'] ?? '') === 'Diarsipkan') {
+            return [
+                'valid'   => false,
+                'title'   => 'Surat Sudah Diarsipkan',
+                'message' => 'Surat ini sudah diarsipkan dan tidak lagi dapat dilihat secara publik. Silakan hubungi pengelola jika memerlukan dokumen ini.',
+            ];
+        }
+
         return [
             'valid' => true,
             'surat' => $surat,

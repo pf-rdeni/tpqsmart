@@ -67,6 +67,15 @@ class PublicSuratView extends BaseController
             ]);
         }
 
+        if ($status === 'Diarsipkan') {
+            return view('public/surat_lihat', [
+                'valid'        => false,
+                'bannerType'   => 'secondary',
+                'errorTitle'   => 'SURAT SUDAH DIARSIPKAN',
+                'errorMessage' => 'Surat ini sudah diarsipkan dan tidak lagi dapat dilihat secara publik. Silakan hubungi pengelola jika memerlukan dokumen ini.',
+            ]);
+        }
+
         // Catat tracking buka link
         $this->penerimaModel->update($penerima['Id'], [
             'OpenedAt'  => $penerima['OpenedAt'] ?: date('Y-m-d H:i:s'),
