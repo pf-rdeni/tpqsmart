@@ -1531,12 +1531,14 @@ class SuratKeluar extends BaseController
             return;
         }
 
-        $minDim = min((float)$mpdf->w, (float)$mpdf->h);
-        $maxDim = max((float)$mpdf->w, (float)$mpdf->h);
+        $minDim     = min((float)$mpdf->w, (float)$mpdf->h);
+        $maxDim     = max((float)$mpdf->w, (float)$mpdf->h);
+        $origLeft   = (float)$mpdf->lMargin;
+        $origRight  = (float)$mpdf->rMargin;
 
         foreach ($lampiranList as $lamp) {
-            $jenis  = $lamp['JenisLampiran'] ?? 'File';
-            $orient = (($lamp['Orientasi'] ?? 'Portrait') === 'Landscape') ? 'L' : 'P';
+            $jenis     = $lamp['JenisLampiran'] ?? 'File';
+            $orient    = (($lamp['Orientasi'] ?? 'Portrait') === 'Landscape') ? 'L' : 'P';
             $sheetSize = ($orient === 'L') ? [$maxDim, $minDim] : [$minDim, $maxDim];
 
             if ($jenis === 'Desain') {
@@ -1544,6 +1546,14 @@ class SuratKeluar extends BaseController
                     'orientation' => $orient,
                     'sheet-size'  => $sheetSize,
                 ]);
+                if ($orient === 'L') {
+                    $mpdf->SetLeftMargin(14);
+                    $mpdf->SetRightMargin(14);
+                } else {
+                    $mpdf->SetLeftMargin($origLeft);
+                    $mpdf->SetRightMargin($origRight);
+                }
+                $mpdf->pgwidth = $mpdf->w - $mpdf->lMargin - $mpdf->rMargin;
                 $html = view('backend/administrasi/surat_keluar/pdf/lampiran_desain_pdf', [
                     'lampiran' => $lamp,
                     'template' => $template,
@@ -1581,6 +1591,14 @@ class SuratKeluar extends BaseController
                     'orientation' => $orient,
                     'sheet-size'  => $sheetSize,
                 ]);
+                if ($orient === 'L') {
+                    $mpdf->SetLeftMargin(14);
+                    $mpdf->SetRightMargin(14);
+                } else {
+                    $mpdf->SetLeftMargin($origLeft);
+                    $mpdf->SetRightMargin($origRight);
+                }
+                $mpdf->pgwidth = $mpdf->w - $mpdf->lMargin - $mpdf->rMargin;
                 $html = view('backend/administrasi/surat_keluar/pdf/lampiran_desain_pdf', [
                     'lampiran' => $lamp,
                     'template' => $template,
