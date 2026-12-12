@@ -2040,12 +2040,15 @@ document.addEventListener('DOMContentLoaded', function() {
         let html = '<div class="list-group list-group-flush">';
         lampiranList.forEach(function(item, idx) {
             const isDesain = (item.JenisLampiran === 'Desain');
+            const isDynamicJadwal = isDesain && (item.KontenHtml || '').indexOf('<!--DYNAMIC_JADWAL_MUNAQOSAH:') !== -1;
             const tipe = (item.TipeFile || '').toLowerCase();
-            const badge = isDesain
-                ? '<span class="badge badge-info mr-2">Desain HTML</span>'
-                : (tipe === 'pdf'
-                    ? '<span class="badge badge-danger mr-2">File PDF</span>'
-                    : '<span class="badge badge-success mr-2">Gambar</span>');
+            const badge = isDynamicJadwal
+                ? '<span class="badge badge-success mr-2">Jadwal Live</span>'
+                : (isDesain
+                    ? '<span class="badge badge-info mr-2">Desain HTML</span>'
+                    : (tipe === 'pdf'
+                        ? '<span class="badge badge-danger mr-2">File PDF</span>'
+                        : '<span class="badge badge-success mr-2">Gambar</span>'));
             const title = isDesain
                 ? (item.JudulLampiran || 'Halaman Lampiran #' + (idx + 1))
                 : (item.NamaFile || item.JudulLampiran || 'Lampiran File #' + (idx + 1));
@@ -2065,7 +2068,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (idx < lampiranList.length - 1) {
                 html += '<button type="button" class="btn btn-outline-secondary btn-xs btn-lamp-down" data-idx="' + idx + '" title="Turunkan Urutan"><i class="fas fa-arrow-down"></i></button>';
             }
-            if (isDesain) {
+            if (isDesain && !isDynamicJadwal) {
                 html += '<button type="button" class="btn btn-outline-warning btn-xs btn-lamp-edit" data-idx="' + idx + '" title="Edit Desain"><i class="fas fa-edit"></i></button>';
             }
             html += '    <button type="button" class="btn btn-outline-danger btn-xs btn-lamp-del" data-idx="' + idx + '" title="Hapus"><i class="fas fa-trash"></i></button>';
@@ -2211,7 +2214,7 @@ document.addEventListener('DOMContentLoaded', function() {
             title: 'Ambil Lampiran Jadwal',
             html: htmlForm,
             showCancelButton: true,
-            confirmButtonText: '<i class="fas fa-file-pdf mr-1"></i> Generate & Lampirkan',
+            confirmButtonText: '<i class="fas fa-table mr-1"></i> Pasang Lampiran Jadwal',
             cancelButtonText: 'Batal',
             confirmButtonColor: '#28a745',
             preConfirm: () => {
@@ -2227,7 +2230,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!result.isConfirmed || !result.value) return;
 
             Swal.fire({
-                title: 'Membuat PDF Lampiran...',
+                title: 'Memuat Data Jadwal...',
                 allowOutsideClick: false,
                 didOpen: () => Swal.showLoading()
             });
@@ -2244,7 +2247,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     Swal.fire({
                         icon: 'success',
                         title: 'Lampiran Ditambahkan',
-                        text: res.lampiran.JudulLampiran + ' berhasil dilampirkan dan tampil di Live Preview.',
+                        text: res.lampiran.JudulLampiran + ' berhasil dilampirkan (otomatis sinkron dengan data jadwal).',
                         timer: 2000,
                         showConfirmButton: false
                     });

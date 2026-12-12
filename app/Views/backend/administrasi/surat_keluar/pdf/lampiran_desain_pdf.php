@@ -3,13 +3,22 @@
  * View partial/standalone untuk merender satu item Lampiran (Desain HTML atau Gambar)
  * Digunakan baik di output mPDF maupun di preview HTML (surat_template_pdf.php).
  */
-$jenis       = $lampiran['JenisLampiran'] ?? 'Desain';
-$judul       = trim($lampiran['JudulLampiran'] ?? '');
-$kontenHtml  = $lampiran['KontenHtml'] ?? '';
-$pathFile    = $lampiran['PathFile'] ?? '';
-$fontFamily  = !empty($template['FontFamily']) ? esc($template['FontFamily']) : 'Times New Roman';
-$fontSize    = !empty($template['FontSize']) ? (int)$template['FontSize'] : 12;
-$isPdf       = !empty($isPdf);
+$jenis           = $lampiran['JenisLampiran'] ?? 'Desain';
+$judul           = trim($lampiran['JudulLampiran'] ?? '');
+$kontenHtml      = $lampiran['KontenHtml'] ?? '';
+$pathFile        = $lampiran['PathFile'] ?? '';
+$fontFamily      = !empty($template['FontFamily']) ? esc($template['FontFamily']) : 'Times New Roman';
+$fontSize        = !empty($template['FontSize']) ? (int)$template['FontSize'] : 12;
+$isPdf           = !empty($isPdf);
+$isDynamicJadwal = false;
+$dynamicParams   = [];
+if ($jenis === 'Desain' && preg_match('/<!--DYNAMIC_JADWAL_MUNAQOSAH:(.*?)-->/', $kontenHtml, $dynMatch)) {
+    $decodedDyn = json_decode($dynMatch[1], true);
+    if (is_array($decodedDyn)) {
+        $isDynamicJadwal = true;
+        $dynamicParams   = $decodedDyn;
+    }
+}
 ?>
 <?php if ($isPdf): ?>
 <!DOCTYPE html>
@@ -63,14 +72,18 @@ $isPdf       = !empty($isPdf);
 <body>
 <?php endif; ?>
 
-<?php if ($judul !== ''): ?>
+<?php if ($judul !== '' && !$isDynamicJadwal): ?>
     <div class="lampiran-header"><?= esc($judul) ?></div>
 <?php endif; ?>
 
 <?php if ($jenis === 'Desain'): ?>
-    <div class="lampiran-body">
-        <?= str_replace('<!-- pagebreak -->', '<div style="page-break-before: always;"></div>', $kontenHtml) ?>
-    </div>
+    <?php if ($isDynamicJadwal): ?>
+        <?= view('backend/Munaqosah/tabelJadwalLampiran', $dynamicParams) ?>
+    <?php else: ?>
+        <div class="lampiran-body">
+            <?= str_replace('<!-- pagebreak -->', '<div style="page-break-before: always;"></div>', $kontenHtml) ?>
+        </div>
+    <?php endif; ?>
 <?php else: ?>
     <?php
         $fullPath = FCPATH . ltrim($pathFile, '/\\');
