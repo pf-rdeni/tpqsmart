@@ -64,7 +64,9 @@ class SuratKeluar extends BaseController
         $status     = $this->request->getGet('status');
 
         $builder = $this->suratModel->select('tbl_surat.*, k.NamaKategori, k.Kode as KodeKategori, k.Warna as WarnaKategori, t.NamaTpq,
-                                            COUNT(p.Id) as TotalPenerima')
+                                            COUNT(p.Id) as TotalPenerima,
+                                            SUM(CASE WHEN p.OpenedAt IS NOT NULL OR p.OpenCount > 0 THEN 1 ELSE 0 END) as TotalViewer,
+                                            COALESCE(SUM(p.OpenCount), 0) as TotalOpenCount')
                                     ->join('tbl_surat_kategori k', 'k.Id = tbl_surat.IdKategori', 'left')
                                     ->join('tbl_tpq t', 't.IdTpq = tbl_surat.IdTpq', 'left')
                                     ->join('tbl_surat_penerima p', 'p.IdSurat = tbl_surat.Id', 'left')

@@ -171,6 +171,19 @@
                                                 <i class="fas fa-users"></i> <?= $s['TotalPenerima'] ?> Penerima
                                             </span>
                                         <?php endif; ?>
+                                        <?php if (in_array($s['Status'] ?? '', ['Final', 'Draft'], true) && !empty($s['TotalPenerima'])): ?>
+                                            <?php
+                                            $totalPenerima = (int)($s['TotalPenerima'] ?? 0);
+                                            $totalViewer   = (int)($s['TotalViewer'] ?? 0);
+                                            $totalOpen     = (int)($s['TotalOpenCount'] ?? 0);
+                                            $viewerBadge   = $totalViewer > 0 ? 'badge-success' : 'badge-secondary';
+                                            ?>
+                                            <div class="mt-1">
+                                                <span class="badge <?= $viewerBadge ?>" title="<?= $totalViewer ?> dari <?= $totalPenerima ?> penerima telah membuka surat (total <?= $totalOpen ?>x dilihat)">
+                                                    <i class="fas fa-eye mr-1"></i><?= $totalViewer ?>/<?= $totalPenerima ?> Dilihat<?= $totalOpen > 0 ? ' (' . $totalOpen . 'x)' : '' ?>
+                                                </span>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="badge badge-<?= esc($s['WarnaKategori'] ?: 'secondary') ?>">
