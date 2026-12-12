@@ -1531,12 +1531,19 @@ class SuratKeluar extends BaseController
             return;
         }
 
+        $minDim = min((float)$mpdf->w, (float)$mpdf->h);
+        $maxDim = max((float)$mpdf->w, (float)$mpdf->h);
+
         foreach ($lampiranList as $lamp) {
             $jenis  = $lamp['JenisLampiran'] ?? 'File';
             $orient = (($lamp['Orientasi'] ?? 'Portrait') === 'Landscape') ? 'L' : 'P';
+            $sheetSize = ($orient === 'L') ? [$maxDim, $minDim] : [$minDim, $maxDim];
 
             if ($jenis === 'Desain') {
-                $mpdf->AddPage($orient);
+                $mpdf->AddPageByArray([
+                    'orientation' => $orient,
+                    'sheet-size'  => $sheetSize,
+                ]);
                 $html = view('backend/administrasi/surat_keluar/pdf/lampiran_desain_pdf', [
                     'lampiran' => $lamp,
                     'template' => $template,
@@ -1570,7 +1577,10 @@ class SuratKeluar extends BaseController
                     log_message('error', 'Gagal merge lampiran PDF (' . $relPath . '): ' . $e->getMessage());
                 }
             } else {
-                $mpdf->AddPage($orient);
+                $mpdf->AddPageByArray([
+                    'orientation' => $orient,
+                    'sheet-size'  => $sheetSize,
+                ]);
                 $html = view('backend/administrasi/surat_keluar/pdf/lampiran_desain_pdf', [
                     'lampiran' => $lamp,
                     'template' => $template,
