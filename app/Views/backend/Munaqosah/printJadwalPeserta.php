@@ -1,39 +1,57 @@
 <!DOCTYPE html>
 <html lang="id">
+<?php
+$scale = isset($scale) ? (float)$scale : 1.0;
+$bodyFontSize = round(10 * $scale, 2);
+$headerMarginBottom = round(10 * $scale, 2);
+$h2FontSize = round(14 * $scale, 2);
+$h2Margin = round(3 * $scale, 2);
+$pFontSize = round(10 * $scale, 2);
+$pMargin = round(2 * $scale, 2);
+$cellPaddingV = round(4 * $scale, 2);
+$cellPaddingH = round(5 * $scale, 2);
+$thFontSize = round(10 * $scale, 2);
+$tdFontSize = round(9 * $scale, 2);
+$lineHeight = $scale < 0.85 ? 1.1 : 1.2;
+?>
 
 <head>
     <meta charset="UTF-8">
     <title>Jadwal Peserta Ujian Munaqosah</title>
     <style>
+        @page {
+            size: A4 landscape;
+            margin: 14pt 18pt;
+        }
+
         body {
             font-family: Arial, sans-serif;
-            font-size: 10px;
+            font-size: <?= $bodyFontSize ?>px;
             color: #000;
             margin: 0;
-            padding: 10px;
+            padding: 0;
         }
 
         .header {
             text-align: center;
-            margin-bottom: 15px;
+            margin-bottom: <?= $headerMarginBottom ?>px;
         }
 
         .header h2 {
-            margin: 5px 0;
-            font-size: 14px;
+            margin: <?= $h2Margin ?>px 0;
+            font-size: <?= $h2FontSize ?>px;
             font-weight: bold;
         }
 
         .header p {
-            margin: 2px 0;
-            font-size: 10px;
+            margin: <?= $pMargin ?>px 0;
+            font-size: <?= $pFontSize ?>px;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
-            page-break-inside: auto;
+            margin-bottom: 0;
         }
 
         thead {
@@ -44,18 +62,19 @@
         th,
         td {
             border: 1px solid #000;
-            padding: 5px;
+            padding: <?= $cellPaddingV ?>px <?= $cellPaddingH ?>px;
             text-align: center;
             vertical-align: middle;
+            line-height: <?= $lineHeight ?>;
         }
 
         th {
             font-weight: bold;
-            font-size: 10px;
+            font-size: <?= $thFontSize ?>px;
         }
 
         td {
-            font-size: 9px;
+            font-size: <?= $tdFontSize ?>px;
         }
 
         .text-left {

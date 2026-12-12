@@ -504,6 +504,194 @@ class SuratKeluar extends BaseController
     }
 
     /**
+     * AJAX: Generate PDF Jadwal Munaqosah (Admin) / Pra-Munaqosah (Lembaga) sebagai lampiran surat
+     */
+    public function ajaxGenerateLampiranJadwal()
+    {
+        try {
+            $idTpq   = session()->get('IdTpq');
+            $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+
+            $idTahunAjaran = trim((string)($this->request->getPost('tahunAjaran') ?? ''));
+            if (empty($idTahunAjaran)) {
+                $idTahunAjaran = $this->helpFunction->getTahunAjaranSaatIni();
+            }
+
+            $typeUjian = trim((string)($this->request->getPost('typeUjian') ?? ''));
+            if (!$isAdmin) {
+                $typeUjian = 'pra-munaqosah';
+            } elseif (!in_array($typeUjian, ['munaqosah', 'pra-munaqosah'], true)) {
+                $typeUjian = 'munaqosah';
+            }
+
+            $jadwalModel = new \App\Models\MunaqosahJadwalUjianModel();
+            $jadwal = $jadwalModel->getJadwalGrouped($idTahunAjaran, $typeUjian);
+
+            if (!$isAdmin) {
+                $jadwal = array_values(array_filter($jadwal, function ($item) use ($idTpq) {
+                    return $item['IdTpq'] == $idTpq;
+                }));
+            }
+
+            $groupedData = [];
+            foreach ($jadwal as $row) {
+                $jumlahPeserta = $jadwalModel->getCountPesertaByTpq(
+                    $row['IdTpq'],
+                    $idTahunAjaran,
+                    $row['TypeUjian']
+                );
+                $key = $row['GroupPeserta'] . '_' . $row['Tanggal'] . '_' . $row['Jam'];
+                if (!isset($groupedData[$key])) {
+                    $groupedData[$key] = [
+                        'GroupPeserta' => $row['GroupPeserta'],
+                        'Tanggal'      => $row['Tanggal'],
+                        'Jam'          => $row['Jam'],
+                        'rows'         => []
+                    ];
+                }
+                $groupedData[$key]['rows'][] = [
+                    'id'            => $row['id'],
+                    'GroupPeserta'  => $row['GroupPeserta'],
+                    'Tanggal'       => $row['Tanggal'],
+                    'Jam'           => $row['Jam'],
+                    'IdTpq'         => $row['IdTpq'],
+                    'NamaTpq'       => $row['NamaTpq'] ?? '-',
+                    'KelurahanDesa' => $row['KelurahanDesa'] ?? '-',
+                    'Jumlah'        => $jumlahPeserta,
+                    'TypeUjian'     => $row['TypeUjian'],
+                ];
+            }
+
+            $formattedData = array_values($groupedData);
+            if (empty($formattedData)) {
+                $taLabelEmpty = preg_match('/^\d{8}$/', $idTahunAjaran)
+                    ? substr($idTahunAjaran, 0, 4) . '/' . substr($idTahunAjaran, 4, 4)
+                    : $idTahunAjaran;
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Data jadwal ' . ($typeUjian === 'pra-munaqosah' ? 'Pra-Munaqosah' : 'Munaqosah') . ' T.A ' . $taLabelEmpty . ' belum tersedia.'
+                ]);
+            }
+
+            usort($formattedData, function ($a, $b) {
+                if ($a['Tanggal'] != $b['Tanggal']) {
+                    return strcmp($a['Tanggal'], $b['Tanggal']);
+                }
+                if ($a['Jam'] != $b['Jam']) {
+                    return strcmp($a['Jam'], $b['Jam']);
+                }
+                return strcmp($a['GroupPeserta'], $b['GroupPeserta']);
+            });
+
+            $grandTotal = 0;
+            foreach ($formattedData as $group) {
+                foreach ($group['rows'] as $r) {
+                    $grandTotal += $r['Jumlah'];
+                }
+            }
+
+            $namaTpq = null;
+            if (!$isAdmin) {
+                $tpqModel = new \App\Models\TpqModel();
+                $tpqData  = $tpqModel->find($idTpq);
+                if ($tpqData) {
+                    $namaTpq = $tpqData['NamaTpq'];
+                }
+            }
+
+            $viewDataBase = [
+                'jadwal'        => $formattedData,
+                'grandTotal'    => $grandTotal,
+                'tahunAjaran'   => $idTahunAjaran,
+                'typeUjian'     => $typeUjian,
+                'generated_at'  => date('d/m/Y H:i:s'),
+                'namaTpq'       => $namaTpq,
+                'isFilteredTpq' => !$isAdmin,
+            ];
+
+            $options = new \Dompdf\Options();
+            $options->set('isHtml5ParserEnabled', true);
+            $options->set('isPhpEnabled', true);
+            $options->set('isRemoteEnabled', false);
+            $options->set('defaultFont', 'Arial');
+            $options->set('isFontSubsettingEnabled', true);
+
+            $renderPdf = function (float $scale) use ($viewDataBase, $options): \Dompdf\Dompdf {
+                $vd = $viewDataBase;
+                $vd['scale'] = $scale;
+                $html = view('backend/Munaqosah/printJadwalPeserta', $vd);
+
+                $instance = new \Dompdf\Dompdf($options);
+                $instance->loadHtml($html);
+                $instance->setPaper('A4', 'landscape');
+                $instance->render();
+                return $instance;
+            };
+
+            $dompdf = $renderPdf(1.0);
+            if ($dompdf->getCanvas()->get_page_count() > 1) {
+                $low = 0.15;
+                $high = 1.0;
+                $bestDompdf = null;
+                for ($i = 0; $i < 6; $i++) {
+                    $mid = ($low + $high) / 2;
+                    $cand = $renderPdf($mid);
+                    if ($cand->getCanvas()->get_page_count() <= 1) {
+                        $bestDompdf = $cand;
+                        $low = $mid;
+                    } else {
+                        $high = $mid;
+                    }
+                }
+                if ($bestDompdf === null) {
+                    $bestDompdf = $renderPdf($low);
+                    while ($bestDompdf->getCanvas()->get_page_count() > 1 && $low > 0.05) {
+                        $low = round($low / 2, 3);
+                        $bestDompdf = $renderPdf($low);
+                    }
+                }
+                $dompdf = $bestDompdf;
+            }
+
+            $pdfOutput = $dompdf->output();
+            $uploadDir = FCPATH . 'uploads/administrasi/lampiran/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0775, true);
+            }
+
+            $randomName = 'jadwal_' . $typeUjian . '_' . str_replace('/', '_', $idTahunAjaran) . '_' . bin2hex(random_bytes(6)) . '.pdf';
+            file_put_contents($uploadDir . $randomName, $pdfOutput);
+
+            $taLabel = preg_match('/^\d{8}$/', $idTahunAjaran)
+                ? 'T.A ' . substr($idTahunAjaran, 0, 4) . '/' . substr($idTahunAjaran, 4, 4)
+                : $idTahunAjaran;
+            $typeLabel = $typeUjian === 'pra-munaqosah' ? 'Pra-Munaqosah' : 'Munaqosah';
+            $judul = 'Jadwal Peserta Ujian ' . $typeLabel . ' ' . $taLabel;
+            $origName = 'Jadwal_' . $typeLabel . '_' . str_replace(['/', ' '], '_', $idTahunAjaran) . '.pdf';
+
+            return $this->response->setJSON([
+                'success'  => true,
+                'lampiran' => [
+                    'JenisLampiran' => 'File',
+                    'JudulLampiran' => $judul,
+                    'KontenHtml'    => '',
+                    'NamaFile'      => $origName,
+                    'PathFile'      => 'uploads/administrasi/lampiran/' . $randomName,
+                    'Ukuran'        => strlen($pdfOutput),
+                    'TipeFile'      => 'pdf',
+                    'Orientasi'     => 'Landscape',
+                ]
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Error in ajaxGenerateLampiranJadwal: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal generate lampiran jadwal: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
      * AJAX: Preview HTML Surat (Step 7)
      */
     public function ajaxPreviewHtml()

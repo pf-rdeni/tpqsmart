@@ -1296,6 +1296,9 @@
                                         <button type="button" class="btn btn-outline-info btn-xs font-weight-bold" id="btnTambahLampiranFile">
                                             <i class="fas fa-upload mr-1"></i> + Upload File (PDF / Gambar)
                                         </button>
+                                        <button type="button" class="btn btn-success btn-xs font-weight-bold" id="btnTambahLampiranJadwal">
+                                            <i class="fas fa-calendar-alt mr-1"></i> + Lampiran Jadwal <?= !empty($isAdmin) ? 'Munaqosah' : 'Pra-Munaqosah' ?>
+                                        </button>
                                         <input type="file" id="fileUploadLampiran" accept=".pdf,image/*" multiple style="display: none;">
                                     </div>
                                 </div>
@@ -2154,6 +2157,105 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         $(this).val('');
+    });
+
+    <?php
+    $helpFnLamp = new \App\Models\HelpFunctionModel();
+    $defaultTaLamp = $helpFnLamp->getTahunAjaranSaatIni();
+    $dbLamp = \Config\Database::connect();
+    $taRowsJadwal = $dbLamp->table('tbl_munaqosah_jadwal_ujian')->select('IdTahunAjaran')->distinct()->get()->getResultArray();
+    $taRowsPeserta = $dbLamp->table('tbl_munaqosah_peserta')->select('IdTahunAjaran')->distinct()->get()->getResultArray();
+    $taOptionsLamp = [$defaultTaLamp];
+    foreach (array_merge($taRowsJadwal, $taRowsPeserta) as $rTa) {
+        if (!empty($rTa['IdTahunAjaran']) && !in_array($rTa['IdTahunAjaran'], $taOptionsLamp, true)) {
+            $taOptionsLamp[] = $rTa['IdTahunAjaran'];
+        }
+    }
+    rsort($taOptionsLamp);
+    $taSelectOptionsHtml = '';
+    foreach ($taOptionsLamp as $taOpt) {
+        $taOptLabel = preg_match('/^\d{8}$/', (string)$taOpt)
+            ? 'T.A ' . substr($taOpt, 0, 4) . '/' . substr($taOpt, 4, 4)
+            : 'T.A ' . $taOpt;
+        $selectedAttr = ($taOpt == $defaultTaLamp) ? 'selected' : '';
+        $taSelectOptionsHtml .= '<option value="' . esc($taOpt) . '" ' . $selectedAttr . '>' . esc($taOptLabel) . '</option>';
+    }
+    ?>
+    $('#btnTambahLampiranJadwal').on('click', function() {
+        const isAdminUser = <?= !empty($isAdmin) ? 'true' : 'false' ?>;
+        const taOptionsHtml = <?= json_encode($taSelectOptionsHtml) ?>;
+
+        const htmlForm = `
+            <div class="text-left">
+                <div class="form-group mb-2">
+                    <label class="small font-weight-bold mb-1">Tahun Ajaran</label>
+                    <select id="swalJadwalTa" class="form-control form-control-sm">
+                        ${taOptionsHtml}
+                    </select>
+                </div>
+                ${isAdminUser ? `
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold mb-1">Type Ujian</label>
+                    <select id="swalJadwalType" class="form-control form-control-sm">
+                        <option value="munaqosah" selected>Munaqosah</option>
+                        <option value="pra-munaqosah">Pra-Munaqosah</option>
+                    </select>
+                </div>` : `
+                <div class="alert alert-info py-2 px-3 small mb-0">
+                    <i class="fas fa-info-circle mr-1"></i> Lampiran akan dibuat otomatis untuk jadwal <strong>Pra-Munaqosah</strong> lembaga Anda.
+                </div>`}
+            </div>
+        `;
+
+        Swal.fire({
+            title: 'Ambil Lampiran Jadwal',
+            html: htmlForm,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fas fa-file-pdf mr-1"></i> Generate & Lampirkan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#28a745',
+            preConfirm: () => {
+                const ta = ($('#swalJadwalTa').val() || '').trim();
+                const typeUjian = isAdminUser ? ($('#swalJadwalType').val() || 'munaqosah') : 'pra-munaqosah';
+                if (!ta) {
+                    Swal.showValidationMessage('Tahun Ajaran wajib diisi.');
+                    return false;
+                }
+                return { tahunAjaran: ta, typeUjian: typeUjian };
+            }
+        }).then((result) => {
+            if (!result.isConfirmed || !result.value) return;
+
+            Swal.fire({
+                title: 'Membuat PDF Lampiran...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.post('<?= base_url("backend/administrasi/surat-keluar/ajax-generate-lampiran-jadwal") ?>', {
+                tahunAjaran: result.value.tahunAjaran,
+                typeUjian: result.value.typeUjian,
+                '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
+            }, function(res) {
+                Swal.close();
+                if (res && res.success && res.lampiran) {
+                    lampiranList.push(res.lampiran);
+                    renderLampiranList();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Lampiran Ditambahkan',
+                        text: res.lampiran.JudulLampiran + ' berhasil dilampirkan dan tampil di Live Preview.',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                } else {
+                    Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal membuat lampiran jadwal.', 'warning');
+                }
+            }, 'json').fail(function() {
+                Swal.close();
+                Swal.fire('Error', 'Terjadi kesalahan saat membuat lampiran PDF jadwal.', 'error');
+            });
+        });
     });
 
     $(document).on('click', '.btn-lamp-up', function() {

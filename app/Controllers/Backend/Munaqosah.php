@@ -15947,9 +15947,30 @@ class Munaqosah extends BaseController
         $groupStart = $this->munaqosahKonfigurasiModel->getSettingAsInt($configIdTpq, 'NoGroupJadwalPesertaStart', 1);
         $groupEnd = $this->munaqosahKonfigurasiModel->getSettingAsInt($configIdTpq, 'NoGroupJadwalPesertaEnd', 8);
 
+        // Ambil list tahun ajaran dari peserta dan jadwal ujian untuk dropdown
+        $taFromPeserta = $this->db->table('tbl_munaqosah_peserta')
+            ->select('IdTahunAjaran')
+            ->distinct()
+            ->get()
+            ->getResultArray();
+        $taFromJadwal = $this->db->table('tbl_munaqosah_jadwal_ujian')
+            ->select('IdTahunAjaran')
+            ->distinct()
+            ->get()
+            ->getResultArray();
+
+        $listTahunAjaran = [$currentTahunAjaran];
+        foreach (array_merge($taFromPeserta, $taFromJadwal) as $ta) {
+            if (!empty($ta['IdTahunAjaran']) && !in_array($ta['IdTahunAjaran'], $listTahunAjaran, true)) {
+                $listTahunAjaran[] = $ta['IdTahunAjaran'];
+            }
+        }
+        rsort($listTahunAjaran);
+
         $data = [
             'page_title' => 'Jadwal Peserta Ujian',
             'current_tahun_ajaran' => $currentTahunAjaran,
+            'listTahunAjaran' => $listTahunAjaran,
             'tpqDropdown' => $dataTpq,
             'tpqFromPeserta' => $tpqFromPeserta,
             'isAdmin' => $isAdmin,
@@ -16231,6 +16252,122 @@ class Munaqosah extends BaseController
         }
     }
 
+    public function moveGroupJadwalPesertaUjian()
+    {
+        $tahunAjaran = $this->request->getPost('tahunAjaran');
+        $typeUjian = $this->request->getPost('typeUjian');
+        $sourceGroup = $this->request->getPost('sourceGroup');
+        $sourceTanggal = $this->request->getPost('sourceTanggal');
+        $sourceJam = $this->request->getPost('sourceJam');
+        $targetGroup = $this->request->getPost('targetGroup');
+        $targetTanggal = $this->request->getPost('targetTanggal');
+        $targetJam = $this->request->getPost('targetJam');
+
+        if (empty($tahunAjaran) || empty($sourceGroup) || empty($targetGroup)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Parameter grup asal dan grup tujuan wajib diisi'
+            ]);
+        }
+
+        if ($sourceGroup === $targetGroup) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Grup tujuan tidak boleh sama dengan grup asal'
+            ]);
+        }
+
+        $idTpq = session()->get('IdTpq');
+        $isPanitiaTpq = in_groups('Panitia') && $this->getIdTpqFromPanitiaUsername(user()->username) != 0;
+        $isOperatorTpq = in_groups('Operator') && !empty($idTpq) && $idTpq != 0;
+
+        if ($isPanitiaTpq) {
+            $idTpq = $this->getIdTpqFromPanitiaUsername(user()->username);
+            $typeUjian = 'pra-munaqosah';
+        } elseif ($isOperatorTpq) {
+            $typeUjian = 'pra-munaqosah';
+        }
+
+        $isAdmin = empty($idTpq) || $idTpq == 0;
+        if (empty($typeUjian)) {
+            $typeUjian = ($isPanitiaTpq || $isOperatorTpq) ? 'pra-munaqosah' : 'munaqosah';
+        }
+
+        // Ambil semua jadwal di grup asal
+        $sourceQuery = $this->munaqosahJadwalUjianModel
+            ->where('IdTahunAjaran', $tahunAjaran)
+            ->where('TypeUjian', $typeUjian)
+            ->where('GroupPeserta', $sourceGroup)
+            ->where('Tanggal', $sourceTanggal)
+            ->where('Jam', $sourceJam)
+            ->where('Status', 'aktif');
+
+        if (!$isAdmin || $isPanitiaTpq || $isOperatorTpq) {
+            $sourceQuery->where('IdTpq', $idTpq);
+        }
+
+        $sourceRows = $sourceQuery->findAll();
+        if (empty($sourceRows)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Data grup asal tidak ditemukan'
+            ]);
+        }
+
+        // Cek apakah grup tujuan sudah memiliki detail jadwal (Tanggal & Jam)
+        $targetExistingQuery = $this->munaqosahJadwalUjianModel
+            ->where('IdTahunAjaran', $tahunAjaran)
+            ->where('TypeUjian', $typeUjian)
+            ->where('GroupPeserta', $targetGroup)
+            ->where('Status', 'aktif');
+
+        if (!$isAdmin || $isPanitiaTpq || $isOperatorTpq) {
+            $targetExistingQuery->where('IdTpq', $idTpq);
+        }
+
+        $targetExisting = $targetExistingQuery->first();
+        $mergedWithExisting = false;
+
+        if ($targetExisting) {
+            $finalTanggal = $targetExisting['Tanggal'];
+            $finalJam = $targetExisting['Jam'];
+            $mergedWithExisting = true;
+        } else {
+            $finalTanggal = !empty($targetTanggal) ? $targetTanggal : $sourceTanggal;
+            $finalJam = !empty($targetJam) ? $targetJam : $sourceJam;
+        }
+
+        $ids = array_column($sourceRows, 'id');
+        $updated = $this->munaqosahJadwalUjianModel
+            ->whereIn('id', $ids)
+            ->set([
+                'GroupPeserta' => $targetGroup,
+                'Tanggal' => $finalTanggal,
+                'Jam' => $finalJam,
+            ])
+            ->update();
+
+        if (!$updated) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal memindahkan grup jadwal'
+            ]);
+        }
+
+        $msg = $mergedWithExisting
+            ? count($ids) . " TPQ dari {$sourceGroup} dipindahkan ke {$targetGroup} mengikuti jadwal {$finalTanggal} ({$finalJam})"
+            : count($ids) . " TPQ dari {$sourceGroup} berhasil dipindahkan ke {$targetGroup}";
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => $msg,
+            'movedCount' => count($ids),
+            'mergedWithExisting' => $mergedWithExisting,
+            'targetTanggal' => $finalTanggal,
+            'targetJam' => $finalJam
+        ]);
+    }
+
     public function deleteJadwalPesertaUjian($id)
     {
         if ($this->munaqosahJadwalUjianModel->delete($id)) {
@@ -16466,9 +16603,6 @@ class Munaqosah extends BaseController
                 'isFilteredTpq' => $isPanitiaTpq || $isOperatorTpq
             ];
 
-            // Load view untuk PDF
-            $html = view('backend/Munaqosah/printJadwalPeserta', $data);
-
             // Setup Dompdf
             $options = new \Dompdf\Options();
             $options->set('isHtml5ParserEnabled', true);
@@ -16477,10 +16611,48 @@ class Munaqosah extends BaseController
             $options->set('defaultFont', 'Arial');
             $options->set('isFontSubsettingEnabled', true);
 
-            $dompdf = new \Dompdf\Dompdf($options);
-            $dompdf->loadHtml($html);
-            $dompdf->setPaper('A4', 'landscape');
-            $dompdf->render();
+            $renderPdf = function (float $scale) use ($data, $options): \Dompdf\Dompdf {
+                $viewData = $data;
+                $viewData['scale'] = $scale;
+                $html = view('backend/Munaqosah/printJadwalPeserta', $viewData);
+
+                $instance = new \Dompdf\Dompdf($options);
+                $instance->loadHtml($html);
+                $instance->setPaper('A4', 'landscape');
+                $instance->render();
+
+                return $instance;
+            };
+
+            $dompdf = $renderPdf(1.0);
+
+            // Paksa hasil PDF menjadi 1 halaman saja jika lebih dari 1 halaman
+            if ($dompdf->getCanvas()->get_page_count() > 1) {
+                $low = 0.15;
+                $high = 1.0;
+                $bestDompdf = null;
+
+                for ($i = 0; $i < 6; $i++) {
+                    $mid = ($low + $high) / 2;
+                    $candidate = $renderPdf($mid);
+                    if ($candidate->getCanvas()->get_page_count() <= 1) {
+                        $bestDompdf = $candidate;
+                        $low = $mid;
+                    } else {
+                        $high = $mid;
+                    }
+                }
+
+                if ($bestDompdf === null) {
+                    $bestDompdf = $renderPdf($low);
+                    while ($bestDompdf->getCanvas()->get_page_count() > 1 && $low > 0.05) {
+                        $low = round($low / 2, 3);
+                        $bestDompdf = $renderPdf($low);
+                    }
+                }
+
+                $dompdf = $bestDompdf;
+            }
 
             $filename = 'Jadwal_Peserta_Ujian_' . str_replace('/', '_', $idTahunAjaran) . '_' . ($typeUjian ?? 'munaqosah') . '.pdf';
 

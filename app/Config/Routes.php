@@ -649,6 +649,7 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->get('munaqosah/get-jadwal-peserta-ujian', 'Munaqosah::getJadwalPesertaUjian');
     $routes->post('munaqosah/save-jadwal-peserta-ujian', 'Munaqosah::saveJadwalPesertaUjian');
     $routes->post('munaqosah/update-jadwal-peserta-ujian/(:num)', 'Munaqosah::updateJadwalPesertaUjian/$1');
+    $routes->post('munaqosah/move-group-jadwal-peserta-ujian', 'Munaqosah::moveGroupJadwalPesertaUjian');
     $routes->get('munaqosah/delete-jadwal-peserta-ujian/(:num)', 'Munaqosah::deleteJadwalPesertaUjian/$1');
     $routes->get('munaqosah/get-tpq-from-peserta', 'Munaqosah::getTpqFromPeserta');
     $routes->get('munaqosah/print-jadwal-peserta', 'Munaqosah::printJadwalPeserta');
@@ -1103,6 +1104,7 @@ $routes->get('backend/administrasi/surat-keluar/ajax-recipients', 'Backend\Admin
 $routes->post('backend/administrasi/surat-keluar/ajax-generate-nomor', 'Backend\Administrasi\SuratKeluar::ajaxGenerateNomor');
 $routes->post('backend/administrasi/surat-keluar/ajax-preview-html', 'Backend\Administrasi\SuratKeluar::ajaxPreviewHtml');
 $routes->post('backend/administrasi/surat-keluar/ajax-upload-lampiran', 'Backend\Administrasi\SuratKeluar::ajaxUploadLampiran');
+$routes->post('backend/administrasi/surat-keluar/ajax-generate-lampiran-jadwal', 'Backend\Administrasi\SuratKeluar::ajaxGenerateLampiranJadwal');
 $routes->post('backend/administrasi/surat-keluar/simpan', 'Backend\Administrasi\SuratKeluar::simpan');
 $routes->get('backend/administrasi/surat-keluar/cetak/(:num)', 'Backend\Administrasi\SuratKeluar::cetakPdf/$1');
 $routes->get('backend/administrasi/surat-keluar/cetak-zip/(:num)', 'Backend\Administrasi\SuratKeluar::cetakZip/$1');

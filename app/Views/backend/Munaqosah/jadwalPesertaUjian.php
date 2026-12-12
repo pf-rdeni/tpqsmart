@@ -116,7 +116,19 @@
                         <div class="d-flex">
                             <div class="mr-2">
                                 <label class="mb-0 small">Tahun Ajaran</label>
-                                <input type="text" id="filterTahunAjaran" class="form-control form-control-sm" value="<?= esc($current_tahun_ajaran) ?>">
+                                <select id="filterTahunAjaran" class="form-control form-control-sm">
+                                    <?php
+                                    $tahunAjaranOptions = !empty($listTahunAjaran) ? $listTahunAjaran : [$current_tahun_ajaran];
+                                    foreach ($tahunAjaranOptions as $ta):
+                                        $taLabel = preg_match('/^\d{8}$/', (string)$ta)
+                                            ? 'T.A ' . substr($ta, 0, 4) . '/' . substr($ta, 4, 4)
+                                            : 'T.A ' . $ta;
+                                    ?>
+                                        <option value="<?= esc($ta) ?>" <?= ($ta == $current_tahun_ajaran) ? 'selected' : '' ?>>
+                                            <?= esc($taLabel) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
                             <div class="mr-2">
                                 <label class="mb-0 small">Type Ujian</label>
@@ -143,6 +155,7 @@
                             <div class="align-self-end">
                                 <button id="btnReload" class="btn btn-sm btn-primary"><i class="fas fa-sync-alt"></i> Muat</button>
                                 <button id="btnPrintPdf" class="btn btn-sm btn-danger ml-2"><i class="fas fa-file-pdf"></i> Print PDF</button>
+                                <button id="btnExportGambar" class="btn btn-sm btn-success ml-2"><i class="fas fa-image"></i> Export Gambar 9:16</button>
                             </div>
                         </div>
                     </div>
@@ -252,6 +265,7 @@
                             <?php endfor; ?>
                         </select>
                     </div>
+                    <div id="editTargetExistingAlert" class="alert alert-info small py-2" style="display: none;"></div>
                     <div class="form-group">
                         <label>Tanggal</label>
                         <input type="date" id="editTanggal" class="form-control">
@@ -262,7 +276,7 @@
                     </div>
                     <div class="form-group">
                         <label>TPQ</label>
-                        <select id="editIdTpq" class="form-control">
+                        <select id="editIdTpq" class="form-control" disabled style="background-color: #e9ecef; cursor: not-allowed;">
                             <option value="">Pilih TPQ</option>
                             <?php if (!empty($tpqDropdown)) : foreach ($tpqDropdown as $tpq): ?>
                                     <option value="<?= esc($tpq['IdTpq']) ?>"><?= esc($tpq['NamaTpq']) ?></option>
@@ -297,6 +311,61 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Pindah / Edit Grup Massal -->
+<div class="modal fade" id="modalMoveGroup" tabindex="-1" role="dialog" aria-labelledby="modalMoveGroupLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalMoveGroupLabel">
+                    <i class="fas fa-exchange-alt mr-2"></i>Pindah / Edit Grup
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="moveSourceGroup">
+                <input type="hidden" id="moveSourceTanggal">
+                <input type="hidden" id="moveSourceJam">
+
+                <div class="alert alert-light border mb-3">
+                    <div class="small text-muted">Grup Asal</div>
+                    <div class="font-weight-bold" id="moveSourceInfo">-</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="moveTargetGroup">Pilih Grup Tujuan</label>
+                    <select id="moveTargetGroup" class="form-control"></select>
+                </div>
+
+                <div id="moveTargetExistingAlert" class="alert alert-info small py-2" style="display: none;"></div>
+
+                <div class="row">
+                    <div class="col-6">
+                        <div class="form-group mb-0">
+                            <label for="moveTargetTanggal">Tanggal</label>
+                            <input type="date" id="moveTargetTanggal" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="form-group mb-0">
+                            <label for="moveTargetJam">Jam</label>
+                            <input type="time" id="moveTargetJam" class="form-control">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmMoveGroup">
+                    <i class="fas fa-check mr-1"></i> Pindahkan Semua TPQ
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<?= $this->include('backend/Munaqosah/_modalExportGambar'); ?>
 <?= $this->endSection(); ?>
 
 <?= $this->section('scripts'); ?>
@@ -526,6 +595,7 @@
                 if (response && response.success) {
                     // Simpan data jadwal ke cache untuk optimasi (bisa berupa array kosong)
                     jadwalDataCache = response.data || [];
+                    window.jadwalDataCache = jadwalDataCache;
 
                     // Set flag bahwa data sudah pernah di-load
                     jadwalDataLoaded = true;
@@ -557,6 +627,7 @@
                 } else {
                     // Jika response tidak valid, set cache kosong
                     jadwalDataCache = [];
+                    window.jadwalDataCache = [];
                     jadwalDataLoaded = true; // Set flag bahwa sudah pernah load (meskipun gagal)
                     renderTable([], 0);
 
@@ -581,6 +652,7 @@
 
                 // Set cache kosong untuk mencegah loop
                 jadwalDataCache = [];
+                window.jadwalDataCache = [];
                 renderTable([], 0);
 
                 // Update grup tanpa memanggil loadJadwal lagi
@@ -710,7 +782,16 @@
                     if (rowIndex === 0) {
                         // Row pertama dengan rowspan
                         html = `<tr>
-                        <td rowspan="${group.rows.length}" style="text-align: center; vertical-align: middle;">${row.GroupPeserta}</td>
+                        <td rowspan="${group.rows.length}" style="text-align: center; vertical-align: middle;">
+                            <button type="button" class="btn btn-outline-primary btn-sm font-weight-bold btn-edit-group"
+                                data-group="${group.GroupPeserta}"
+                                data-tanggal="${group.Tanggal}"
+                                data-jam="${group.Jam}"
+                                data-count="${group.rows.length}"
+                                title="Klik untuk memindahkan semua TPQ di grup ini ke grup lain">
+                                ${row.GroupPeserta} <i class="fas fa-exchange-alt ml-1 small"></i>
+                            </button>
+                        </td>
                         <td rowspan="${group.rows.length}" style="text-align: center; vertical-align: middle;">${tanggalFormatted}</td>
                         <td rowspan="${group.rows.length}" style="text-align: center; vertical-align: middle;">${jamFormatted}</td>
                         <td style="text-align: left;">${row.NamaTpq || '-'}</td>
@@ -889,9 +970,25 @@
                     if (jadwalData) {
                         $('#editId').val(jadwalData.id);
                         $('#editGroupPeserta').val(jadwalData.GroupPeserta);
-                        $('#editTanggal').val(jadwalData.Tanggal);
-                        $('#editJam').val(jadwalData.Jam);
+                        $('#editTanggal').val(jadwalData.Tanggal).prop('readonly', false);
+                        $('#editJam').val(jadwalData.Jam).prop('readonly', false);
                         $('#editIdTpq').val(jadwalData.IdTpq);
+                        $('#editTargetExistingAlert').hide();
+                        $('#modalEditJadwal').data('orig-group', jadwalData.GroupPeserta);
+                        $('#modalEditJadwal').data('orig-tanggal', jadwalData.Tanggal);
+                        $('#modalEditJadwal').data('orig-jam', jadwalData.Jam);
+
+                        // Update label opsi Group di modal edit agar terlihat mana yang sudah ada jadwal
+                        $('#editGroupPeserta option').each(function() {
+                            const grpVal = $(this).val();
+                            const existing = (response.data || []).find(g => g.GroupPeserta === grpVal && g.rows && g.rows.some(r => String(r.id) !== String(jadwalData.id)));
+                            if (existing) {
+                                $(this).text(`${grpVal} (Sudah ada jadwal: ${existing.Tanggal} • ${existing.Jam})`);
+                            } else {
+                                $(this).text(`${grpVal}${grpVal === jadwalData.GroupPeserta ? ' (Grup saat ini)' : ' (Kosong)'}`);
+                            }
+                        });
+
                         if (isPanitiaTpq || isOperatorTpq) {
                             // Panitia TPQ atau operator TPQ selalu pra-munaqosah
                             $('#editTypeUjian').val('pra-munaqosah');
@@ -902,6 +999,42 @@
                     }
                 }
             }, 'json');
+        });
+
+        // Deteksi otomatis tanggal & jam saat ganti Group di modal Edit individual
+        $('#editGroupPeserta').change(function() {
+            const targetGroup = $(this).val();
+            const currentEditId = $('#editId').val();
+            const origGroup = $('#modalEditJadwal').data('orig-group');
+            const origTanggal = $('#modalEditJadwal').data('orig-tanggal');
+            const origJam = $('#modalEditJadwal').data('orig-jam');
+
+            if (targetGroup === origGroup) {
+                $('#editTargetExistingAlert').hide();
+                $('#editTanggal').val(origTanggal).prop('readonly', false);
+                $('#editJam').val(origJam).prop('readonly', false);
+                return;
+            }
+
+            const existingTarget = (jadwalDataCache || []).find(g =>
+                g.GroupPeserta === targetGroup &&
+                g.rows &&
+                g.rows.some(r => String(r.id) !== String(currentEditId))
+            );
+
+            if (existingTarget) {
+                const tglObj = new Date(existingTarget.Tanggal + 'T00:00:00');
+                const tglFmt = tglObj.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                $('#editTargetExistingAlert')
+                    .html(`<i class="fas fa-info-circle mr-1"></i> <strong>${targetGroup}</strong> sudah memiliki jadwal (<strong>${tglFmt}</strong>, Jam <strong>${existingTarget.Jam}</strong>). Tanggal &amp; Jam otomatis disesuaikan.`)
+                    .show();
+                $('#editTanggal').val(existingTarget.Tanggal).prop('readonly', true);
+                $('#editJam').val(existingTarget.Jam).prop('readonly', true);
+            } else {
+                $('#editTargetExistingAlert').hide();
+                $('#editTanggal').val(origTanggal).prop('readonly', false);
+                $('#editJam').val(origJam).prop('readonly', false);
+            }
         });
 
         // Update jadwal
@@ -1010,6 +1143,121 @@
             });
         });
 
+        // Klik kolom Group untuk pindah/edit grup massal
+        function updateMoveGroupTargetDetails() {
+            const targetGroup = $('#moveTargetGroup').val();
+            const sourceTanggal = $('#moveSourceTanggal').val();
+            const sourceJam = $('#moveSourceJam').val();
+            const existingTarget = (jadwalDataCache || []).find(g => g.GroupPeserta === targetGroup && g.rows && g.rows.length > 0);
+
+            if (existingTarget) {
+                const tglObj = new Date(existingTarget.Tanggal + 'T00:00:00');
+                const tglFmt = tglObj.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                $('#moveTargetExistingAlert')
+                    .html(`<i class="fas fa-info-circle mr-1"></i> <strong>${targetGroup}</strong> sudah memiliki jadwal (<strong>${tglFmt}</strong>, Jam <strong>${existingTarget.Jam}</strong>). Semua TPQ akan otomatis mengikuti tanggal & jam grup ini.`)
+                    .show();
+                $('#moveTargetTanggal').val(existingTarget.Tanggal).prop('readonly', true);
+                $('#moveTargetJam').val(existingTarget.Jam).prop('readonly', true);
+            } else {
+                $('#moveTargetExistingAlert').hide();
+                $('#moveTargetTanggal').val(sourceTanggal).prop('readonly', false);
+                $('#moveTargetJam').val(sourceJam).prop('readonly', false);
+            }
+        }
+
+        $(document).on('click', '.btn-edit-group', function() {
+            const sourceGroup = $(this).data('group');
+            const sourceTanggal = $(this).data('tanggal');
+            const sourceJam = $(this).data('jam');
+            const countTpq = $(this).data('count');
+
+            $('#moveSourceGroup').val(sourceGroup);
+            $('#moveSourceTanggal').val(sourceTanggal);
+            $('#moveSourceJam').val(sourceJam);
+
+            const tglObj = new Date(sourceTanggal + 'T00:00:00');
+            const tglFmt = tglObj.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            $('#moveSourceInfo').text(`${sourceGroup} (${countTpq} TPQ • ${tglFmt}, Jam ${sourceJam || '-'})`);
+
+            const select = $('#moveTargetGroup');
+            select.empty();
+            allGroups.forEach(function(grp) {
+                if (grp === sourceGroup) return;
+                const existing = (jadwalDataCache || []).find(g => g.GroupPeserta === grp && g.rows && g.rows.length > 0);
+                const statusText = existing ? ` (Sudah ada jadwal: ${existing.Tanggal} • ${existing.Jam})` : ' (Kosong)';
+                select.append(`<option value="${grp}">${grp}${statusText}</option>`);
+            });
+
+            updateMoveGroupTargetDetails();
+            $('#modalMoveGroup').modal('show');
+        });
+
+        $('#moveTargetGroup').change(function() {
+            updateMoveGroupTargetDetails();
+        });
+
+        $('#btnConfirmMoveGroup').click(function() {
+            const tahunAjaran = $('#filterTahunAjaran').val() || currentTahunAjaran;
+            const typeUjian = (isPanitiaTpq || isOperatorTpq) ? 'pra-munaqosah' : $('#filterTypeUjian').val();
+            const sourceGroup = $('#moveSourceGroup').val();
+            const sourceTanggal = $('#moveSourceTanggal').val();
+            const sourceJam = $('#moveSourceJam').val();
+            const targetGroup = $('#moveTargetGroup').val();
+            const targetTanggal = $('#moveTargetTanggal').val();
+            const targetJam = $('#moveTargetJam').val();
+
+            if (!targetGroup || !targetTanggal || !targetJam) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Data Belum Lengkap',
+                    text: 'Pilih grup tujuan, tanggal, dan jam terlebih dahulu.'
+                });
+                return;
+            }
+
+            Swal.fire({
+                title: 'Memindahkan grup...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.post('<?= base_url("backend/munaqosah/move-group-jadwal-peserta-ujian") ?>', {
+                tahunAjaran: tahunAjaran,
+                typeUjian: typeUjian,
+                sourceGroup: sourceGroup,
+                sourceTanggal: sourceTanggal,
+                sourceJam: sourceJam,
+                targetGroup: targetGroup,
+                targetTanggal: targetTanggal,
+                targetJam: targetJam
+            }, function(response) {
+                Swal.close();
+                if (response && response.success) {
+                    $('#modalMoveGroup').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: response.message
+                    });
+                    loadJadwal();
+                    loadAvailableGroups();
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: (response && response.message) ? response.message : 'Gagal memindahkan grup'
+                    });
+                }
+            }, 'json').fail(function() {
+                Swal.close();
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Gagal menghubungi server saat memindahkan grup'
+                });
+            });
+        });
+
         // Print PDF
         $('#btnPrintPdf').click(function() {
             const tahunAjaran = $('#filterTahunAjaran').val() || currentTahunAjaran;
@@ -1085,4 +1333,5 @@
         loadAvailableGroups(); // Load grup saat pertama kali
     });
 </script>
+<?= $this->include('backend/Munaqosah/_modalExportGambar'); ?>
 <?= $this->endSection(); ?>
