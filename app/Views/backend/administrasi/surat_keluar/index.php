@@ -204,19 +204,53 @@
                                                 </a>
                                             </div>
                                         </div>
-                                        <?php if (($s['ReviewStatus'] ?? '') === 'Revisi'): ?>
+                                        <?php
+                                        $revStatus  = $s['ReviewStatus'] ?? '';
+                                        $revBy      = $s['ReviewedBy'] ?? '-';
+                                        $revAtRaw   = $s['ReviewedAt'] ?? '';
+                                        $revAtFmt   = !empty($revAtRaw) ? date('d/m/Y H:i', strtotime($revAtRaw)) . ' WIB' : '-';
+                                        $revAtShort = !empty($revAtRaw) ? date('d/m H:i', strtotime($revAtRaw)) : '';
+                                        $revCatatan = $s['ReviewCatatan'] ?? '';
+                                        ?>
+                                        <?php if ($revStatus === 'Revisi'): ?>
                                             <div class="mt-1">
-                                                <button type="button" class="btn btn-xs btn-outline-warning text-dark btn-lihat-catatan-revisi"
-                                                    data-reviewer="<?= esc($s['ReviewedBy'] ?? 'Reviewer') ?>"
-                                                    data-catatan="<?= esc($s['ReviewCatatan'] ?? '') ?>">
-                                                    <i class="fas fa-comment-dots mr-1"></i> Ada Revisi
+                                                <button type="button" class="btn btn-xs btn-outline-warning text-dark font-weight-bold btn-info-review"
+                                                    data-status="Revisi"
+                                                    data-id="<?= $s['Id'] ?>"
+                                                    data-nomor="<?= esc($s['NomorSurat'] ?? '-') ?>"
+                                                    data-hal="<?= esc($s['Hal'] ?? '-') ?>"
+                                                    data-reviewer="<?= esc($revBy) ?>"
+                                                    data-reviewed-at="<?= esc($revAtFmt) ?>"
+                                                    data-catatan="<?= esc($revCatatan) ?>"
+                                                    data-can-edit="<?= ($s['Status'] === 'Draft') ? '1' : '0' ?>"
+                                                    title="Klik untuk melihat detail revisi">
+                                                    <i class="fas fa-exclamation-circle text-warning mr-1"></i>Revisi
+                                                    <i class="fas fa-info-circle ml-1 text-info"></i>
                                                 </button>
+                                                <div class="text-muted" style="font-size: 10px; line-height: 1.2; margin-top: 2px;">
+                                                    <?= esc($revBy) ?><?= $revAtShort ? ' • ' . esc($revAtShort) : '' ?>
+                                                </div>
                                             </div>
-                                        <?php elseif (($s['ReviewStatus'] ?? '') === 'Disetujui'): ?>
+                                        <?php elseif ($revStatus === 'Disetujui'): ?>
                                             <div class="mt-1">
-                                                <small class="text-success font-weight-bold" title="Disetujui oleh <?= esc($s['ReviewedBy'] ?? '-') ?>">
+                                                <span class="text-success font-weight-bold small">
                                                     <i class="fas fa-check-double"></i> Disetujui
-                                                </small>
+                                                </span>
+                                                <button type="button" class="btn btn-xs btn-link text-info p-0 ml-1 btn-info-review"
+                                                    data-status="Disetujui"
+                                                    data-id="<?= $s['Id'] ?>"
+                                                    data-nomor="<?= esc($s['NomorSurat'] ?? '-') ?>"
+                                                    data-hal="<?= esc($s['Hal'] ?? '-') ?>"
+                                                    data-reviewer="<?= esc($revBy) ?>"
+                                                    data-reviewed-at="<?= esc($revAtFmt) ?>"
+                                                    data-catatan="<?= esc($revCatatan) ?>"
+                                                    data-can-edit="0"
+                                                    title="Klik untuk melihat detail persetujuan">
+                                                    <i class="fas fa-info-circle"></i>
+                                                </button>
+                                                <div class="text-muted" style="font-size: 10px; line-height: 1.2; margin-top: 1px;">
+                                                    <?= esc($revBy) ?><?= $revAtShort ? ' • ' . esc($revAtShort) : '' ?>
+                                                </div>
                                             </div>
                                         <?php endif; ?>
                                     </td>
@@ -499,13 +533,64 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    $(document).on('click', '.btn-lihat-catatan-revisi', function() {
-        const reviewer = $(this).data('reviewer');
-        const catatan = $(this).data('catatan');
+    $(document).on('click', '.btn-info-review, .btn-lihat-catatan-revisi', function() {
+        const status     = $(this).data('status') || 'Revisi';
+        const idSurat    = $(this).data('id') || '';
+        const nomor      = $(this).data('nomor') || '-';
+        const hal        = $(this).data('hal') || '-';
+        const reviewer   = $(this).data('reviewer') || '-';
+        const reviewedAt = $(this).data('reviewed-at') || '-';
+        const catatan    = $(this).data('catatan') || '';
+        const canEdit    = String($(this).data('can-edit') || '0') === '1';
+
+        const isRevisi   = (status === 'Revisi');
+        const badgeHtml  = isRevisi
+            ? '<span class="badge badge-warning text-dark px-2 py-1"><i class="fas fa-exclamation-circle mr-1"></i>Perlu Revisi</span>'
+            : '<span class="badge badge-success px-2 py-1"><i class="fas fa-check-double mr-1"></i>Disetujui</span>';
+        const actorLabel = isRevisi ? 'Direvisi oleh' : 'Disetujui oleh';
+        const catatanEsc = catatan
+            ? $('<div>').text(catatan).html().replace(/\n/g, '<br>')
+            : '<span class="text-muted font-italic">Tidak ada catatan tambahan.</span>';
+
+        const htmlBody = `
+            <div class="text-left small">
+                <div class="mb-2">${badgeHtml}</div>
+                <table class="table table-sm table-borderless mb-2">
+                    <tr>
+                        <td class="text-muted pl-0" style="width: 115px;">Nomor Surat</td>
+                        <td class="font-weight-bold">: ${$('<div>').text(nomor).html()}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted pl-0">Perihal</td>
+                        <td>: ${$('<div>').text(hal).html()}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted pl-0">${actorLabel}</td>
+                        <td class="font-weight-bold">: ${$('<div>').text(reviewer).html()}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted pl-0">Waktu</td>
+                        <td>: ${$('<div>').text(reviewedAt).html()}</td>
+                    </tr>
+                </table>
+                <div class="font-weight-bold mb-1">${isRevisi ? 'Poin / Catatan Revisi:' : 'Catatan Persetujuan:'}</div>
+                <div class="p-2 bg-light rounded border" style="max-height: 180px; overflow-y: auto;">${catatanEsc}</div>
+            </div>
+        `;
+
         Swal.fire({
-            title: 'Catatan Revisi',
-            html: '<div class="text-left"><strong>Dari:</strong> ' + reviewer + '<hr class="my-2"><div class="p-2 bg-light rounded border">' + $('<div>').text(catatan).html() + '</div></div>',
-            icon: 'info'
+            title: isRevisi ? 'Detail Revisi Surat' : 'Detail Persetujuan Surat',
+            html: htmlBody,
+            icon: isRevisi ? 'warning' : 'success',
+            showCancelButton: canEdit && !!idSurat,
+            confirmButtonText: 'Tutup',
+            cancelButtonText: '<i class="fas fa-edit mr-1"></i> Edit Surat Sekarang',
+            cancelButtonColor: '#ffc107',
+            reverseButtons: true
+        }).then((res) => {
+            if (res.dismiss === Swal.DismissReason.cancel && idSurat) {
+                window.location.href = '<?= base_url('backend/administrasi/surat-keluar/edit') ?>/' + idSurat;
+            }
         });
     });
 
