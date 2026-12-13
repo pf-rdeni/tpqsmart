@@ -1684,6 +1684,7 @@ ${text}
                         printIconColor = santri.isPeserta ? 'text-success' : 'text-danger';
                         printDisabled = santri.isPeserta ? '' : 'disabled';
                     }
+                }
 
                 // Button copy hanya muncul jika sudah register dan memiliki HasKey
                 let copyButton = '';
