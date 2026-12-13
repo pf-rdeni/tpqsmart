@@ -154,6 +154,7 @@
                             </div>
                             <div class="align-self-end">
                                 <button id="btnReload" class="btn btn-sm btn-primary"><i class="fas fa-sync-alt"></i> Muat</button>
+                                <button id="btnOpenGenerateJadwal" class="btn btn-sm btn-warning ml-2 font-weight-bold"><i class="fas fa-bolt"></i> Generate Jadwal</button>
                                 <button id="btnPrintPdf" class="btn btn-sm btn-danger ml-2"><i class="fas fa-file-pdf"></i> Print PDF</button>
                                 <button id="btnExportGambar" class="btn btn-sm btn-success ml-2"><i class="fas fa-image"></i> Export Gambar 9:16</button>
                             </div>
@@ -366,6 +367,7 @@
     </div>
 </div>
 <?= $this->include('backend/Munaqosah/_modalExportGambar'); ?>
+<?= $this->include('backend/Munaqosah/modalGenerateJadwal'); ?>
 <?= $this->endSection(); ?>
 
 <?= $this->section('scripts'); ?>
@@ -1334,4 +1336,5 @@
     });
 </script>
 <?= $this->include('backend/Munaqosah/_modalExportGambar'); ?>
+<?= $this->include('backend/Munaqosah/modalGenerateJadwal'); ?>
 <?= $this->endSection(); ?>

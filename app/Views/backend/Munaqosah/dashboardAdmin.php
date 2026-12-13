@@ -380,6 +380,14 @@
                                                     <a href="<?= $menu_items['konfigurasi'] ?>" class="list-group-item list-group-item-action">
                                                         <i class="fas fa-sliders-h"></i> Konfigurasi
                                                     </a>
+                                                    <?php
+                                                    $toolsModelDash = new \App\Models\ToolsModel();
+                                                    $activeHasKeyLen = max(6, min(32, $toolsModelDash->getSettingAsInt('0', 'MunaqosahHasKeyLength', 10)));
+                                                    ?>
+                                                    <a href="<?= base_url('backend/tools/pengaturan-haskey') ?>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                                                        <span><i class="fas fa-key"></i> Pengaturan HashKey Munaqosah</span>
+                                                        <span class="badge badge-primary badge-pill"><?= $activeHasKeyLen ?> Karakter</span>
+                                                    </a>
                                                 </div>
                                             </div>
 

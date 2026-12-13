@@ -41,6 +41,20 @@
             padding-bottom: 0.1cm;
         }
 
+        .kartu-group-badge {
+            position: absolute;
+            top: 0.12cm;
+            right: 0.15cm;
+            border: 1px solid #000;
+            padding: 0 4px;
+            font-size: 7.5px;
+            font-weight: bold;
+            border-radius: 2px;
+            background: #fff;
+            color: #000;
+            line-height: 1.3;
+        }
+
         .kartu-content {
             height: calc(100% - 0.5cm);
             display: flex;
@@ -150,6 +164,10 @@
 <body>
     <?php foreach ($peserta as $p): ?>
         <div class="kartu">
+            <?php if (!empty($p['GroupPeserta'])): ?>
+                <?php $groupShort = preg_replace('/^Group\s*/i', 'G', trim((string)$p['GroupPeserta'])); ?>
+                <span class="kartu-group-badge"><?= esc($groupShort) ?></span>
+            <?php endif; ?>
             <!-- Header -->
             <div class="kartu-header">
                 No peserta <?= $p['TypeUjian'] ?>

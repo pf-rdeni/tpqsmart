@@ -7822,18 +7822,91 @@ class Munaqosah extends BaseController
     }
 
     /**
-     * Generate unique key untuk HasKey peserta munaqosah
-     * Menggunakan random bytes yang aman seperti di Rapor.php
+     * Generate unique key (panjang fleksibel dari ToolsModel MunaqosahHasKeyLength, default 10) untuk HasKey peserta munaqosah
      */
-    private function generateUniqueHasKey()
+    private function generateUniqueHasKey(): string
     {
-        do {
-            $hasKey = base64_encode(random_bytes(24));
-            $hasKey = str_replace(['+', '/', '='], ['-', '_', ''], $hasKey); // URL-safe
+        $toolsModel = new \App\Models\ToolsModel();
+        $targetLen  = $toolsModel->getSettingAsInt('0', 'MunaqosahHasKeyLength', 10);
+        $targetLen  = max(6, min(32, $targetLen));
 
-        } while ($this->db->table('tbl_munaqosah_peserta')->where('HasKey', $hasKey)->get()->getRow());
+        $alphabet  = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $maxIdx    = strlen($alphabet) - 1;
+        $hasOldCol = $this->db->fieldExists('OldHasKey', 'tbl_munaqosah_peserta');
+
+        do {
+            $hasKey = '';
+            for ($i = 0; $i < $targetLen; $i++) {
+                $hasKey .= $alphabet[random_int(0, $maxIdx)];
+            }
+            $builder = $this->db->table('tbl_munaqosah_peserta')->groupStart()->where('HasKey', $hasKey);
+            if ($hasOldCol) {
+                $builder->orWhere('OldHasKey', $hasKey);
+            }
+            $exists = $builder->groupEnd()->get()->getRow();
+        } while ($exists);
 
         return $hasKey;
+    }
+
+    /**
+     * Migrasi aman seluruh HasKey ke panjang target (dari ToolsModel) dengan menyimpan key lama ke OldHasKey (Admin only)
+     */
+    public function migrateHasKeyTo10Chars()
+    {
+        $idTpq = session()->get('IdTpq');
+        $isAdmin = in_groups('Admin') && (empty($idTpq) || $idTpq == 0);
+        if (!$isAdmin) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang dapat menjalankan migrasi HasKey.'
+            ]);
+        }
+
+        try {
+            $toolsModel = new \App\Models\ToolsModel();
+            $targetLen  = $toolsModel->getSettingAsInt('0', 'MunaqosahHasKeyLength', 10);
+            $targetLen  = max(6, min(32, $targetLen));
+
+            if (!$this->db->fieldExists('OldHasKey', 'tbl_munaqosah_peserta')) {
+                $this->db->query('ALTER TABLE `tbl_munaqosah_peserta` ADD COLUMN `OldHasKey` VARCHAR(255) NULL DEFAULT NULL AFTER `HasKey`, ADD INDEX `idx_munaqosah_peserta_old_haskey` (`OldHasKey`)');
+            }
+
+            $rows = $this->db->table('tbl_munaqosah_peserta')
+                ->select('id, HasKey, OldHasKey')
+                ->groupStart()
+                    ->where('HasKey IS NULL', null, false)
+                    ->orWhere('HasKey', '')
+                    ->orWhere('CHAR_LENGTH(HasKey) !=', $targetLen)
+                ->groupEnd()
+                ->get()
+                ->getResultArray();
+
+            $migrated = 0;
+            foreach ($rows as $row) {
+                $oldKey = trim((string)($row['HasKey'] ?? ''));
+                $newKey = $this->generateUniqueHasKey();
+                $updateData = ['HasKey' => $newKey];
+                if ($oldKey !== '' && strlen($oldKey) !== $targetLen && empty($row['OldHasKey'])) {
+                    $updateData['OldHasKey'] = $oldKey;
+                }
+                $this->db->table('tbl_munaqosah_peserta')->where('id', $row['id'])->update($updateData);
+                $migrated++;
+            }
+
+            return $this->response->setJSON([
+                'success'       => true,
+                'migratedCount' => $migrated,
+                'targetLength'  => $targetLen,
+                'message'       => "Berhasil memigrasikan {$migrated} HasKey ke {$targetLen} karakter (key lama tersimpan di OldHasKey)."
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Error in migrateHasKeyTo10Chars: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal migrasi HasKey: ' . $e->getMessage()
+            ]);
+        }
     }
 
     /**
@@ -10090,12 +10163,85 @@ class Munaqosah extends BaseController
     }
 
     /**
-     * PDF #1: List Peserta Per TPQ (Model 2, mengalir dengan garis potong)
+     * Susun ulang blok TPQ dengan Best-Fit Decreasing (bin packing) agar ruang kertas A4 terisi maksimal tanpa banyak ruang kosong
+     */
+    private function packTpqEntriesForPages(array $entries): array
+    {
+        if (count($entries) <= 1) {
+            return $entries;
+        }
+
+        $estimateHeightMm = static function (array $entry): float {
+            $rows = max(1, count($entry['peserta'] ?? []));
+            // Overhead header TPQ + thead + border + cut-line (~28mm), tiap baris ~6.0mm
+            return 28.0 + ($rows * 6.0);
+        };
+
+        $normalEntries = [];
+        $oversizedEntries = [];
+        foreach ($entries as $entry) {
+            $h = $estimateHeightMm($entry);
+            $entry['_estHeight'] = $h;
+            if ($h > 250.0) {
+                $oversizedEntries[] = $entry;
+            } else {
+                $normalEntries[] = $entry;
+            }
+        }
+
+        // Urutkan dari yang terbesar agar Best-Fit Decreasing mengisi celah kertas sepadat mungkin
+        usort($normalEntries, static function ($a, $b) {
+            return $b['_estHeight'] <=> $a['_estHeight'];
+        });
+
+        $pages = [
+            ['cap' => 252.0, 'used' => 0.0, 'items' => []],
+        ];
+
+        foreach ($normalEntries as $entry) {
+            $h = $entry['_estHeight'];
+            $bestPageIdx = -1;
+            $minRemaining = PHP_FLOAT_MAX;
+
+            foreach ($pages as $pIdx => $page) {
+                $remaining = $page['cap'] - ($page['used'] + $h);
+                if ($remaining >= 0 && $remaining < $minRemaining) {
+                    $minRemaining = $remaining;
+                    $bestPageIdx = $pIdx;
+                }
+            }
+
+            if ($bestPageIdx === -1) {
+                $pages[] = ['cap' => 268.0, 'used' => $h, 'items' => [$entry]];
+            } else {
+                $pages[$bestPageIdx]['used'] += $h;
+                $pages[$bestPageIdx]['items'][] = $entry;
+            }
+        }
+
+        $packed = [];
+        foreach ($pages as $page) {
+            foreach ($page['items'] as $item) {
+                unset($item['_estHeight']);
+                $packed[] = $item;
+            }
+        }
+        foreach ($oversizedEntries as $item) {
+            unset($item['_estHeight']);
+            $packed[] = $item;
+        }
+
+        return $packed;
+    }
+
+    /**
+     * PDF #1: List Peserta Per TPQ (Model 2, mengalir dengan garis potong & bin-packing hemat kertas)
      */
     public function printListPesertaJadwal()
     {
         $p = $this->resolveAdministrasiParams();
         $entries = $this->getJadwalTpqPesertaGrouped($p['idTahunAjaran'], $p['typeUjian'], $p['idTpq'], $p['groupFilter']);
+        $entries = $this->packTpqEntriesForPages($entries);
 
         $html = view('backend/Munaqosah/printListPesertaJadwal', [
             'entries'       => $entries,
@@ -10177,6 +10323,7 @@ class Munaqosah extends BaseController
             $pesertaData = [];
             foreach ($entries as $entry) {
                 foreach ($entry['peserta'] as $row) {
+                    $row['GroupPeserta'] = $entry['GroupPeserta'] ?? null;
                     $pesertaData[] = $row;
                 }
             }
@@ -16674,6 +16821,167 @@ class Munaqosah extends BaseController
             'targetTanggal' => $finalTanggal,
             'targetJam' => $finalJam
         ]);
+    }
+
+    /**
+     * Ambil daftar TPQ beserta jumlah peserta untuk fitur Generate Jadwal Otomatis
+     */
+    public function getTpqPesertaForGenerate()
+    {
+        try {
+            $idTahunAjaran = $this->request->getGet('tahunAjaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
+            $typeUjian     = $this->request->getGet('typeUjian') ?: 'munaqosah';
+
+            $idTpq         = session()->get('IdTpq');
+            $isPanitiaTpq  = in_groups('Panitia') && $this->getIdTpqFromPanitiaUsername(user()->username) != 0;
+            $isOperatorTpq = in_groups('Operator') && !empty($idTpq) && $idTpq != 0;
+
+            if ($isPanitiaTpq) {
+                $idTpq     = $this->getIdTpqFromPanitiaUsername(user()->username);
+                $typeUjian = 'pra-munaqosah';
+            } elseif ($isOperatorTpq) {
+                $typeUjian = 'pra-munaqosah';
+            }
+
+            $isAdmin = empty($idTpq) || $idTpq == 0;
+            $tpqRows = $this->pesertaMunaqosahModel->getTpqFromPeserta(
+                $idTahunAjaran,
+                ($isAdmin && !$isPanitiaTpq && !$isOperatorTpq) ? null : $idTpq
+            );
+
+            $existingJadwal = $this->munaqosahJadwalUjianModel->getJadwalGrouped($idTahunAjaran, $typeUjian);
+            $existingTpqMap = [];
+            foreach ($existingJadwal as $ej) {
+                $existingTpqMap[$ej['IdTpq']] = true;
+            }
+
+            $result = [];
+            foreach ($tpqRows as $tpq) {
+                $jumlah = $this->munaqosahJadwalUjianModel->getCountPesertaByTpq(
+                    $tpq['IdTpq'],
+                    $idTahunAjaran,
+                    $typeUjian
+                );
+                $result[] = [
+                    'IdTpq'             => $tpq['IdTpq'],
+                    'NamaTpq'           => $tpq['NamaTpq'] ?? '-',
+                    'KelurahanDesa'     => $tpq['KelurahanDesa'] ?? '-',
+                    'Jumlah'            => (int)$jumlah,
+                    'hasExistingJadwal' => isset($existingTpqMap[$tpq['IdTpq']]),
+                ];
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'data'    => $result,
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Error in getTpqPesertaForGenerate: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal memuat data TPQ: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Simpan hasil Generate Jadwal Otomatis secara batch
+     */
+    public function saveGeneratedJadwal()
+    {
+        try {
+            $idTahunAjaran = $this->request->getPost('tahunAjaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
+            $typeUjian     = $this->request->getPost('typeUjian') ?: 'munaqosah';
+            $modeExisting  = $this->request->getPost('modeExisting') ?: 'replace';
+            $itemsRaw      = $this->request->getPost('items');
+            $items         = is_string($itemsRaw) ? json_decode($itemsRaw, true) : $itemsRaw;
+
+            if (!is_array($items) || empty($items)) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Tidak ada data jadwal untuk disimpan.',
+                ]);
+            }
+
+            $idTpq         = session()->get('IdTpq');
+            $isPanitiaTpq  = in_groups('Panitia') && $this->getIdTpqFromPanitiaUsername(user()->username) != 0;
+            $isOperatorTpq = in_groups('Operator') && !empty($idTpq) && $idTpq != 0;
+
+            if ($isPanitiaTpq) {
+                $idTpq     = $this->getIdTpqFromPanitiaUsername(user()->username);
+                $typeUjian = 'pra-munaqosah';
+            } elseif ($isOperatorTpq) {
+                $typeUjian = 'pra-munaqosah';
+            }
+            $isAdmin = empty($idTpq) || $idTpq == 0;
+
+            $this->db->transStart();
+
+            if ($modeExisting === 'replace') {
+                $delQuery = $this->munaqosahJadwalUjianModel
+                    ->where('IdTahunAjaran', $idTahunAjaran)
+                    ->where('TypeUjian', $typeUjian)
+                    ->where('Status', 'aktif');
+                if (!$isAdmin || $isPanitiaTpq || $isOperatorTpq) {
+                    $delQuery->where('IdTpq', $idTpq);
+                }
+                $delQuery->delete();
+            }
+
+            $existingTpqMap = [];
+            if ($modeExisting === 'only_empty') {
+                $existingRows = $this->munaqosahJadwalUjianModel->getJadwalGrouped($idTahunAjaran, $typeUjian);
+                foreach ($existingRows as $er) {
+                    $existingTpqMap[$er['IdTpq']] = true;
+                }
+            }
+
+            $savedCount = 0;
+            foreach ($items as $item) {
+                $itemTpq = $item['IdTpq'] ?? '';
+                if ($itemTpq === '' || empty($item['GroupPeserta']) || empty($item['Tanggal']) || empty($item['Jam'])) {
+                    continue;
+                }
+                if ((!$isAdmin || $isPanitiaTpq || $isOperatorTpq) && $itemTpq != $idTpq) {
+                    continue;
+                }
+                if ($modeExisting === 'only_empty' && isset($existingTpqMap[$itemTpq])) {
+                    continue;
+                }
+
+                $this->munaqosahJadwalUjianModel->insert([
+                    'GroupPeserta'  => $item['GroupPeserta'],
+                    'Tanggal'       => $item['Tanggal'],
+                    'Jam'           => $item['Jam'],
+                    'IdTpq'         => $itemTpq,
+                    'IdTahunAjaran' => $idTahunAjaran,
+                    'TypeUjian'     => $typeUjian,
+                    'Status'        => 'aktif',
+                ]);
+                $savedCount++;
+            }
+
+            $this->db->transComplete();
+
+            if ($this->db->transStatus() === false) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Gagal menyimpan jadwal ke database.',
+                ]);
+            }
+
+            return $this->response->setJSON([
+                'success'    => true,
+                'savedCount' => $savedCount,
+                'message'    => "Berhasil menyimpan {$savedCount} jadwal TPQ.",
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Error in saveGeneratedJadwal: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Terjadi kesalahan: ' . $e->getMessage(),
+            ]);
+        }
     }
 
     public function deleteJadwalPesertaUjian($id)

@@ -41,7 +41,7 @@ $monthsId = [
         body {
             font-family: Arial, sans-serif;
             font-size: 9.5pt;
-            color: #1e293b;
+            color: #000000;
             margin: 0;
             padding: 0;
         }
@@ -49,35 +49,36 @@ $monthsId = [
             text-align: center;
             margin-bottom: 10px;
             padding-bottom: 6px;
-            border-bottom: 2px solid #065f46;
+            border-bottom: 2px solid #000000;
         }
         .doc-title h2 {
             margin: 0 0 2px 0;
             font-size: 12.5pt;
-            color: #064e3b;
+            color: #000000;
         }
         .doc-title p {
             margin: 0;
             font-size: 8.5pt;
-            color: #475569;
+            color: #333333;
         }
         .tpq-block {
-            border: 1.5px solid #047857;
-            border-radius: 6px;
+            border: 1.5px solid #000000;
+            border-radius: 4px;
             overflow: hidden;
             margin-bottom: 8px;
             page-break-inside: avoid;
         }
         .tpq-block-large {
-            border: 1.5px solid #047857;
-            border-radius: 6px;
+            border: 1.5px solid #000000;
+            border-radius: 4px;
             overflow: hidden;
             margin-bottom: 8px;
         }
         .tpq-header {
-            background-color: #065f46;
-            color: #ffffff;
-            padding: 7px 10px;
+            background-color: #f3f4f6;
+            color: #000000;
+            border-bottom: 1.5px solid #000000;
+            padding: 6px 10px;
         }
         .tpq-header-top {
             width: 100%;
@@ -90,35 +91,36 @@ $monthsId = [
         }
         .badge-group {
             display: inline-block;
-            background-color: #f59e0b;
-            color: #064e3b;
+            background-color: #ffffff;
+            color: #000000;
+            border: 1.5px solid #000000;
             font-weight: bold;
             font-size: 8.5pt;
-            padding: 2px 8px;
-            border-radius: 10px;
+            padding: 1.5px 8px;
+            border-radius: 8px;
             margin-right: 6px;
         }
         .schedule-text {
             font-size: 9pt;
             font-weight: bold;
-            color: #fde68a;
+            color: #000000;
         }
         .tpq-name {
             font-size: 11pt;
             font-weight: bold;
-            color: #ffffff;
+            color: #000000;
             margin-top: 3px;
         }
         .tpq-desa {
             font-size: 8.5pt;
             font-weight: normal;
-            color: #d1fae5;
+            color: #333333;
         }
         .tpq-total {
             text-align: right;
             font-size: 9.5pt;
             font-weight: bold;
-            color: #fde68a;
+            color: #000000;
             white-space: nowrap;
         }
         table.peserta-table {
@@ -127,11 +129,10 @@ $monthsId = [
             font-size: 8.8pt;
         }
         table.peserta-table th {
-            background-color: #ecfdf5;
-            color: #065f46;
-            border-top: 1px solid #a7f3d0;
-            border-bottom: 1px solid #047857;
-            border-right: 1px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #000000;
+            border-bottom: 1.2px solid #000000;
+            border-right: 1px solid #999999;
             padding: 4px 6px;
             font-weight: bold;
             text-align: center;
@@ -140,8 +141,8 @@ $monthsId = [
             border-right: none;
         }
         table.peserta-table td {
-            border-bottom: 1px solid #e2e8f0;
-            border-right: 1px solid #e2e8f0;
+            border-bottom: 1px solid #cccccc;
+            border-right: 1px solid #cccccc;
             padding: 3.5px 6px;
             vertical-align: middle;
         }
@@ -149,11 +150,11 @@ $monthsId = [
             border-right: none;
         }
         table.peserta-table tr.zebra {
-            background-color: #f8fafc;
+            background-color: #f9fafb;
         }
         .cut-line {
             margin: 10px 0 12px 0;
-            border-top: 1.5px dashed #64748b;
+            border-top: 1.5px dashed #000000;
             text-align: center;
             position: relative;
             height: 8px;
@@ -161,7 +162,7 @@ $monthsId = [
         .cut-label {
             display: inline-block;
             background: #ffffff;
-            color: #64748b;
+            color: #333333;
             font-size: 7.5pt;
             padding: 0 8px;
             position: relative;

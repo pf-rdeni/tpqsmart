@@ -1633,6 +1633,12 @@
                                         <p>Pengaturan Umum</p>
                                     </a>
                                 </li>
+                                <li class="nav-item">
+                                    <a href=<?php echo base_url('backend/tools/pengaturan-haskey') ?> class="nav-link">
+                                        <i class="fas fa-key nav-icon text-warning"></i>
+                                        <p>HashKey Munaqosah</p>
+                                    </a>
+                                </li>
                             <?php endif; ?>
                             <?php if (in_groups('Admin') || $isActiveOperator): ?>
                                 <li class="nav-item">

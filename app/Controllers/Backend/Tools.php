@@ -665,4 +665,88 @@ class Tools extends BaseController
             ]);
         }
     }
+
+    /**
+     * Halaman Pengaturan HashKey Munaqosah (Khusus Admin)
+     */
+    public function pengaturanHasKey()
+    {
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = in_groups('Admin') && (empty($sessionIdTpq) || $sessionIdTpq == 0);
+        if (!$isAdmin) {
+            return redirect()->to('/backend')->with('error', 'Hanya Admin yang dapat mengakses pengaturan HashKey.');
+        }
+
+        $hasKeyLength = $this->toolsModel->getSettingAsInt('0', 'MunaqosahHasKeyLength', 10);
+        $hasKeyLength = max(6, min(32, $hasKeyLength));
+
+        $db = \Config\Database::connect();
+        $totalPeserta = (int)$db->table('tbl_munaqosah_peserta')->countAllResults();
+        $totalSesuai  = (int)$db->table('tbl_munaqosah_peserta')
+            ->where('CHAR_LENGTH(HasKey) =', $hasKeyLength)
+            ->countAllResults();
+        $totalPerluMigrasi = (int)$db->table('tbl_munaqosah_peserta')
+            ->groupStart()
+                ->where('HasKey IS NULL', null, false)
+                ->orWhere('HasKey', '')
+                ->orWhere('CHAR_LENGTH(HasKey) !=', $hasKeyLength)
+            ->groupEnd()
+            ->countAllResults();
+
+        return view('backend/tools/pengaturanHasKey', [
+            'page_title'         => 'Pengaturan HashKey Munaqosah',
+            'hasKeyLength'       => $hasKeyLength,
+            'totalPeserta'       => $totalPeserta,
+            'totalSesuai'        => $totalSesuai,
+            'totalPerluMigrasi'  => $totalPerluMigrasi,
+        ]);
+    }
+
+    /**
+     * Simpan pengaturan panjang HashKey Munaqosah ke tbl_tools (Khusus Admin)
+     */
+    public function savePengaturanHasKey()
+    {
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = in_groups('Admin') && (empty($sessionIdTpq) || $sessionIdTpq == 0);
+        if (!$isAdmin) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang dapat mengubah pengaturan ini.'
+            ]);
+        }
+
+        $length = (int)($this->request->getPost('hasKeyLength') ?? 10);
+        if ($length < 6 || $length > 32) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Panjang HashKey harus antara 6 sampai 32 karakter.'
+            ]);
+        }
+
+        $existing = $this->toolsModel->where([
+            'IdTpq'      => '0',
+            'SettingKey' => 'MunaqosahHasKeyLength',
+        ])->first();
+
+        $saveData = [
+            'IdTpq'        => '0',
+            'SettingKey'   => 'MunaqosahHasKeyLength',
+            'SettingValue' => (string)$length,
+            'SettingType'  => 'number',
+            'Description'  => 'Panjang karakter HasKey peserta Munaqosah (6-32 karakter)',
+        ];
+
+        if ($existing) {
+            $this->toolsModel->update($existing['id'], $saveData);
+        } else {
+            $this->toolsModel->insert($saveData);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'length'  => $length,
+            'message' => "Panjang HashKey berhasil disimpan menjadi {$length} karakter."
+        ]);
+    }
 }

@@ -642,6 +642,8 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('tools/delete-tools/(:num)', 'Tools::deleteTools/$1');
     $routes->get('tools/pengaturan-rangking', 'Tools::pengaturanRangking');
     $routes->post('tools/save-pengaturan-rangking', 'Tools::savePengaturanRangking');
+    $routes->get('tools/pengaturan-haskey', 'Tools::pengaturanHasKey');
+    $routes->post('tools/save-pengaturan-haskey', 'Tools::savePengaturanHasKey');
 
     // Extra Routes (Download Kustomisasi)
     $routes->get('extra/showDownload', 'Extra::showDownload');
@@ -653,6 +655,9 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('munaqosah/save-jadwal-peserta-ujian', 'Munaqosah::saveJadwalPesertaUjian');
     $routes->post('munaqosah/update-jadwal-peserta-ujian/(:num)', 'Munaqosah::updateJadwalPesertaUjian/$1');
     $routes->post('munaqosah/move-group-jadwal-peserta-ujian', 'Munaqosah::moveGroupJadwalPesertaUjian');
+    $routes->get('munaqosah/get-tpq-peserta-for-generate', 'Munaqosah::getTpqPesertaForGenerate');
+    $routes->post('munaqosah/save-generated-jadwal', 'Munaqosah::saveGeneratedJadwal');
+    $routes->match(['GET', 'POST'], 'munaqosah/migrate-haskey-10', 'Munaqosah::migrateHasKeyTo10Chars');
     $routes->get('munaqosah/delete-jadwal-peserta-ujian/(:num)', 'Munaqosah::deleteJadwalPesertaUjian/$1');
     $routes->get('munaqosah/get-tpq-from-peserta', 'Munaqosah::getTpqFromPeserta');
     $routes->get('munaqosah/print-jadwal-peserta', 'Munaqosah::printJadwalPeserta');

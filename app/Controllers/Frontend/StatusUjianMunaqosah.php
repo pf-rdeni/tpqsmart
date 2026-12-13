@@ -98,12 +98,19 @@ class StatusUjianMunaqosah extends BaseController
             return null;
         }
         
-        $peserta = $this->munaqosahPesertaModel
+        $db = \Config\Database::connect();
+        $hasOldCol = $db->fieldExists('OldHasKey', 'tbl_munaqosah_peserta');
+
+        $query = $this->munaqosahPesertaModel
             ->select('tbl_munaqosah_peserta.*, tbl_santri_baru.NamaSantri, tbl_santri_baru.JenisKelamin, tbl_santri_baru.TempatLahirSantri, tbl_santri_baru.TanggalLahirSantri, tbl_santri_baru.NamaAyah, tbl_tpq.NamaTpq')
             ->join('tbl_santri_baru', 'tbl_santri_baru.IdSantri = tbl_munaqosah_peserta.IdSantri', 'left')
             ->join('tbl_tpq', 'tbl_tpq.IdTpq = tbl_munaqosah_peserta.IdTpq', 'left')
-            ->where('tbl_munaqosah_peserta.HasKey', $hasKey)
-            ->first();
+            ->groupStart()
+                ->where('tbl_munaqosah_peserta.HasKey', $hasKey);
+        if ($hasOldCol) {
+            $query->orWhere('tbl_munaqosah_peserta.OldHasKey', $hasKey);
+        }
+        $peserta = $query->groupEnd()->first();
             
         return $peserta;
     }

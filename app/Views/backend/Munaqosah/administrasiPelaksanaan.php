@@ -645,6 +645,75 @@
         return true;
     }
 
+    function generatePdfWithProgress(url, fetchOptions, titleText) {
+        let pct = 10;
+        let elapsed = 0;
+        let timerId = null;
+
+        Swal.fire({
+            title: titleText || 'Membuat PDF Kartu Ujian...',
+            html: `
+                <div class="mb-2 small text-muted" id="admPdfProgressMsg">Menyiapkan data &amp; QR Code peserta...</div>
+                <div class="progress" style="height: 22px; border-radius: 6px;">
+                    <div id="admPdfProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary font-weight-bold" role="progressbar" style="width: 10%;">10%</div>
+                </div>
+                <div class="mt-2 small text-muted" id="admPdfProgressTimer">Waktu berjalan: 0 detik</div>
+            `,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false
+        });
+
+        timerId = setInterval(function() {
+            elapsed += 0.5;
+            if (pct < 92) {
+                pct += (pct < 50 ? 6 : (pct < 80 ? 3 : 1));
+                pct = Math.min(92, pct);
+            }
+            const msg = pct < 35
+                ? 'Menyiapkan data &amp; QR Code peserta...'
+                : (pct < 75 ? 'Merender tata letak Kartu Ujian (PDF)...' : 'Menyusun halaman akhir PDF, mohon tunggu...');
+            $('#admPdfProgressMsg').html(msg);
+            $('#admPdfProgressBar').css('width', pct + '%').text(pct + '%');
+            $('#admPdfProgressTimer').text('Waktu berjalan: ' + Math.floor(elapsed) + ' detik');
+        }, 500);
+
+        fetch(url, fetchOptions)
+            .then(async function(res) {
+                const ct = (res.headers.get('content-type') || '').toLowerCase();
+                if (!res.ok || !ct.includes('application/pdf')) {
+                    throw new Error('Server tidak mengembalikan file PDF.');
+                }
+                return res.blob();
+            })
+            .then(function(blob) {
+                clearInterval(timerId);
+                $('#admPdfProgressBar').css('width', '100%').text('100%').removeClass('bg-primary').addClass('bg-success');
+                $('#admPdfProgressMsg').text('PDF siap! Membuka tab baru...');
+
+                const blobUrl = URL.createObjectURL(blob);
+                setTimeout(function() {
+                    Swal.close();
+                    const win = window.open(blobUrl, '_blank');
+                    if (!win) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'PDF Kartu Siap',
+                            html: `<a href="${blobUrl}" download="Kartu_Ujian.pdf" class="btn btn-primary btn-sm"><i class="fas fa-download mr-1"></i> Klik untuk Unduh PDF</a>`
+                        });
+                    }
+                }, 300);
+            })
+            .catch(function(err) {
+                clearInterval(timerId);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal Membuat PDF',
+                    text: err.message || 'Terjadi kesalahan saat membuat PDF kartu ujian.'
+                });
+            });
+    }
+
     $(document).on('click', '.btn-card7-submit', function(e) {
         const btn = $(this);
         const actionType = btn.data('action-type');
@@ -652,13 +721,23 @@
         const form = $('#formListPesertaJadwal');
         const targetAction = btn.attr('formaction');
 
-        const isReady = checkJadwalAndKartuReady(groupVal, actionType, function() {
-            form.attr('action', targetAction);
-            form[0].submit();
-        });
+        const runAction = function() {
+            if (actionType === 'kartu') {
+                const fd = new FormData(form[0]);
+                generatePdfWithProgress(targetAction, { method: 'POST', body: fd }, 'Membuat PDF Kartu Ujian...');
+            } else {
+                form.attr('action', targetAction);
+                form[0].submit();
+            }
+        };
+
+        const isReady = checkJadwalAndKartuReady(groupVal, actionType, runAction);
 
         if (!isReady) {
             e.preventDefault();
+        } else if (actionType === 'kartu') {
+            e.preventDefault();
+            runAction();
         } else {
             form.attr('action', targetAction);
         }
@@ -670,12 +749,21 @@
         const groupVal = link.data('group');
         const href = link.attr('href');
 
-        const isReady = checkJadwalAndKartuReady(groupVal, actionType, function() {
-            window.open(href, '_blank');
-        });
+        const runQuick = function() {
+            if (actionType === 'kartu') {
+                generatePdfWithProgress(href, { method: 'GET' }, 'Membuat PDF Kartu ' + groupVal + '...');
+            } else {
+                window.open(href, '_blank');
+            }
+        };
+
+        const isReady = checkJadwalAndKartuReady(groupVal, actionType, runQuick);
 
         if (!isReady) {
             e.preventDefault();
+        } else if (actionType === 'kartu') {
+            e.preventDefault();
+            runQuick();
         }
     });
 })();

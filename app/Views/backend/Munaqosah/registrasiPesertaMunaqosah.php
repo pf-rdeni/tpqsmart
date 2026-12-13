@@ -442,70 +442,91 @@
         });
     });
 
-    function printKartuUjianPerTpq(idTpq, namaTpq, typeUjian, tahunAjaran) {
-        // Show loading
+    function submitPdfPostWithProgress(actionUrl, dataObj, titleText, subText) {
+        let pct = 10;
+        let elapsed = 0;
+        let timerId = null;
+
         Swal.fire({
-            title: 'Menyiapkan Kartu Ujian...',
-            text: `Sedang memproses kartu ujian untuk ${namaTpq}`,
+            title: titleText || 'Menyiapkan Kartu Ujian...',
+            html: `
+                <div class="mb-2 small text-muted" id="regPdfProgressMsg">${subText || 'Menyiapkan data &amp; QR Code peserta...'}</div>
+                <div class="progress" style="height: 22px; border-radius: 6px;">
+                    <div id="regPdfProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary font-weight-bold" role="progressbar" style="width: 10%;">10%</div>
+                </div>
+                <div class="mt-2 small text-muted" id="regPdfProgressTimer">Waktu berjalan: 0 detik</div>
+            `,
             allowOutsideClick: false,
             allowEscapeKey: false,
-            showConfirmButton: false,
-            didOpen: () => {
-                Swal.showLoading();
+            showConfirmButton: false
+        });
+
+        timerId = setInterval(function() {
+            elapsed += 0.5;
+            if (pct < 92) {
+                pct += (pct < 50 ? 6 : (pct < 80 ? 3 : 1));
+                pct = Math.min(92, pct);
             }
+            const msg = pct < 35
+                ? 'Menyiapkan data &amp; QR Code peserta...'
+                : (pct < 75 ? 'Merender tata letak Kartu Ujian (PDF)...' : 'Menyusun halaman akhir PDF, mohon tunggu...');
+            $('#regPdfProgressMsg').html(msg);
+            $('#regPdfProgressBar').css('width', pct + '%').text(pct + '%');
+            $('#regPdfProgressTimer').text('Waktu berjalan: ' + Math.floor(elapsed) + ' detik');
+        }, 500);
+
+        const fd = new FormData();
+        Object.keys(dataObj).forEach(key => {
+            fd.append(key, typeof dataObj[key] === 'object' ? JSON.stringify(dataObj[key]) : dataObj[key]);
         });
-
-        // Prepare data for print
-        const printData = {
-            idTpq: idTpq,
-            typeUjian: typeUjian,
-            tahunAjaran: tahunAjaran
-        };
-
-        // Create form for POST request
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = '<?= base_url('backend/munaqosah/printKartuUjianPerTpq') ?>';
-        form.target = '_blank';
-
-        // Add form fields
-        Object.keys(printData).forEach(key => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = key;
-            input.value = printData[key];
-            form.appendChild(input);
-        });
-
-        // Add CSRF token if available
         const csrfToken = document.querySelector('meta[name="csrf-token"]');
         if (csrfToken) {
-            const csrfInput = document.createElement('input');
-            csrfInput.type = 'hidden';
-            csrfInput.name = '<?= csrf_token() ?>';
-            csrfInput.value = csrfToken.getAttribute('content');
-            form.appendChild(csrfInput);
+            fd.append('<?= csrf_token() ?>', csrfToken.getAttribute('content'));
         }
 
-        // Submit form
-        document.body.appendChild(form);
-        form.submit();
-        document.body.removeChild(form);
+        fetch(actionUrl, { method: 'POST', body: fd })
+            .then(async function(res) {
+                const ct = (res.headers.get('content-type') || '').toLowerCase();
+                if (!res.ok || !ct.includes('application/pdf')) {
+                    throw new Error('Server tidak mengembalikan file PDF.');
+                }
+                return res.blob();
+            })
+            .then(function(blob) {
+                clearInterval(timerId);
+                $('#regPdfProgressBar').css('width', '100%').text('100%').removeClass('bg-primary').addClass('bg-success');
+                $('#regPdfProgressMsg').text('PDF siap! Membuka tab baru...');
 
-        // Close loading
-        Swal.close();
+                const blobUrl = URL.createObjectURL(blob);
+                setTimeout(function() {
+                    Swal.close();
+                    const win = window.open(blobUrl, '_blank');
+                    if (!win) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Kartu Ujian Siap!',
+                            html: `<a href="${blobUrl}" download="Kartu_Ujian.pdf" class="btn btn-primary btn-sm"><i class="fas fa-download mr-1"></i> Klik untuk Unduh PDF</a>`
+                        });
+                    }
+                }, 300);
+            })
+            .catch(function(err) {
+                clearInterval(timerId);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal Membuat PDF',
+                    text: err.message || 'Gagal memproses kartu ujian.'
+                });
+            });
+    }
 
-        // Show success message
-        Swal.fire({
-            toast: true,
-            position: 'top-end',
-            icon: 'success',
-            title: 'Kartu Ujian Dibuka!',
-            text: `Kartu ujian untuk ${namaTpq} telah dibuka dalam tab baru`,
-            showConfirmButton: false,
-            timer: 3000,
-            timerProgressBar: true
-        });
+    function printKartuUjianPerTpq(idTpq, namaTpq, typeUjian, tahunAjaran) {
+        submitPdfPostWithProgress(
+            '<?= base_url('backend/munaqosah/printKartuUjianPerTpq') ?>',
+            { idTpq: idTpq, typeUjian: typeUjian, tahunAjaran: tahunAjaran },
+            'Menyiapkan Kartu Ujian...',
+            `Sedang memproses kartu ujian untuk ${namaTpq}`
+        );
     }
     <?php endif; ?>
 </script>
@@ -1740,20 +1761,28 @@ ${text}
         }
 
         function selectAllSantri() {
-            $('.santri-checkbox:not(:disabled)').each(function() {
+            const $rows = (santriDataTable !== null)
+                ? $(santriDataTable.rows({ search: 'applied' }).nodes())
+                : $('#santriTableBody tr');
+
+            $rows.find('.santri-checkbox:not(:disabled)').each(function() {
                 if (!$(this).is(':checked')) {
                     $(this).prop('checked', true);
-                    const santriId = $(this).val();
-                    if (!selectedSantri.includes(santriId)) {
-                        selectedSantri.push(santriId);
-                    }
+                }
+                const santriId = $(this).val();
+                if (!selectedSantri.includes(santriId)) {
+                    selectedSantri.push(santriId);
                 }
             });
             updateProcessButton();
         }
 
         function clearSelection() {
-            $('.santri-checkbox').prop('checked', false);
+            const $rows = (santriDataTable !== null)
+                ? $(santriDataTable.rows().nodes())
+                : $('#santriTableBody tr');
+
+            $rows.find('.santri-checkbox').prop('checked', false);
             selectedSantri = [];
             previewData = [];
             updateProcessButton();
@@ -1896,85 +1925,27 @@ ${text}
         });
 
         function printKartuUjian() {
-            // Show loading
-            Swal.fire({
-                title: 'Menyiapkan Kartu Ujian...',
-                text: 'Sedang memproses data untuk print kartu ujian',
-                allowOutsideClick: false,
-                allowEscapeKey: false,
-                showConfirmButton: false,
-                didOpen: () => {
-                    Swal.showLoading();
-                }
-            });
-
-            // Ambil semua santri yang memiliki status sudah terdaftar
             const validSantriIds = [];
             $('#santriTableBody tr').each(function() {
                 const statusBadge = $(this).find('td:nth-child(2) .badge');
-                // Cek apakah ada icon check-circle dengan class text-success (menandakan sudah terdaftar)
                 const hasCheckIcon = statusBadge.find('.fa-check-circle.text-success').length > 0;
-                // Ambil ID Santri dari checkbox value
                 const santriId = $(this).find('.santri-checkbox').val();
-
                 if (hasCheckIcon) {
                     validSantriIds.push(santriId);
                 }
             });
-
-            // Prepare data for print
-            const printData = {
-                santri_ids: validSantriIds,
-                typeUjian: $('#typeUjian').val(),
-                tahunAjaran: $('#tahunAjaran').val(),
-                filterTpq: getFilterTpqValue(),
-                filterKelas: $('#filterKelas').val()
-            };
-
-            // Create form for POST request
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = '<?= base_url('backend/munaqosah/printKartuUjian') ?>';
-            form.target = '_blank';
-
-            // Add form fields
-            Object.keys(printData).forEach(key => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = key;
-                input.value = typeof printData[key] === 'object' ? JSON.stringify(printData[key]) : printData[key];
-                form.appendChild(input);
-            });
-
-            // Add CSRF token if available
-            const csrfToken = document.querySelector('meta[name="csrf-token"]');
-            if (csrfToken) {
-                const csrfInput = document.createElement('input');
-                csrfInput.type = 'hidden';
-                csrfInput.name = '<?= csrf_token() ?>';
-                csrfInput.value = csrfToken.getAttribute('content');
-                form.appendChild(csrfInput);
-            }
-
-            // Submit form
-            document.body.appendChild(form);
-            form.submit();
-            document.body.removeChild(form);
-
-            // Close loading
-            Swal.close();
-
-            // Show success message
-            Swal.fire({
-                toast: true,
-                position: 'top-end',
-                icon: 'success',
-                title: 'Kartu Ujian Dibuka!',
-                text: 'Kartu ujian telah dibuka dalam tab baru untuk dicetak',
-                showConfirmButton: false,
-                timer: 3000,
-                timerProgressBar: true
-            });
+            submitPdfPostWithProgress(
+                '<?= base_url('backend/munaqosah/printKartuUjian') ?>',
+                {
+                    santri_ids: validSantriIds,
+                    typeUjian: $('#typeUjian').val(),
+                    tahunAjaran: $('#tahunAjaran').val(),
+                    filterTpq: getFilterTpqValue(),
+                    filterKelas: $('#filterKelas').val()
+                },
+                'Menyiapkan Kartu Ujian...',
+                'Sedang memproses data & QR Code kartu ujian'
+            );
         }
 
         function printSingleKartuUjian(santriId, santriName) {
