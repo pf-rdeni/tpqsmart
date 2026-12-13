@@ -557,8 +557,8 @@
                                 </li>
                                 <li class="nav-item">
                                     <a href=<?php echo base_url('backend/munaqosah/registrasi-peserta?type=munaqosah&tpq=0') ?> class="nav-link">
-                                        <i class="fas fa-user-plus nav-icon text-warning"></i>
-                                        <p>Registrasi Peserta</p>
+                                        <i class="fas fa-id-card nav-icon text-warning"></i>
+                                        <p>Aktivasi &amp; Kartu Ujian</p>
                                     </a>
                                 </li>
                                 <li class="nav-item">
@@ -595,8 +595,8 @@
                             <?php if ((in_groups('Panitia') || in_groups('Admin') || $isActiveOperator) && !in_groups('Juri')): ?>
                                 <li class="nav-item">
                                     <a href=<?php echo base_url('backend/munaqosah/registrasi-peserta') ?> class="nav-link">
-                                        <i class="fas fa-user-plus nav-icon text-warning"></i>
-                                        <p>Registrasi Peserta</p>
+                                        <i class="fas fa-id-card nav-icon text-warning"></i>
+                                        <p>Aktivasi &amp; Kartu Ujian</p>
                                     </a>
                                 </li>
                                 <li class="nav-item">

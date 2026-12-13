@@ -9894,6 +9894,24 @@ class Munaqosah extends BaseController
             ->orderBy('IdGrupMateriUjian', 'ASC')
             ->get()->getResultArray();
 
+        // Ringkasan Grup Jadwal Ujian untuk Card List Peserta, Serah Terima & Kartu Ujian
+        $jadwalTpqEntries = $this->getJadwalTpqPesertaGrouped($idTahunAjaran, $typeUjian, $idTpq, 'all');
+        $jadwalGroupSummary = [];
+        foreach ($jadwalTpqEntries as $entry) {
+            $gName = $entry['GroupPeserta'] ?? '-';
+            if (!isset($jadwalGroupSummary[$gName])) {
+                $jadwalGroupSummary[$gName] = [
+                    'GroupPeserta' => $gName,
+                    'Tanggal'      => $entry['Tanggal'] ?? '',
+                    'Jam'          => $entry['Jam'] ?? '',
+                    'jumlah_tpq'   => 0,
+                    'total_peserta'=> 0,
+                ];
+            }
+            $jadwalGroupSummary[$gName]['jumlah_tpq']++;
+            $jadwalGroupSummary[$gName]['total_peserta'] += count($entry['peserta']);
+        }
+
         $data = [
             'page_title' => 'Administrasi Pelaksanaan Ujian Munaqosah',
             'title' => 'Administrasi Pelaksanaan Ujian Munaqosah',
@@ -9909,9 +9927,299 @@ class Munaqosah extends BaseController
             'materiList' => $materiList,
             'grupMateriList' => $grupMateriList,
             'kategoriKesalahan' => $kategoriKesalahan,
+            'jadwalGroupSummary' => array_values($jadwalGroupSummary),
         ];
 
         return view('backend/Munaqosah/administrasiPelaksanaan', $data);
+    }
+
+    /**
+     * Ambil data TPQ & peserta terdaftar berdasarkan jadwal ujian (urut Tanggal -> Jam -> Group -> NamaTpq -> NoPeserta)
+     */
+    private function getJadwalTpqPesertaGrouped(string $idTahunAjaran, string $typeUjian, $idTpq = 0, string $groupFilter = 'all'): array
+    {
+        $jadwalBuilder = $this->db->table('tbl_munaqosah_jadwal_ujian j')
+            ->select('j.GroupPeserta, j.Tanggal, j.Jam, j.IdTpq, t.NamaTpq, t.KelurahanDesa')
+            ->join('tbl_tpq t', 't.IdTpq = j.IdTpq', 'left')
+            ->where('j.IdTahunAjaran', $idTahunAjaran)
+            ->where('j.TypeUjian', $typeUjian)
+            ->where('j.Status', 'aktif');
+
+        if (!empty($idTpq) && $idTpq != 0) {
+            $jadwalBuilder->where('j.IdTpq', $idTpq);
+        }
+
+        if ($groupFilter !== '' && $groupFilter !== 'all') {
+            $jadwalBuilder->where('j.GroupPeserta', $groupFilter);
+        }
+
+        $jadwalRows = $jadwalBuilder
+            ->orderBy('j.Tanggal', 'ASC')
+            ->orderBy('j.Jam', 'ASC')
+            ->orderBy('j.GroupPeserta', 'ASC')
+            ->orderBy('t.NamaTpq', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        if (empty($jadwalRows)) {
+            return [];
+        }
+
+        // Ambil seluruh peserta terdaftar sekaligus agar tidak N+1 query
+        $tpqIds = array_values(array_unique(array_column($jadwalRows, 'IdTpq')));
+        $pesertaBuilder = $this->db->table('tbl_munaqosah_registrasi_uji mn');
+        $select = 'mp.*, s.*, t.NamaTpq, t.KelurahanDesa, mn.NoPeserta, mn.TypeUjian, '
+            . 'COALESCE('
+            . '(SELECT k.NamaKelas FROM tbl_kelas_santri ks LEFT JOIN tbl_kelas k ON k.IdKelas = ks.IdKelas WHERE ks.IdSantri = mn.IdSantri ORDER BY (ks.IdTahunAjaran = mn.IdTahunAjaran AND ks.IdTpq = mn.IdTpq AND ks.Status = 1) DESC, (ks.IdTahunAjaran = mn.IdTahunAjaran AND ks.Status = 1) DESC, (ks.IdTahunAjaran = mn.IdTahunAjaran) DESC, (ks.Status = 1) DESC, ks.Id DESC LIMIT 1), '
+            . '(SELECT k2.NamaKelas FROM tbl_kelas k2 WHERE k2.IdKelas = s.IdKelas)'
+            . ') AS NamaKelas';
+        $pesertaBuilder->select($select, false)
+            ->join('tbl_santri_baru s', 's.IdSantri = mn.IdSantri', 'left')
+            ->join('tbl_munaqosah_peserta mp', 'mp.IdSantri = mn.IdSantri AND mp.IdTahunAjaran = mn.IdTahunAjaran', 'left')
+            ->join('tbl_tpq t', 't.IdTpq = mn.IdTpq', 'left')
+            ->where('mn.IdTahunAjaran', $idTahunAjaran)
+            ->where('mn.TypeUjian', $typeUjian)
+            ->whereIn('mn.IdTpq', $tpqIds)
+            ->where('mn.NoPeserta IS NOT NULL')
+            ->where('mn.NoPeserta !=', '')
+            ->groupBy('mn.IdSantri')
+            ->orderBy('mn.NoPeserta', 'ASC')
+            ->orderBy('s.NamaSantri', 'ASC');
+
+        $allPeserta = $pesertaBuilder->get()->getResultArray();
+        $pesertaByTpq = [];
+        foreach ($allPeserta as $p) {
+            $pTpq = $p['IdTpq'] ?? '';
+            if (!isset($pesertaByTpq[$pTpq])) {
+                $pesertaByTpq[$pTpq] = [];
+            }
+            $pesertaByTpq[$pTpq][] = $p;
+        }
+
+        $entries = [];
+        foreach ($jadwalRows as $jr) {
+            $jr['peserta'] = $pesertaByTpq[$jr['IdTpq']] ?? [];
+            $entries[] = $jr;
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Enrich peserta array with QR code & footer QR code (shared by printKartuUjian & printKartuUjianJadwal)
+     */
+    private function attachQrCodesToPeserta(array $pesertaData): array
+    {
+        if (empty($pesertaData)) {
+            return [];
+        }
+
+        $hasKeyRows = $this->db->table('tbl_munaqosah_peserta')
+            ->whereIn('IdSantri', array_column($pesertaData, 'IdSantri'))
+            ->get()
+            ->getResultArray();
+
+        $hasKeyMap = [];
+        foreach ($hasKeyRows as $hk) {
+            $hasKeyMap[$hk['IdSantri']] = $hk['HasKey'];
+        }
+
+        $batchUpdateData = [];
+        foreach ($pesertaData as &$peserta) {
+            $peserta['HasKey'] = $peserta['HasKey'] ?? ($hasKeyMap[$peserta['IdSantri']] ?? null);
+            $noPeserta = $peserta['NoPeserta'];
+
+            $qrOptions = new QROptions([
+                'outputType'   => \chillerlan\QRCode\Output\QROutputInterface::MARKUP_SVG,
+                'eccLevel'     => \chillerlan\QRCode\Common\EccLevel::L,
+                'scale'        => 2,
+                'imageBase64'  => false,
+                'addQuietzone' => true,
+                'quietzoneSize'=> 1,
+            ]);
+
+            $qrCode = new QRCode($qrOptions);
+            $svgContent = $qrCode->render((string)$noPeserta);
+            $peserta['qrCode'] = '<img src="data:image/svg+xml;base64,' . base64_encode($svgContent) . '" style="width: 30px; height: 30px;" />';
+
+            if (!empty($peserta['HasKey'])) {
+                $hash = $peserta['HasKey'];
+            } else {
+                $hash = $this->generateUniqueHasKey();
+                $batchUpdateData[] = [
+                    'IdSantri' => $peserta['IdSantri'],
+                    'HasKey'   => $hash,
+                ];
+            }
+
+            $footerQrCode = new QRCode($qrOptions);
+            $footerSvg = $footerQrCode->render('https://tpqsmart.simpedis.com/cek-status/' . $hash);
+            $peserta['footerQrCode'] = '<img src="data:image/svg+xml;base64,' . base64_encode($footerSvg) . '" style="width: 50px; height: 50px;" />';
+        }
+        unset($peserta);
+
+        if (!empty($batchUpdateData)) {
+            $this->db->table('tbl_munaqosah_peserta')->updateBatch($batchUpdateData, 'IdSantri');
+        }
+
+        return $pesertaData;
+    }
+
+    private function resolveAdministrasiParams(): array
+    {
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin      = in_groups('Admin') && (empty($sessionIdTpq) || $sessionIdTpq == 0);
+        $isLembaga    = !$isAdmin && (!empty($sessionIdTpq) && $sessionIdTpq != 0 || in_groups('Operator') || in_groups('User'));
+
+        $idTahunAjaran = $this->request->getVar('tahun_ajaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
+        $typeUjian     = $this->request->getVar('type') ?: ($isLembaga ? 'pra-munaqosah' : 'munaqosah');
+        $idTpq         = $this->request->getVar('tpq') ?? ($isLembaga ? $sessionIdTpq : 0);
+        $groupFilter   = trim((string)($this->request->getVar('group_peserta') ?? 'all'));
+
+        if ($isLembaga) {
+            $typeUjian = 'pra-munaqosah';
+            $idTpq     = $sessionIdTpq;
+        }
+
+        return [
+            'idTahunAjaran' => $idTahunAjaran,
+            'typeUjian'     => $typeUjian,
+            'idTpq'         => $idTpq,
+            'groupFilter'   => $groupFilter ?: 'all',
+        ];
+    }
+
+    /**
+     * PDF #1: List Peserta Per TPQ (Model 2, mengalir dengan garis potong)
+     */
+    public function printListPesertaJadwal()
+    {
+        $p = $this->resolveAdministrasiParams();
+        $entries = $this->getJadwalTpqPesertaGrouped($p['idTahunAjaran'], $p['typeUjian'], $p['idTpq'], $p['groupFilter']);
+
+        $html = view('backend/Munaqosah/printListPesertaJadwal', [
+            'entries'       => $entries,
+            'tahunAjaran'   => $p['idTahunAjaran'],
+            'typeUjian'     => $p['typeUjian'],
+            'groupFilter'   => $p['groupFilter'],
+            'generated_at'  => date('d/m/Y H:i:s'),
+        ]);
+
+        $options = new \Dompdf\Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('defaultFont', 'Arial');
+        $options->set('isFontSubsettingEnabled', true);
+
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+        $filename = 'List_Peserta_Per_TPQ_' . str_replace('/', '_', $p['idTahunAjaran']) . '_' . $p['typeUjian'] . '.pdf';
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+            ->setBody($dompdf->output());
+    }
+
+    /**
+     * PDF #2: Rekap Serah Terima Kartu Ujian (Catatan Panitia)
+     */
+    public function printRekapSerahTerimaKartu()
+    {
+        $p = $this->resolveAdministrasiParams();
+        $entries = $this->getJadwalTpqPesertaGrouped($p['idTahunAjaran'], $p['typeUjian'], $p['idTpq'], $p['groupFilter']);
+
+        $html = view('backend/Munaqosah/printRekapSerahTerimaKartu', [
+            'entries'       => $entries,
+            'tahunAjaran'   => $p['idTahunAjaran'],
+            'typeUjian'     => $p['typeUjian'],
+            'groupFilter'   => $p['groupFilter'],
+            'generated_at'  => date('d/m/Y H:i:s'),
+        ]);
+
+        $options = new \Dompdf\Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('defaultFont', 'Arial');
+        $options->set('isFontSubsettingEnabled', true);
+
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+        $filename = 'Rekap_Serah_Terima_Kartu_' . str_replace('/', '_', $p['idTahunAjaran']) . '_' . $p['typeUjian'] . '.pdf';
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+            ->setBody($dompdf->output());
+    }
+
+    /**
+     * PDF #3: Kartu Ujian Terurut Sesuai Jadwal & List TPQ
+     */
+    public function printKartuUjianJadwal()
+    {
+        try {
+            ini_set('memory_limit', '256M');
+            set_time_limit(300);
+            mb_internal_encoding('UTF-8');
+
+            $p = $this->resolveAdministrasiParams();
+            $entries = $this->getJadwalTpqPesertaGrouped($p['idTahunAjaran'], $p['typeUjian'], $p['idTpq'], $p['groupFilter']);
+
+            $pesertaData = [];
+            foreach ($entries as $entry) {
+                foreach ($entry['peserta'] as $row) {
+                    $pesertaData[] = $row;
+                }
+            }
+
+            if (empty($pesertaData)) {
+                return redirect()->back()->with('error', 'Belum ada peserta terdaftar (memiliki No. Kartu) untuk filter jadwal yang dipilih.');
+            }
+
+            $pesertaData = $this->attachQrCodesToPeserta($pesertaData);
+
+            $html = view('backend/Munaqosah/printKartuUjian', [
+                'peserta'     => $pesertaData,
+                'typeUjian'   => $p['typeUjian'],
+                'tahunAjaran' => $p['idTahunAjaran'],
+            ]);
+
+            $options = new \Dompdf\Options();
+            $options->set('isHtml5ParserEnabled', true);
+            $options->set('isPhpEnabled', true);
+            $options->set('isRemoteEnabled', false);
+            $options->set('defaultFont', 'Arial');
+            $options->set('isFontSubsettingEnabled', true);
+            $options->set('defaultMediaType', 'print');
+            $options->set('isJavascriptEnabled', false);
+            $options->set('isCssFloatEnabled', true);
+
+            $dompdf = new \Dompdf\Dompdf($options);
+            $dompdf->loadHtml($html);
+            $dompdf->setPaper('F4', 'portrait');
+            $dompdf->render();
+
+            if (ob_get_length()) {
+                ob_end_clean();
+            }
+            $filename = 'Kartu_Ujian_Sesuai_Jadwal_' . $p['typeUjian'] . '_' . date('Y-m-d_H-i-s') . '.pdf';
+            return $this->response
+                ->setHeader('Content-Type', 'application/pdf')
+                ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+                ->setBody($dompdf->output());
+        } catch (\Throwable $e) {
+            log_message('error', 'Error in printKartuUjianJadwal: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal mencetak kartu ujian: ' . $e->getMessage());
+        }
     }
 
     /**

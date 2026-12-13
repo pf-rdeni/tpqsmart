@@ -595,6 +595,9 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->match(['GET', 'POST'], 'munaqosah/print-rekap-ruangan-juri', 'Munaqosah::printRekapRuanganJuri');
     $routes->match(['GET', 'POST'], 'munaqosah/print-absensi-peserta', 'Munaqosah::printAbsensiPeserta');
     $routes->match(['GET', 'POST'], 'munaqosah/print-label-antrian', 'Munaqosah::printLabelAntrian');
+    $routes->match(['GET', 'POST'], 'munaqosah/print-list-peserta-jadwal', 'Munaqosah::printListPesertaJadwal');
+    $routes->match(['GET', 'POST'], 'munaqosah/print-rekap-serah-terima-kartu', 'Munaqosah::printRekapSerahTerimaKartu');
+    $routes->match(['GET', 'POST'], 'munaqosah/print-kartu-ujian-jadwal', 'Munaqosah::printKartuUjianJadwal');
 
     // Panitia Munaqosah Routes
     $routes->post('munaqosah/generate-username-panitia', 'Munaqosah::generateUsernamePanitia');

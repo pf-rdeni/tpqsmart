@@ -420,6 +420,264 @@
                 </div>
             </div>
         </div>
+
+        <!-- CARD 7: LIST PESERTA PER TPQ, REKAP SERAH TERIMA & KARTU UJIAN SESUAI JADWAL -->
+        <div class="col-lg-12 mb-4">
+            <div class="card border shadow-sm">
+                <div class="card-header text-white d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #064e3b 0%, #047857 100%);">
+                    <h5 class="card-title mb-0 font-weight-bold">
+                        <i class="fas fa-cut mr-2"></i> 7. List Peserta Per TPQ, Rekap Serah Terima &amp; Kartu Ujian (Sesuai Jadwal)
+                    </h5>
+                    <span class="badge badge-warning text-dark font-weight-bold">Sinkron Jadwal &amp; No. Kartu</span>
+                </div>
+                <div class="card-body">
+                    <?php
+                    $jadwalSummaryArr = $jadwalGroupSummary ?? [];
+                    $totalPesertaTeraktivasi = 0;
+                    foreach ($jadwalSummaryArr as $jgSum) {
+                        $totalPesertaTeraktivasi += (int)($jgSum['total_peserta'] ?? 0);
+                    }
+                    $typeAgendaLabel = ($typeUjian === 'pra-munaqosah') ? 'Pra-Munaqosah (Lembaga)' : 'Munaqosah (Admin)';
+                    $taDisplayLabel  = preg_match('/^\d{8}$/', (string)$idTahunAjaran)
+                        ? 'T.A ' . substr($idTahunAjaran, 0, 4) . '/' . substr($idTahunAjaran, 4, 4)
+                        : 'T.A ' . $idTahunAjaran;
+                    ?>
+                    <p class="text-muted small mb-2">
+                        Cetak <strong>List Peserta siap potong per TPQ</strong> (Model 2 dengan garis potong), <strong>Rekap Serah Terima Kartu</strong> untuk catatan panitia, serta <strong>Kartu Ujian</strong> peserta yang sudah teregistrasi dengan urutan identik (<em>Tanggal &rarr; Jam &rarr; Grup &rarr; Nama TPQ &rarr; No. Kartu</em>).
+                    </p>
+
+                    <?php if (empty($jadwalSummaryArr)): ?>
+                        <div class="alert alert-warning py-2 px-3 small mb-3">
+                            <i class="fas fa-exclamation-triangle mr-1"></i>
+                            <strong>Jadwal Belum Dibuat:</strong> Belum ada jadwal <strong><?= esc($typeAgendaLabel); ?></strong> untuk filter ini.
+                            <a href="<?= base_url('backend/munaqosah/jadwal-peserta-ujian'); ?>" class="alert-link ml-1">Buat Jadwal Sekarang &rarr;</a>
+                        </div>
+                    <?php elseif ($totalPesertaTeraktivasi === 0): ?>
+                        <div class="alert alert-info py-2 px-3 small mb-3">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            <strong>Kartu Belum Diaktivasi:</strong> Jadwal sudah tersedia (<strong><?= count($jadwalSummaryArr); ?> Grup</strong>), namun belum ada peserta yang memiliki <strong>No. Kartu</strong>.
+                            <a href="<?= base_url('backend/munaqosah/registrasi-peserta'); ?>" class="alert-link ml-1">Buka Aktivasi &amp; Kartu Ujian &rarr;</a>
+                        </div>
+                    <?php else: ?>
+                        <div class="alert alert-success py-2 px-3 small mb-3">
+                            <i class="fas fa-check-circle mr-1"></i>
+                            <strong>Siap Cetak (<?= esc($typeAgendaLabel); ?>):</strong> <?= count($jadwalSummaryArr); ?> Grup jadwal &bull; <strong><?= $totalPesertaTeraktivasi; ?> peserta</strong> telah teraktivasi.
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="row">
+                        <div class="col-lg-5 mb-3 mb-lg-0">
+                            <form id="formListPesertaJadwal" method="POST" target="_blank">
+                                <?= csrf_field(); ?>
+                                <input type="hidden" name="tahun_ajaran" value="<?= esc($idTahunAjaran); ?>">
+                                <input type="hidden" name="type" value="<?= esc($typeUjian); ?>">
+                                <input type="hidden" name="tpq" value="<?= esc($idTpq); ?>">
+                                <input type="hidden" name="group_peserta" value="all">
+
+                                <div class="d-flex flex-column" style="gap: 8px;">
+                                    <button type="submit" data-action-type="list" formaction="<?= base_url('backend/munaqosah/print-list-peserta-jadwal'); ?>" class="btn btn-success btn-block shadow-sm font-weight-bold text-left btn-card7-submit">
+                                        <i class="fas fa-cut mr-2"></i> 1. Download List Peserta Per TPQ (Siap Potong)
+                                    </button>
+                                    <button type="submit" data-action-type="rekap" formaction="<?= base_url('backend/munaqosah/print-rekap-serah-terima-kartu'); ?>" class="btn btn-outline-success btn-block shadow-sm font-weight-bold text-left btn-card7-submit">
+                                        <i class="fas fa-clipboard-check mr-2"></i> 2. Download Rekap Serah Terima (Catatan Panitia)
+                                    </button>
+                                    <button type="submit" data-action-type="kartu" formaction="<?= base_url('backend/munaqosah/print-kartu-ujian-jadwal'); ?>" class="btn btn-primary btn-block shadow-sm font-weight-bold text-left btn-card7-submit">
+                                        <i class="fas fa-id-card mr-2"></i> 3. Download Kartu Ujian (Urut Jadwal &amp; TPQ)
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="col-lg-7">
+                            <label class="font-weight-bold text-dark small mb-1 d-block">
+                                <i class="fas fa-bolt text-warning mr-1"></i> Akses Cepat Per Grup Jadwal:
+                            </label>
+                            <div class="table-responsive border rounded" style="max-height: 235px; overflow-y: auto;">
+                                <table class="table table-sm table-hover mb-0 bg-white small">
+                                    <thead class="thead-light">
+                                        <tr>
+                                            <th class="py-1">Grup</th>
+                                            <th class="py-1">Tanggal &amp; Jam</th>
+                                            <th class="py-1 text-center">TPQ / Peserta</th>
+                                            <th class="py-1 text-center" style="width: 195px;">Cetak Cepat</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php if (empty($jadwalSummaryArr)): ?>
+                                            <tr>
+                                                <td colspan="4" class="text-center text-muted py-3">Belum ada jadwal ujian untuk filter yang dipilih.</td>
+                                            </tr>
+                                        <?php else: ?>
+                                            <?php foreach ($jadwalSummaryArr as $jg): ?>
+                                                <?php
+                                                $quickQs = http_build_query([
+                                                    'tahun_ajaran'  => $idTahunAjaran,
+                                                    'type'          => $typeUjian,
+                                                    'tpq'           => $idTpq,
+                                                    'group_peserta' => $jg['GroupPeserta'],
+                                                ]);
+                                                ?>
+                                                <tr>
+                                                    <td class="font-weight-bold text-success align-middle py-1"><?= esc($jg['GroupPeserta']); ?></td>
+                                                    <td class="align-middle py-1"><?= esc($jg['Tanggal']); ?> &bull; <?= esc($jg['Jam']); ?></td>
+                                                    <td class="text-center align-middle py-1">
+                                                        <span class="badge badge-light border"><?= $jg['jumlah_tpq']; ?> TPQ</span>
+                                                        <?php if ((int)$jg['total_peserta'] > 0): ?>
+                                                            <span class="badge badge-info"><?= $jg['total_peserta']; ?> Anak</span>
+                                                        <?php else: ?>
+                                                            <span class="badge badge-warning text-dark" title="Kartu peserta belum diaktivasi">0 Kartu</span>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                    <td class="text-center align-middle py-1">
+                                                        <div class="btn-group btn-group-xs">
+                                                            <a href="<?= base_url('backend/munaqosah/print-list-peserta-jadwal?' . $quickQs); ?>" target="_blank" class="btn btn-xs btn-success btn-quick-jadwal-card" data-action-type="list" data-group="<?= esc($jg['GroupPeserta']); ?>" title="Download List Peserta Siap Potong">
+                                                                <i class="fas fa-cut"></i> List
+                                                            </a>
+                                                            <a href="<?= base_url('backend/munaqosah/print-rekap-serah-terima-kartu?' . $quickQs); ?>" target="_blank" class="btn btn-xs btn-outline-success btn-quick-jadwal-card" data-action-type="rekap" data-group="<?= esc($jg['GroupPeserta']); ?>" title="Download Rekap Serah Terima Panitia">
+                                                                <i class="fas fa-clipboard-check"></i> Rekap
+                                                            </a>
+                                                            <a href="<?= base_url('backend/munaqosah/print-kartu-ujian-jadwal?' . $quickQs); ?>" target="_blank" class="btn btn-xs btn-primary btn-quick-jadwal-card" data-action-type="kartu" data-group="<?= esc($jg['GroupPeserta']); ?>" title="Download Kartu Ujian Urut Jadwal">
+                                                                <i class="fas fa-id-card"></i> Kartu
+                                                            </a>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
+<?= $this->endSection(); ?>
+
+<?= $this->section('scripts'); ?>
+<script>
+(function() {
+    const jadwalSummaryData = <?= json_encode($jadwalSummaryArr); ?>;
+    const typeAgendaLabel = <?= json_encode($typeAgendaLabel); ?>;
+    const tahunAjaranLabel = <?= json_encode($taDisplayLabel); ?>;
+    const urlBuatJadwal = '<?= base_url('backend/munaqosah/jadwal-peserta-ujian'); ?>';
+    const urlAktivasiKartu = '<?= base_url('backend/munaqosah/registrasi-peserta'); ?>';
+
+    function checkJadwalAndKartuReady(groupVal, actionType, onProceed) {
+        if (!jadwalSummaryData || jadwalSummaryData.length === 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Jadwal Ujian Belum Dibuat',
+                html: 'Belum ada jadwal <strong>' + typeAgendaLabel + '</strong> untuk <strong>' + tahunAjaranLabel + '</strong> sesuai filter TPQ yang dipilih.',
+                showCancelButton: true,
+                confirmButtonText: '<i class="fas fa-calendar-plus mr-1"></i> Buat Jadwal Sekarang',
+                cancelButtonText: 'Tutup',
+                confirmButtonColor: '#28a745'
+            }).then(function(res) {
+                if (res.isConfirmed) {
+                    window.location.href = urlBuatJadwal;
+                }
+            });
+            return false;
+        }
+
+        let totalPeserta = 0;
+        let labelGroup = 'semua grup jadwal';
+        if (groupVal && groupVal !== 'all') {
+            labelGroup = groupVal;
+            const found = jadwalSummaryData.find(function(g) { return g.GroupPeserta === groupVal; });
+            if (!found) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Jadwal Grup Tidak Ditemukan',
+                    html: 'Grup jadwal yang dipilih tidak tersedia pada <strong>' + tahunAjaranLabel + '</strong>.',
+                    confirmButtonText: 'Tutup'
+                });
+                return false;
+            }
+            totalPeserta = parseInt(found.total_peserta || 0, 10);
+        } else {
+            jadwalSummaryData.forEach(function(g) {
+                totalPeserta += parseInt(g.total_peserta || 0, 10);
+            });
+        }
+
+        if (totalPeserta === 0) {
+            if (actionType === 'rekap') {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Kartu Belum Diaktivasi',
+                    html: 'Jadwal <strong>' + typeAgendaLabel + ' (' + tahunAjaranLabel + ')</strong> sudah ada, tetapi <strong>0 peserta</strong> yang sudah diaktivasi (memiliki No. Kartu) pada <strong>' + labelGroup + '</strong>.<br>Anda dapat membuka halaman Aktivasi terlebih dahulu atau tetap mencetak form rekap.',
+                    showDenyButton: true,
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-id-card mr-1"></i> Buka Aktivasi Kartu',
+                    denyButtonText: 'Tetap Cetak Rekap',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#007bff',
+                    denyButtonColor: '#28a745'
+                }).then(function(res) {
+                    if (res.isConfirmed) {
+                        window.location.href = urlAktivasiKartu;
+                    } else if (res.isDenied && typeof onProceed === 'function') {
+                        onProceed();
+                    }
+                });
+            } else {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Kartu Peserta Belum Diaktivasi',
+                    html: 'Jadwal <strong>' + typeAgendaLabel + ' (' + tahunAjaranLabel + ')</strong> sudah dibuat, namun belum ada peserta yang diaktivasi (memiliki <strong>No. Kartu</strong>) pada <strong>' + labelGroup + '</strong>.',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-id-card mr-1"></i> Buka Aktivasi &amp; Kartu Ujian',
+                    cancelButtonText: 'Tutup',
+                    confirmButtonColor: '#007bff'
+                }).then(function(res) {
+                    if (res.isConfirmed) {
+                        window.location.href = urlAktivasiKartu;
+                    }
+                });
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    $(document).on('click', '.btn-card7-submit', function(e) {
+        const btn = $(this);
+        const actionType = btn.data('action-type');
+        const groupVal = 'all';
+        const form = $('#formListPesertaJadwal');
+        const targetAction = btn.attr('formaction');
+
+        const isReady = checkJadwalAndKartuReady(groupVal, actionType, function() {
+            form.attr('action', targetAction);
+            form[0].submit();
+        });
+
+        if (!isReady) {
+            e.preventDefault();
+        } else {
+            form.attr('action', targetAction);
+        }
+    });
+
+    $(document).on('click', '.btn-quick-jadwal-card', function(e) {
+        const link = $(this);
+        const actionType = link.data('action-type');
+        const groupVal = link.data('group');
+        const href = link.attr('href');
+
+        const isReady = checkJadwalAndKartuReady(groupVal, actionType, function() {
+            window.open(href, '_blank');
+        });
+
+        if (!isReady) {
+            e.preventDefault();
+        }
+    });
+})();
+</script>
 <?= $this->endSection(); ?>
