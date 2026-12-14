@@ -963,7 +963,17 @@
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="checkLampiran" name="fileTypes[]" value="lampiran" checked>
                                 <label class="form-check-label" for="checkLampiran">
-                                    Lampiran KTP dan Rekening BPR
+                                    <?php
+                                    $bulkLampiranLabels = [];
+                                    if (!empty($printCfg['ktp'])) $bulkLampiranLabels[] = 'KTP';
+                                    if (!empty($printCfg['bpr'])) $bulkLampiranLabels[] = 'BPR';
+                                    if (!empty($printCfg['brk'])) $bulkLampiranLabels[] = 'BRK';
+                                    if (!empty($printCfg['kk'])) $bulkLampiranLabels[] = 'KK';
+                                    foreach (($customLampiranPrint ?? []) as $clp) {
+                                        $bulkLampiranLabels[] = $clp['nama'];
+                                    }
+                                    ?>
+                                    Lampiran Berkas<?= !empty($bulkLampiranLabels) ? ' (' . esc(implode(', ', $bulkLampiranLabels)) . ')' : ' (Tidak ada yang aktif)'; ?>
                                 </label>
                             </div>
                         </div>
