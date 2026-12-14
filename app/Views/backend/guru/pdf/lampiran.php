@@ -125,8 +125,12 @@
                 <h2><?= strtoupper('lampiran berkas - ' . ($guru['Nama'] ?? '')) ?></h2>
             </div>
 
-            <?php foreach ($inlineItems as $item):
-                $wMm = max(40, min(190, (int)($item['widthMm'] ?? 150)));
+            <?php
+            $inlineCount = count($inlineItems);
+            // Bagi tinggi bersih halaman 1 (~235mm) agar semua item inline (mis. KTP + BPR) tetap muat 1 lembar
+            $inlineMaxHeightMm = $inlineCount > 1 ? max(65, (int)floor(235 / $inlineCount) + ($inlineCount === 2 ? 45 : 0)) : 245;
+            foreach ($inlineItems as $item):
+                $wMm = max(40, min(190, (int)($item['widthMm'] ?? 120)));
             ?>
                 <div class="lampiran-item">
                     <div class="image-label">
@@ -136,7 +140,7 @@
                         <?php endif; ?>
                     </div>
                     <div class="image-wrapper" style="max-width: <?= $wMm + 4 ?>mm;">
-                        <img src="<?= $item['dataUri'] ?>" alt="<?= esc($item['label']) ?>" style="width: <?= $wMm ?>mm; max-width: 100%; height: auto;">
+                        <img src="<?= $item['dataUri'] ?>" alt="<?= esc($item['label']) ?>" style="max-width: <?= $wMm ?>mm; max-height: <?= $inlineMaxHeightMm ?>mm; width: auto; height: auto;">
                     </div>
                 </div>
             <?php endforeach; ?>

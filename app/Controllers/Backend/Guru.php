@@ -1352,7 +1352,7 @@ class Guru extends BaseController
                     'label' => 'BUKU REKENING BANK BPR',
                     'sublabel' => !empty($guru['NoRekBpr']) ? 'No. Rekening: ' . $guru['NoRekBpr'] : '',
                     'dataUri' => $this->processKkImage($p),
-                    'widthMm' => 150,
+                    'widthMm' => 120,
                     'pageMode' => 'inline',
                 ];
             }
@@ -1366,7 +1366,7 @@ class Guru extends BaseController
                     'label' => 'BUKU REKENING BANK RIAU KEPRI (BRK)',
                     'sublabel' => !empty($guru['NoRekRiauKepri']) ? 'No. Rekening: ' . $guru['NoRekRiauKepri'] : '',
                     'dataUri' => $this->processKkImage($p),
-                    'widthMm' => 150,
+                    'widthMm' => 120,
                     'pageMode' => 'inline',
                 ];
             }
