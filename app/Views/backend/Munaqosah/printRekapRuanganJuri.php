@@ -31,42 +31,7 @@
             padding: 0;
         }
 
-        /* Kop Surat */
-        .kop-table {
-            width: 100%;
-            border-collapse: collapse;
-            border-bottom: 2.5px solid #1e3a8a;
-            padding-bottom: 6px;
-            margin-bottom: 12px;
-            table-layout: fixed;
-        }
-
-        .kop-table td {
-            text-align: center;
-            vertical-align: middle;
-        }
-
-        .kop-title h2 {
-            margin: 0;
-            font-size: 13pt;
-            font-weight: 800;
-            color: #1e3a8a;
-            text-transform: uppercase;
-        }
-
-        .kop-title h3 {
-            margin: 2px 0 0 0;
-            font-size: 10.5pt;
-            font-weight: 700;
-            color: #0f766e;
-            text-transform: uppercase;
-        }
-
-        .kop-title p {
-            margin: 2px 0 0 0;
-            font-size: 8.5pt;
-            color: #4b5563;
-        }
+<?= view('backend/Munaqosah/kopSuratAdministrasiStyles'); ?>
 
         /* Document Header */
         .doc-header {
@@ -228,22 +193,11 @@
 </head>
 <body>
     <div class="container">
-        <!-- KOP SURAT DINAMIS -->
-        <table class="kop-table">
-            <tr>
-                <td class="kop-title">
-                    <?php if ($typeUjian == 'munaqosah'): ?>
-                        <h2>PANITIA PELAKSANA MUNAQOSAH SANTRI TPQ</h2>
-                        <h3>FORUM KOMUNIKASI PENDIDIKAN AL-QUR'AN (FKPQ)</h3>
-                        <p>Kecamatan Seri Kuala Lobam - Kabupaten Bintan | Tahun Ajaran <?= esc($idTahunAjaran); ?></p>
-                    <?php else: ?>
-                        <h2>PANITIA PELAKSANA PRA-MUNAQOSAH SANTRI</h2>
-                        <h3><?= !empty($tpqInfo['NamaTpq']) ? esc($tpqInfo['NamaTpq']) : 'LEMBAGA PENDIDIKAN AL-QUR\'AN'; ?></h3>
-                        <p><?= !empty($tpqInfo['Alamat']) ? esc($tpqInfo['Alamat']) : 'Kecamatan Seri Kuala Lobam - Kabupaten Bintan'; ?> | Tahun Ajaran <?= esc($idTahunAjaran); ?></p>
-                    <?php endif; ?>
-                </td>
-            </tr>
-        </table>
+        <?= view('backend/Munaqosah/kopSuratAdministrasi', [
+            'typeUjian' => $typeUjian ?? 'munaqosah',
+            'tpqInfo' => $tpqInfo ?? null,
+            'logoBase64' => $logoBase64 ?? '',
+        ]); ?>
 
         <!-- JUDUL DOKUMEN -->
         <div class="doc-header">

@@ -29,64 +29,7 @@
             margin: 0 auto;
         }
 
-        /* Kop Surat */
-        .kop-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 2px;
-        }
-
-        .kop-table td {
-            vertical-align: middle;
-        }
-
-        .kop-logo {
-            width: 70px;
-            text-align: left;
-        }
-
-        .kop-logo img {
-            max-width: 65px;
-            max-height: 65px;
-        }
-
-        .kop-text {
-            text-align: center;
-        }
-
-        .kop-line-1 {
-            font-size: 11pt;
-            font-weight: 700;
-            color: #000000;
-            letter-spacing: 0.5px;
-            margin-bottom: 1px;
-        }
-
-        .kop-line-2 {
-            font-size: 15pt;
-            font-weight: 900;
-            color: #002060;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 1px;
-        }
-
-        .kop-line-3 {
-            font-size: 8.5pt;
-            color: #111827;
-            margin-bottom: 1px;
-        }
-
-        .kop-line-4 {
-            font-size: 7.5pt;
-            color: #1f2937;
-        }
-
-        .kop-divider {
-            border-top: 2.5px solid #000000;
-            margin-top: 3px;
-            margin-bottom: 10px;
-        }
+<?= view('backend/Munaqosah/kopSuratAdministrasiStyles'); ?>
 
         /* Judul Formulir */
         .title-section {
@@ -195,46 +138,11 @@
 </head>
 <body>
     <div class="container">
-        <!-- KOP SURAT DINAMIS -->
-        <table class="kop-table">
-            <tr>
-                <?php if (!empty($logoBase64)): ?>
-                    <td class="kop-logo">
-                        <img src="<?= $logoBase64; ?>" alt="Logo">
-                    </td>
-                <?php endif; ?>
-                <td class="kop-text">
-                    <?php if ($typeUjian == 'munaqosah'): ?>
-                        <div class="kop-line-1">PANITIA PELAKSANA MUNAQOSAH SANTRI TPQ</div>
-                        <div class="kop-line-2">FORUM KOMUNIKASI PENDIDIKAN AL-QUR'AN (FKPQ)</div>
-                        <div class="kop-line-3">Kecamatan Seri Kuala Lobam - Kabupaten Bintan</div>
-                    <?php else: ?>
-                        <?php if (!empty($tpqInfo) && !empty($tpqInfo['NamaTpq'])): ?>
-                            <div class="kop-line-1">TAMAN PENDIDIKAN AL -QUR’AN (TPQ)</div>
-                            <div class="kop-line-2"><?= esc($tpqInfo['NamaTpq']); ?></div>
-                            <?php if (!empty($tpqInfo['Alamat'])): ?>
-                                <div class="kop-line-3"><?= esc($tpqInfo['Alamat']); ?></div>
-                            <?php endif; ?>
-                            <?php 
-                            $kontakParts = [];
-                            if (!empty($tpqInfo['NoHp'])) $kontakParts[] = 'Hp. ' . esc($tpqInfo['NoHp']);
-                            if (!empty($tpqInfo['Email'])) $kontakParts[] = 'E-Mail: ' . esc($tpqInfo['Email']);
-                            if (!empty($tpqInfo['NoIzinOperasional'])) $kontakParts[] = 'Izin Operasional: ' . esc($tpqInfo['NoIzinOperasional']);
-                            if (!empty($tpqInfo['NoStatistik'])) $kontakParts[] = 'No Statistik: ' . esc($tpqInfo['NoStatistik']);
-                            ?>
-                            <?php if (!empty($kontakParts)): ?>
-                                <div class="kop-line-4"><?= implode(' | ', $kontakParts); ?></div>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <div class="kop-line-1">PANITIA PELAKSANA PRA-MUNAQOSAH SANTRI</div>
-                            <div class="kop-line-2">LEMBAGA PENDIDIKAN AL-QUR'AN (LPQ / TPQ)</div>
-                            <div class="kop-line-3">Kecamatan Seri Kuala Lobam - Kabupaten Bintan</div>
-                        <?php endif; ?>
-                    <?php endif; ?>
-                </td>
-            </tr>
-        </table>
-        <div class="kop-divider"></div>
+        <?= view('backend/Munaqosah/kopSuratAdministrasi', [
+            'typeUjian' => $typeUjian ?? 'munaqosah',
+            'tpqInfo' => $tpqInfo ?? null,
+            'logoBase64' => $logoBase64 ?? '',
+        ]); ?>
 
         <!-- JUDUL FORMULIR -->
         <div class="title-section">

@@ -9631,10 +9631,116 @@ class Munaqosah extends BaseController
     /**
      * Print informasi username, password, dan tata cara login untuk juri
      */
+    /**
+     * Helper: Ambil daftar kategori kesalahan (opsional difilter sesuai IdGrupMateriUjian juri)
+     */
+    private function getKategoriKesalahanForGrup(?string $idGrupMateriUjian = null, bool $onlyMatchingGrup = false): array
+    {
+        $kategoriIds = null;
+        if ($onlyMatchingGrup && !empty($idGrupMateriUjian)) {
+            $materiCats = $this->db->table('tbl_munaqosah_materi')
+                ->select('IdKategoriMateri')
+                ->distinct()
+                ->where('IdGrupMateriUjian', $idGrupMateriUjian)
+                ->where('Status', 'Aktif')
+                ->get()->getResultArray();
+
+            $ids = [];
+            foreach ($materiCats as $row) {
+                if (!empty($row['IdKategoriMateri'])) {
+                    $ids[] = $row['IdKategoriMateri'];
+                }
+            }
+            $kategoriIds = array_values(array_unique($ids));
+            if (empty($kategoriIds)) {
+                return [];
+            }
+        }
+
+        $builder = $this->db->table('tbl_munaqosah_kategori_kesalahan kk')
+            ->select('kk.*, km.NamaKategoriMateri')
+            ->join('tbl_kategori_materi km', 'km.IdKategoriMateri = kk.IdKategoriMateri', 'left')
+            ->where('kk.Status', 'Aktif');
+
+        if (is_array($kategoriIds)) {
+            $builder->whereIn('kk.IdKategoriMateri', $kategoriIds);
+        }
+
+        return $builder->orderBy("CASE 
+                WHEN km.NamaKategoriMateri LIKE '%Qur%' OR km.NamaKategoriMateri LIKE '%Baca%' THEN 1
+                WHEN km.NamaKategoriMateri LIKE '%Surat%' OR km.NamaKategoriMateri LIKE '%Juz%' OR km.NamaKategoriMateri LIKE '%Hafalan%' THEN 2
+                WHEN km.NamaKategoriMateri LIKE '%Sholat%' OR km.NamaKategoriMateri LIKE '%Ibadah%' OR km.NamaKategoriMateri LIKE '%Wudhu%' THEN 3
+                WHEN km.NamaKategoriMateri LIKE '%Doa%' OR km.NamaKategoriMateri LIKE '%Do\'a%' THEN 4
+                WHEN km.NamaKategoriMateri LIKE '%Dinul%' OR km.NamaKategoriMateri LIKE '%Teori%' OR km.NamaKategoriMateri LIKE '%Tajwid%' THEN 5
+                WHEN km.NamaKategoriMateri LIKE '%Imla%' OR km.NamaKategoriMateri LIKE '%Tulis%' THEN 6
+                ELSE 7
+            END", "ASC", false)
+            ->orderBy('km.NamaKategoriMateri', 'ASC')
+            ->orderBy('kk.NilaiMin', 'ASC')
+            ->get()->getResultArray();
+    }
+
+    /**
+     * Helper: Ambil logo lembaga dalam format base64 untuk KOP surat PDF
+     */
+    private function getLogoBase64(?array $tpqInfo): string
+    {
+        if (empty($tpqInfo['LogoLembaga'])) {
+            return '';
+        }
+
+        $logoPath = FCPATH . 'uploads/logo/' . $tpqInfo['LogoLembaga'];
+        if (!file_exists($logoPath)) {
+            return '';
+        }
+
+        $type = pathinfo($logoPath, PATHINFO_EXTENSION);
+        $dataImg = file_get_contents($logoPath);
+        return 'data:image/' . $type . ';base64,' . base64_encode($dataImg);
+    }
+
+    /**
+     * Helper: Bangun konteks umum dokumen Pedoman Standar Klasifikasi Nilai & Kop Surat
+     */
+    private function buildKlasifikasiContext(?string $defaultType = null, ?string $defaultTpq = null): array
+    {
+        $typeUjian = $this->request->getVar('type') ?? ($defaultType ?: 'munaqosah');
+        $idTpqRaw = $this->request->getVar('tpq');
+        $idTpq = ($idTpqRaw !== null && $idTpqRaw !== '') ? trim((string)$idTpqRaw) : ($defaultTpq ?: '0');
+        $tahunAjaran = $this->request->getVar('tahun_ajaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
+
+        $sessionIdTpq = session()->get('IdTpq');
+        $isAdmin = in_groups('Admin') || (empty($sessionIdTpq) || $sessionIdTpq == 0);
+        if (!$isAdmin && !empty($sessionIdTpq)) {
+            $idTpq = (string)$sessionIdTpq;
+            $typeUjian = 'pra-munaqosah';
+        }
+
+        $tpqInfo = null;
+        if (!empty($idTpq) && $idTpq !== '0') {
+            $tpqInfo = $this->db->table('tbl_tpq')->where('IdTpq', $idTpq)->get()->getRowArray();
+        }
+
+        $configKey = (!empty($idTpq) && $idTpq !== '0') ? (string)$idTpq : '0';
+
+        return [
+            'idTahunAjaran' => $tahunAjaran,
+            'typeUjian' => $typeUjian,
+            'idTpq' => $idTpq,
+            'tpqInfo' => $tpqInfo,
+            'logoBase64' => $this->getLogoBase64($tpqInfo),
+            'nilaiMaximal' => $this->munaqosahKonfigurasiModel->getSettingAsInt($configKey, 'NilaiMaximal', 99),
+            'nilaiMinimal' => $this->munaqosahKonfigurasiModel->getSettingAsInt($configKey, 'NilaiMinimal', 40),
+            'nilaiKelulusan' => $this->munaqosahKonfigurasiModel->getSettingAsInt($configKey, 'NilaiKelulusan', 65),
+        ];
+    }
+
     public function printInfoJuri()
     {
         try {
             $juriId = $this->request->getPost('juriId');
+            $includeKlasifikasi = $this->request->getPost('include_klasifikasi') === '1';
+            $klasifikasiScope = $this->request->getPost('klasifikasi_scope') === 'all' ? 'all' : 'juri';
 
             if (empty($juriId)) {
                 return redirect()->back()->with('error', 'ID Juri tidak ditemukan');
@@ -9673,12 +9779,25 @@ class Munaqosah extends BaseController
             }
 
             // Prepare data for view
-            $data = [
+            $ctx = $this->buildKlasifikasiContext(
+                $juri['TypeUjian'] ?? 'munaqosah',
+                !empty($juri['IdTpq']) ? (string)$juri['IdTpq'] : '0'
+            );
+            $data = array_merge($ctx, [
                 'juri' => $juri,
                 'username' => $juri['UsernameJuri'],
                 'password' => $password,
-                'isDefaultPassword' => $isDefaultPassword
-            ];
+                'isDefaultPassword' => $isDefaultPassword,
+                'includeKlasifikasi' => $includeKlasifikasi,
+                'klasifikasiScope' => $klasifikasiScope,
+            ]);
+
+            if ($includeKlasifikasi) {
+                $data['kategoriKesalahan'] = $this->getKategoriKesalahanForGrup(
+                    $juri['IdGrupMateriUjian'] ?? null,
+                    $klasifikasiScope === 'juri'
+                );
+            }
 
             // Load view
             $html = view('backend/Munaqosah/printInfoJuri', $data);
@@ -9729,6 +9848,8 @@ class Munaqosah extends BaseController
     {
         try {
             $juriIdsJson = $this->request->getPost('juriIds');
+            $includeKlasifikasi = $this->request->getPost('include_klasifikasi') === '1';
+            $klasifikasiScope = $this->request->getPost('klasifikasi_scope') === 'all' ? 'all' : 'juri';
 
             if (empty($juriIdsJson)) {
                 return redirect()->back()->with('error', 'Tidak ada juri yang dipilih');
@@ -9756,6 +9877,12 @@ class Munaqosah extends BaseController
                 return redirect()->back()->with('error', 'Data juri tidak ditemukan');
             }
 
+            // Cache kategori kesalahan per grup agar tidak query berulang
+            $kategoriCache = [];
+            $allKategoriKesalahan = $includeKlasifikasi && $klasifikasiScope === 'all'
+                ? $this->getKategoriKesalahanForGrup(null, false)
+                : [];
+
             // Get user data to check passwords
             $userModel = new \App\Models\UserModel();
             $passwordLib = new \Myth\Auth\Password();
@@ -9778,11 +9905,25 @@ class Munaqosah extends BaseController
                     $isDefaultPassword = true;
                 }
 
+                $kategoriJuri = [];
+                if ($includeKlasifikasi) {
+                    if ($klasifikasiScope === 'all') {
+                        $kategoriJuri = $allKategoriKesalahan;
+                    } else {
+                        $grupKey = (string)($juri['IdGrupMateriUjian'] ?? '');
+                        if (!isset($kategoriCache[$grupKey])) {
+                            $kategoriCache[$grupKey] = $this->getKategoriKesalahanForGrup($grupKey, true);
+                        }
+                        $kategoriJuri = $kategoriCache[$grupKey];
+                    }
+                }
+
                 $juriDataList[] = [
                     'juri' => $juri,
                     'username' => $juri['UsernameJuri'],
                     'password' => $password,
-                    'isDefaultPassword' => $isDefaultPassword
+                    'isDefaultPassword' => $isDefaultPassword,
+                    'kategoriKesalahan' => $kategoriJuri,
                 ];
             }
 
@@ -9791,9 +9932,16 @@ class Munaqosah extends BaseController
             }
 
             // Prepare data for view
-            $data = [
-                'juriList' => $juriDataList
-            ];
+            $firstJuri = $juriDataList[0]['juri'] ?? [];
+            $ctx = $this->buildKlasifikasiContext(
+                $firstJuri['TypeUjian'] ?? 'munaqosah',
+                !empty($firstJuri['IdTpq']) ? (string)$firstJuri['IdTpq'] : '0'
+            );
+            $data = array_merge($ctx, [
+                'juriList' => $juriDataList,
+                'includeKlasifikasi' => $includeKlasifikasi,
+                'klasifikasiScope' => $klasifikasiScope,
+            ]);
 
             // Load view
             $html = view('backend/Munaqosah/printAllInfoJuri', $data);
@@ -9924,6 +10072,25 @@ class Munaqosah extends BaseController
         $juriBuilder->orderBy('j.UsernameJuri', 'ASC');
         $juriRaw = $juriBuilder->get()->getResultArray();
 
+        // Data semua juri aktif (termasuk yang belum memiliki RoomId) untuk cetak login & standarisasi
+        $juriLoginBuilder = $this->db->table('tbl_munaqosah_juri j');
+        $juriLoginBuilder->select('j.*, COALESCE(t.NamaTpq, tg.NamaTpq, tgu.NamaTpq, "-") as NamaTpq, g.NamaMateriGrup, COALESCE(u.fullname, j.UsernameJuri) as NamaJuri');
+        $juriLoginBuilder->join('tbl_tpq t', 't.IdTpq = j.IdTpq', 'left');
+        $juriLoginBuilder->join('users u', 'u.username = j.UsernameJuri', 'left');
+        $juriLoginBuilder->join('tbl_guru gr', 'gr.IdGuru = u.nik', 'left');
+        $juriLoginBuilder->join('tbl_tpq tg', 'tg.IdTpq = gr.IdTpq', 'left');
+        $juriLoginBuilder->join('tbl_guru gru', 'gru.Nama = u.fullname', 'left');
+        $juriLoginBuilder->join('tbl_tpq tgu', 'tgu.IdTpq = gru.IdTpq', 'left');
+        $juriLoginBuilder->join('tbl_munaqosah_grup_materi_uji g', 'g.IdGrupMateriUjian = j.IdGrupMateriUjian', 'left');
+        $juriLoginBuilder->where('j.Status', 'Aktif');
+        $juriLoginBuilder->where('j.TypeUjian', $typeUjian);
+        if ($typeUjian === 'pra-munaqosah' && !empty($idTpq) && $idTpq !== '0') {
+            $juriLoginBuilder->where('j.IdTpq', $idTpq);
+        }
+        $juriLoginBuilder->orderBy('j.RoomId', 'ASC');
+        $juriLoginBuilder->orderBy('j.UsernameJuri', 'ASC');
+        $juriLoginList = $juriLoginBuilder->get()->getResultArray();
+
         $ruanganList = [];
         foreach ($juriRaw as $j) {
             $rNo = $j['RoomId'];
@@ -9999,6 +10166,7 @@ class Munaqosah extends BaseController
             'idTpq' => $idTpq,
             'tpqList' => $tpqList,
             'ruanganList' => $ruanganList,
+            'juriLoginList' => $juriLoginList,
             'materiList' => $materiList,
             'grupMateriList' => $grupMateriList,
             'kategoriKesalahan' => $kategoriKesalahan,
@@ -10516,6 +10684,7 @@ class Munaqosah extends BaseController
                 'typeUjian' => $typeUjian,
                 'idTpq' => $idTpq,
                 'tpqInfo' => $tpqInfo,
+                'logoBase64' => $this->getLogoBase64($tpqInfo),
                 'ruanganList' => $ruanganList,
                 'showUsername' => $showUsername,
             ];
@@ -10665,58 +10834,13 @@ class Munaqosah extends BaseController
     {
         try {
             helper('nilai');
-            $typeUjian = $this->request->getVar('type') ?? 'munaqosah';
-            $idTpqRaw = $this->request->getVar('tpq');
-            $idTpq = ($idTpqRaw !== null && $idTpqRaw !== '') ? trim((string)$idTpqRaw) : '0';
-            $tahunAjaran = $this->request->getVar('tahun_ajaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
+            $ctx = $this->buildKlasifikasiContext();
+            $kategoriKesalahan = $this->getKategoriKesalahanForGrup(null, false);
 
-            $sessionIdTpq = session()->get('IdTpq');
-            $isAdmin = in_groups('Admin') || (empty($sessionIdTpq) || $sessionIdTpq == 0);
-            if (!$isAdmin && !empty($sessionIdTpq)) {
-                $idTpq = (string)$sessionIdTpq;
-                $typeUjian = 'pra-munaqosah';
-            }
-
-            $tpqInfo = null;
-            if (!empty($idTpq) && $idTpq !== '0') {
-                $tpqInfo = $this->db->table('tbl_tpq')->where('IdTpq', $idTpq)->get()->getRowArray();
-            }
-
-            // Ambil Kategori Kesalahan
-            $kategoriKesalahan = $this->db->table('tbl_munaqosah_kategori_kesalahan kk')
-                ->select('kk.*, km.NamaKategoriMateri')
-                ->join('tbl_kategori_materi km', 'km.IdKategoriMateri = kk.IdKategoriMateri', 'left')
-                ->where('kk.Status', 'Aktif')
-                ->orderBy("CASE 
-                    WHEN km.NamaKategoriMateri LIKE '%Qur%' OR km.NamaKategoriMateri LIKE '%Baca%' THEN 1
-                    WHEN km.NamaKategoriMateri LIKE '%Surat%' OR km.NamaKategoriMateri LIKE '%Juz%' OR km.NamaKategoriMateri LIKE '%Hafalan%' THEN 2
-                    WHEN km.NamaKategoriMateri LIKE '%Sholat%' OR km.NamaKategoriMateri LIKE '%Ibadah%' OR km.NamaKategoriMateri LIKE '%Wudhu%' THEN 3
-                    WHEN km.NamaKategoriMateri LIKE '%Doa%' OR km.NamaKategoriMateri LIKE '%Do\'a%' THEN 4
-                    WHEN km.NamaKategoriMateri LIKE '%Dinul%' OR km.NamaKategoriMateri LIKE '%Teori%' OR km.NamaKategoriMateri LIKE '%Tajwid%' THEN 5
-                    WHEN km.NamaKategoriMateri LIKE '%Imla%' OR km.NamaKategoriMateri LIKE '%Tulis%' THEN 6
-                    ELSE 7
-                END", "ASC", false)
-                ->orderBy('km.NamaKategoriMateri', 'ASC')
-                ->orderBy('kk.NilaiMin', 'ASC')
-                ->get()->getResultArray();
-
-            // Ambil Nilai Maksimal & Minimal dari konfigurasi aplikasi
-            $configKey = (!empty($idTpq) && $idTpq !== '0') ? (string)$idTpq : '0';
-            $nilaiMaximal = $this->munaqosahKonfigurasiModel->getSettingAsInt($configKey, 'NilaiMaximal', 99);
-            $nilaiMinimal = $this->munaqosahKonfigurasiModel->getSettingAsInt($configKey, 'NilaiMinimal', 40);
-            $nilaiKelulusan = $this->munaqosahKonfigurasiModel->getSettingAsInt($configKey, 'NilaiKelulusan', 65);
-
-            $data = [
+            $data = array_merge($ctx, [
                 'title' => 'Pedoman Standar Range Nilai Kesalahan Munaqosah',
-                'idTahunAjaran' => $tahunAjaran,
-                'typeUjian' => $typeUjian,
-                'idTpq' => $idTpq,
-                'tpqInfo' => $tpqInfo,
                 'kategoriKesalahan' => $kategoriKesalahan,
-                'nilaiMaximal' => $nilaiMaximal,
-                'nilaiMinimal' => $nilaiMinimal,
-                'nilaiKelulusan' => $nilaiKelulusan,
-            ];
+            ]);
 
             $html = view('backend/Munaqosah/printKlasifikasiNilai', $data);
 
@@ -10824,6 +10948,7 @@ class Munaqosah extends BaseController
                 'typeUjian' => $typeUjian,
                 'idTpq' => $idTpq,
                 'tpqInfo' => $tpqInfo,
+                'logoBase64' => $this->getLogoBase64($tpqInfo),
                 'ruanganList' => $ruanganList,
                 'materiList' => $materiList,
             ];

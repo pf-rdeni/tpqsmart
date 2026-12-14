@@ -8,7 +8,7 @@
     <style>
         @page {
             size: A4;
-            margin: 2cm;
+            margin: <?= !empty($includeKlasifikasi) ? '1.2cm 1.5cm' : '2cm'; ?>;
         }
 
         body {
@@ -166,6 +166,8 @@
                 page-break-inside: avoid;
             }
         }
+<?= view('backend/Munaqosah/kopSuratAdministrasiStyles'); ?>
+<?= !empty($includeKlasifikasi) ? view('backend/Munaqosah/klasifikasiNilaiStyles') : ''; ?>
     </style>
 </head>
 
@@ -176,6 +178,11 @@
         $password = $item['password'];
         ?>
         <div class="container">
+            <?= view('backend/Munaqosah/kopSuratAdministrasi', [
+                'typeUjian' => $typeUjian ?? ($juri['TypeUjian'] ?? 'munaqosah'),
+                'tpqInfo' => $tpqInfo ?? null,
+                'logoBase64' => $logoBase64 ?? '',
+            ]); ?>
             <div class="header">
                 <h1>INFORMASI LOGIN JURI <?= (!empty($juri['IdTpq']) && $juri['TypeUjian'] == 'pra-munaqosah') ? 'PRA MUNAQOSAH' : 'MUNAQOSAH' ?></h1>
                 <h2>Sistem Informasi Munaqosah TPQ Smart</h2>
@@ -246,6 +253,24 @@
                 <p>Simpan dokumen ini dengan baik dan jangan bagikan informasi login kepada pihak yang tidak berwenang.</p>
             </div>
         </div>
+
+        <?php if (!empty($includeKlasifikasi)): ?>
+            <div style="page-break-after: always;"></div>
+            <div class="container">
+                <?= view('backend/Munaqosah/klasifikasiNilaiSection', [
+                    'typeUjian' => $typeUjian ?? ($juri['TypeUjian'] ?? 'munaqosah'),
+                    'idTahunAjaran' => $idTahunAjaran ?? '',
+                    'tpqInfo' => $tpqInfo ?? null,
+                    'logoBase64' => $logoBase64 ?? '',
+                    'kategoriKesalahan' => $item['kategoriKesalahan'] ?? [],
+                    'nilaiMaximal' => $nilaiMaximal ?? 99,
+                    'nilaiMinimal' => $nilaiMinimal ?? 40,
+                    'nilaiKelulusan' => $nilaiKelulusan ?? 65,
+                    'juriTarget' => $juri,
+                    'klasifikasiScope' => $klasifikasiScope ?? 'juri',
+                ]); ?>
+            </div>
+        <?php endif; ?>
         
         <?php if ($index < count($juriList) - 1): ?>
             <div style="page-break-after: always;"></div>

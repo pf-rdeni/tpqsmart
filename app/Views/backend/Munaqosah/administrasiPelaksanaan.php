@@ -208,20 +208,21 @@
             </div>
         </div>
 
-        <!-- CARD 3: KLASIFIKASI & RANGE NILAI -->
+        <!-- CARD 3: KLASIFIKASI RANGE NILAI & LOGIN JURI -->
         <div class="col-lg-6 mb-4">
             <div class="card h-100 border shadow-sm">
-                <div class="card-header bg-gradient-info text-white">
+                <div class="card-header bg-gradient-info text-white d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0 font-weight-bold">
-                        <i class="fas fa-clipboard-check mr-2"></i> 3. Standar Klasifikasi & Range Nilai
+                        <i class="fas fa-clipboard-check mr-2"></i> 3. Standar Klasifikasi Nilai &amp; Login Juri
                     </h5>
+                    <span class="badge badge-light text-info font-weight-bold">A4 Portrait</span>
                 </div>
                 <div class="card-body d-flex flex-column">
-                    <p class="text-muted small mb-3">
-                        Mencetak pedoman fisik resmi <strong>Range Nilai Kesalahan</strong> untuk para Dewan Juri dan Panitia Pengawas. Berisi batas pengurangan nilai (Nilai Min - Max) per kategori kesalahan materi munaqosah.
+                    <p class="text-muted small mb-2">
+                        Cetak pedoman resmi <strong>Range Nilai Kesalahan</strong> dan/atau <strong>Informasi Login Juri</strong> (individu maupun semua juri) yang dapat digabung langsung dengan standar nilai sesuai grup materi masing-masing juri dalam <strong>1 file PDF</strong>.
                     </p>
 
-                    <div class="table-responsive small bg-light p-2 rounded border mb-3" style="max-height: 180px; overflow-y: auto;">
+                    <div class="table-responsive small bg-light p-2 rounded border mb-2" style="max-height: 135px; overflow-y: auto;">
                         <?php if (!empty($kategoriKesalahan)): ?>
                             <?php 
                             $groupedKategori = [];
@@ -263,16 +264,81 @@
                         <?php endif; ?>
                     </div>
 
-                    <form action="<?= base_url('backend/munaqosah/print-klasifikasi-nilai'); ?>" method="POST" target="_blank" class="mt-auto">
+                    <form action="<?= base_url('backend/munaqosah/print-klasifikasi-nilai'); ?>" method="POST" target="_blank" class="mb-3">
                         <?= csrf_field(); ?>
                         <input type="hidden" name="tahun_ajaran" value="<?= esc($idTahunAjaran); ?>">
                         <input type="hidden" name="type" value="<?= esc($typeUjian); ?>">
                         <input type="hidden" name="tpq" value="<?= esc($idTpq); ?>">
 
-                        <button type="submit" class="btn btn-info btn-block shadow-sm">
-                            <i class="fas fa-print mr-1"></i> Cetak Pedoman Klasifikasi Nilai (PDF)
+                        <button type="submit" class="btn btn-outline-info btn-sm btn-block font-weight-bold">
+                            <i class="fas fa-print mr-1"></i> Cetak Pedoman Klasifikasi Nilai Saja (PDF)
                         </button>
                     </form>
+
+                    <!-- Paket Login Juri + Standarisasi Nilai -->
+                    <div class="bg-light p-2 rounded border mt-auto">
+                        <label class="font-weight-bold text-dark small mb-1 d-block">
+                            <i class="fas fa-user-shield text-info mr-1"></i> Cetak Login Juri &amp; Paket Standarisasi:
+                        </label>
+                        <?php
+                        $juriLoginList = $juriLoginList ?? [];
+                        $allJuriIds = array_map(static function ($j) {
+                            return (int)$j['id'];
+                        }, $juriLoginList);
+                        ?>
+                        <form id="formPrintLoginStandarJuri" method="POST" target="_blank" action="<?= base_url('backend/munaqosah/print-all-info-juri'); ?>">
+                            <?= csrf_field(); ?>
+                            <input type="hidden" name="tahun_ajaran" value="<?= esc($idTahunAjaran); ?>">
+                            <input type="hidden" name="type" value="<?= esc($typeUjian); ?>">
+                            <input type="hidden" name="tpq" value="<?= esc($idTpq); ?>">
+                            <input type="hidden" name="juriId" id="card3JuriId" value="">
+                            <input type="hidden" name="juriIds" id="card3JuriIds" value="<?= esc(json_encode($allJuriIds)); ?>">
+
+                            <div class="form-group mb-2">
+                                <select id="selectJuriStandar" class="form-control form-control-sm" <?= empty($juriLoginList) ? 'disabled' : ''; ?>>
+                                    <?php if (empty($juriLoginList)): ?>
+                                        <option value="">Belum ada data juri aktif untuk filter ini</option>
+                                    <?php else: ?>
+                                        <option value="all">🖨️ Semua Juri Aktif (<?= count($juriLoginList); ?> Juri)</option>
+                                        <optgroup label="Individual Juri:">
+                                            <?php foreach ($juriLoginList as $jl): ?>
+                                                <?php
+                                                $roomLabel = !empty($jl['RoomId']) ? '[' . $jl['RoomId'] . '] ' : '[Tanpa Room] ';
+                                                $namaLabel = !empty($jl['NamaJuri']) ? $jl['NamaJuri'] : $jl['UsernameJuri'];
+                                                $grupLabel = !empty($jl['NamaMateriGrup']) ? $jl['NamaMateriGrup'] : '-';
+                                                ?>
+                                                <option value="<?= (int)$jl['id']; ?>">
+                                                    <?= esc($roomLabel . $namaLabel . ' (' . $jl['UsernameJuri'] . ') • ' . $grupLabel); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                </select>
+                            </div>
+
+                            <div class="custom-control custom-switch mb-2">
+                                <input type="checkbox" class="custom-control-input" id="includeKlasifikasiSwitch" name="include_klasifikasi" value="1" checked>
+                                <label class="custom-control-label font-weight-bold small text-dark" for="includeKlasifikasiSwitch">
+                                    Sertakan Standar Klasifikasi Nilai dalam 1 file PDF
+                                </label>
+                            </div>
+
+                            <div id="klasifikasiScopeWrap" class="pl-2 mb-2 border-left border-info">
+                                <div class="custom-control custom-radio custom-control-inline">
+                                    <input type="radio" id="scopeJuri" name="klasifikasi_scope" value="juri" class="custom-control-input" checked>
+                                    <label class="custom-control-label small text-dark" for="scopeJuri">Sesuai Grup Materi Juri</label>
+                                </div>
+                                <div class="custom-control custom-radio custom-control-inline">
+                                    <input type="radio" id="scopeAll" name="klasifikasi_scope" value="all" class="custom-control-input">
+                                    <label class="custom-control-label small text-dark" for="scopeAll">Semua Materi</label>
+                                </div>
+                            </div>
+
+                            <button type="submit" id="btnPrintLoginStandarJuri" class="btn btn-info btn-block shadow-sm font-weight-bold" <?= empty($juriLoginList) ? 'disabled' : ''; ?>>
+                                <i class="fas fa-print mr-1"></i> Cetak Login &amp; Standarisasi Juri (PDF)
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -899,6 +965,33 @@
             runQuick();
         }
     });
+    // Card 3: Sinkronisasi target cetak Login Juri & Standarisasi Nilai
+    function syncCard3JuriForm() {
+        const selectEl = $('#selectJuriStandar');
+        const includeKlasifikasi = $('#includeKlasifikasiSwitch').is(':checked');
+        const form = $('#formPrintLoginStandarJuri');
+        const btn = $('#btnPrintLoginStandarJuri');
+
+        if (includeKlasifikasi) {
+            $('#klasifikasiScopeWrap').show();
+            btn.html('<i class="fas fa-print mr-1"></i> Cetak Login &amp; Standarisasi Juri (PDF)');
+        } else {
+            $('#klasifikasiScopeWrap').hide();
+            btn.html('<i class="fas fa-print mr-1"></i> Cetak Informasi Login Juri (PDF)');
+        }
+
+        const val = selectEl.val();
+        if (!val || val === 'all') {
+            form.attr('action', '<?= base_url('backend/munaqosah/print-all-info-juri'); ?>');
+            $('#card3JuriId').val('');
+        } else {
+            form.attr('action', '<?= base_url('backend/munaqosah/print-info-juri'); ?>');
+            $('#card3JuriId').val(val);
+        }
+    }
+
+    $('#selectJuriStandar, #includeKlasifikasiSwitch').on('change', syncCard3JuriForm);
+    syncCard3JuriForm();
 })();
 </script>
 <?= $this->endSection(); ?>
