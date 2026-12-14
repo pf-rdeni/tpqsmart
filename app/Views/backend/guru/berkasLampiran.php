@@ -1018,7 +1018,7 @@
                         </div>
                         <div class="col-md-4 form-group mb-2 mb-md-0">
                             <label class="small font-weight-bold mb-1">Lebar Cetak PDF (mm)</label>
-                            <input type="number" class="form-control form-control-sm" id="settingPrintWidthMm" name="print_width_mm" min="40" max="190" value="150">
+                            <input type="number" class="form-control form-control-sm" id="settingPrintWidthMm" name="print_width_mm" min="40" max="190" value="185">
                         </div>
                         <div class="col-md-4 form-group mb-2 mb-md-0">
                             <label class="small font-weight-bold mb-1">Posisi Halaman PDF</label>
@@ -3720,7 +3720,7 @@
         $('#settingSaveMaxW').val(1200);
         $('#settingSaveMaxH').val(1200);
         $('#settingIncludeInPrint').prop('checked', false);
-        $('#settingPrintWidthMm').val(150);
+        $('#settingPrintWidthMm').val(185);
         $('#settingPrintPageMode').val('new_page');
         $('#settingLampiranAktif').prop('checked', true);
         $('#btnSaveSettingLampiran').html('<i class="fas fa-plus"></i> Tambah');
@@ -3733,6 +3733,16 @@
     });
 
     $('#btnCancelEditLampiran').on('click', resetSettingLampiranForm);
+
+    $('#settingPrintPageMode').on('change', function() {
+        const mode = $(this).val();
+        const currentVal = parseInt($('#settingPrintWidthMm').val(), 10);
+        if (mode === 'new_page' && (isNaN(currentVal) || currentVal === 150)) {
+            $('#settingPrintWidthMm').val(185);
+        } else if (mode === 'inline' && (isNaN(currentVal) || currentVal === 185)) {
+            $('#settingPrintWidthMm').val(150);
+        }
+    });
 
     $(document).on('click', '.btn-edit-setting-lampiran', function() {
         const item = $(this).data('item');

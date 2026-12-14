@@ -85,12 +85,12 @@
         }
 
         .fullpage-section .image-wrapper {
-            max-width: 185mm;
+            max-width: 190mm;
         }
 
         .fullpage-section .image-wrapper img {
             max-width: 100%;
-            max-height: 245mm;
+            max-height: 252mm;
             width: auto;
             height: auto;
         }
@@ -144,7 +144,7 @@
     <?php endif; ?>
 
     <?php foreach ($fullPageItems as $item):
-        $wMm = max(40, min(185, (int)($item['widthMm'] ?? 185)));
+        $wMm = max(40, min(190, (int)($item['widthMm'] ?? 185)));
     ?>
         <div class="page">
             <div class="header">
@@ -159,7 +159,7 @@
                     <?php endif; ?>
                 </div>
                 <div class="image-wrapper" style="max-width: <?= $wMm ?>mm;">
-                    <img src="<?= $item['dataUri'] ?>" alt="<?= esc($item['label']) ?>" style="max-width: <?= $wMm ?>mm; max-height: 245mm; width: auto; height: auto;">
+                    <img src="<?= $item['dataUri'] ?>" alt="<?= esc($item['label']) ?>" style="width: <?= $wMm ?>mm; max-width: 100%; max-height: 252mm; height: auto;">
                 </div>
             </div>
         </div>
