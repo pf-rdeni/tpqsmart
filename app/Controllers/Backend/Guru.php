@@ -13,6 +13,7 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use App\Models\AbsensiGuruModel;
 use App\Models\KegiatanAbsensiModel;
+use App\Models\ToolsModel;
 
 class Guru extends BaseController
 {
@@ -22,6 +23,9 @@ class Guru extends BaseController
     protected $signatureModel;
     protected $guruBerkasModel;
     protected $tpqModel;
+    protected $toolsModel;
+
+    private const LAMPIRAN_SETTING_KEY = 'guru_berkas_lampiran_custom';
 
     public function __construct()
     {
@@ -31,6 +35,7 @@ class Guru extends BaseController
         $this->signatureModel = new SignatureModel();
         $this->guruBerkasModel = new GuruBerkasModel();
         $this->tpqModel = new TpqModel();
+        $this->toolsModel = new ToolsModel();
     }
 
     public function show()
@@ -1281,13 +1286,249 @@ class Guru extends BaseController
             ];
         }
 
+        $customLampiranAll = $this->getCustomLampiranSettings(false);
+        $customLampiranAktif = array_values(array_filter($customLampiranAll, static function ($item) {
+            return !empty($item['aktif']);
+        }));
+
         $data = [
             'page_title' => 'Berkas Lampiran Guru',
             'guruWithBerkas' => $guruWithBerkas,
-            'tpq' => $this->helpFunction->getDataTpq()
+            'tpq' => $this->helpFunction->getDataTpq(),
+            'customLampiranAll' => $customLampiranAll,
+            'customLampiranAktif' => $customLampiranAktif,
         ];
 
         return view('backend/guru/berkasLampiran', $data);
+    }
+
+    /**
+     * Helper: Ambil daftar pengaturan lampiran tambahan guru dari tbl_tools
+     */
+    private function getCustomLampiranSettings(bool $activeOnly = false): array
+    {
+        $raw = $this->toolsModel->getSetting('default', self::LAMPIRAN_SETTING_KEY);
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $items = [];
+        foreach ($raw as $row) {
+            if (!is_array($row) || empty($row['nama'])) {
+                continue;
+            }
+            $aktif = isset($row['aktif']) ? (bool)$row['aktif'] : true;
+            if ($activeOnly && !$aktif) {
+                continue;
+            }
+            $items[] = [
+                'kode' => (string)($row['kode'] ?? url_title((string)$row['nama'], '_', true)),
+                'nama' => trim((string)$row['nama']),
+                'deskripsi' => trim((string)($row['deskripsi'] ?? '')),
+                'aspect_ratio' => (string)($row['aspect_ratio'] ?? 'free'),
+                'preview_width' => max(40, min(300, (int)($row['preview_width'] ?? 120))),
+                'preview_height' => max(40, min(300, (int)($row['preview_height'] ?? 80))),
+                'save_max_width' => max(0, min(4000, (int)($row['save_max_width'] ?? 1200))),
+                'save_max_height' => max(0, min(4000, (int)($row['save_max_height'] ?? 1200))),
+                'aktif' => $aktif,
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Helper: Simpan daftar pengaturan lampiran tambahan guru ke tbl_tools
+     */
+    private function saveCustomLampiranSettings(array $items): bool
+    {
+        $jsonValue = json_encode(array_values($items), JSON_UNESCAPED_UNICODE);
+        $existing = $this->toolsModel
+            ->where(['IdTpq' => 'default', 'SettingKey' => self::LAMPIRAN_SETTING_KEY])
+            ->first();
+
+        $payload = [
+            'IdTpq' => 'default',
+            'SettingKey' => self::LAMPIRAN_SETTING_KEY,
+            'SettingValue' => $jsonValue,
+            'SettingType' => 'json',
+            'Description' => 'Daftar jenis lampiran tambahan guru beserta pengaturan ukuran tampilan & simpan gambar',
+        ];
+
+        if ($existing) {
+            return (bool)$this->toolsModel->update($existing['id'], $payload);
+        }
+
+        return (bool)$this->toolsModel->insert($payload);
+    }
+
+    /**
+     * Admin Only: Tambah atau ubah jenis lampiran tambahan guru
+     */
+    public function saveLampiranSetting()
+    {
+        if (!in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang dapat mengubah pengaturan lampiran',
+            ]);
+        }
+
+        $kodeEdit = trim((string)$this->request->getPost('kode'));
+        $nama = trim((string)$this->request->getPost('nama'));
+        $deskripsi = trim((string)$this->request->getPost('deskripsi'));
+        $aspectRatio = (string)($this->request->getPost('aspect_ratio') ?: 'free');
+        $previewWidth = max(40, min(300, (int)($this->request->getPost('preview_width') ?: 120)));
+        $previewHeight = max(40, min(300, (int)($this->request->getPost('preview_height') ?: 80)));
+        $saveMaxWidth = max(0, min(4000, (int)($this->request->getPost('save_max_width') ?? 1200)));
+        $saveMaxHeight = max(0, min(4000, (int)($this->request->getPost('save_max_height') ?? 1200)));
+        $aktif = $this->request->getPost('aktif') !== '0';
+
+        if ($nama === '' || mb_strlen($nama) > 100) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Nama lampiran wajib diisi (maksimal 100 karakter)',
+            ]);
+        }
+
+        $reserved = ['ktp', 'kk', 'buku rekening', 'profil'];
+        if (in_array(mb_strtolower($nama), $reserved, true)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Nama lampiran "' . $nama . '" sudah menjadi lampiran bawaan sistem',
+            ]);
+        }
+
+        $allowedRatios = ['free', 'a4_portrait', 'a4_landscape', 'ktp', '1_1', '3_4', '4_3'];
+        if (!in_array($aspectRatio, $allowedRatios, true)) {
+            $aspectRatio = 'free';
+        }
+
+        $items = $this->getCustomLampiranSettings(false);
+
+        // Cek duplikasi nama
+        foreach ($items as $item) {
+            if (mb_strtolower($item['nama']) === mb_strtolower($nama) && $item['kode'] !== $kodeEdit) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Nama lampiran "' . $nama . '" sudah ada',
+                ]);
+            }
+        }
+
+        $newItem = [
+            'kode' => $kodeEdit !== '' ? $kodeEdit : url_title($nama, '_', true) . '_' . substr(md5((string)microtime(true)), 0, 4),
+            'nama' => $nama,
+            'deskripsi' => $deskripsi,
+            'aspect_ratio' => $aspectRatio,
+            'preview_width' => $previewWidth,
+            'preview_height' => $previewHeight,
+            'save_max_width' => $saveMaxWidth,
+            'save_max_height' => $saveMaxHeight,
+            'aktif' => $aktif,
+        ];
+
+        $updated = false;
+        $oldNama = null;
+        foreach ($items as $idx => $item) {
+            if ($kodeEdit !== '' && $item['kode'] === $kodeEdit) {
+                $oldNama = $item['nama'];
+                $items[$idx] = $newItem;
+                $updated = true;
+                break;
+            }
+        }
+
+        if (!$updated) {
+            $items[] = $newItem;
+        } elseif ($oldNama !== null && $oldNama !== $nama) {
+            // Sinkronkan NamaBerkas pada berkas yang sudah terupload jika nama lampiran diubah
+            $this->guruBerkasModel->where('NamaBerkas', $oldNama)->set(['NamaBerkas' => $nama])->update();
+        }
+
+        if (!$this->saveCustomLampiranSettings($items)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal menyimpan pengaturan lampiran ke database',
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => $updated ? 'Pengaturan lampiran berhasil diperbarui' : 'Lampiran baru berhasil ditambahkan',
+            'data' => $items,
+        ]);
+    }
+
+    /**
+     * Admin Only: Aktifkan / nonaktifkan jenis lampiran tambahan guru
+     */
+    public function toggleLampiranSetting()
+    {
+        if (!in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang dapat mengubah pengaturan lampiran',
+            ]);
+        }
+
+        $kode = trim((string)$this->request->getPost('kode'));
+        $items = $this->getCustomLampiranSettings(false);
+        $found = false;
+        foreach ($items as $idx => $item) {
+            if ($item['kode'] === $kode) {
+                $items[$idx]['aktif'] = !$item['aktif'];
+                $found = true;
+                break;
+            }
+        }
+
+        if (!$found) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Jenis lampiran tidak ditemukan',
+            ]);
+        }
+
+        $this->saveCustomLampiranSettings($items);
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Status lampiran berhasil diperbarui',
+            'data' => $items,
+        ]);
+    }
+
+    /**
+     * Admin Only: Hapus jenis lampiran tambahan dari daftar pengaturan
+     */
+    public function deleteLampiranSetting()
+    {
+        if (!in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang dapat menghapus pengaturan lampiran',
+            ]);
+        }
+
+        $kode = trim((string)$this->request->getPost('kode'));
+        $items = $this->getCustomLampiranSettings(false);
+        $filtered = array_values(array_filter($items, static function ($item) use ($kode) {
+            return $item['kode'] !== $kode;
+        }));
+
+        if (count($filtered) === count($items)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Jenis lampiran tidak ditemukan',
+            ]);
+        }
+
+        $this->saveCustomLampiranSettings($filtered);
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Jenis lampiran berhasil dihapus dari pengaturan',
+            'data' => $filtered,
+        ]);
     }
 
     // Check Berkas Lampiran untuk validasi sebelum generate PDF
@@ -1469,7 +1710,12 @@ class Guru extends BaseController
                 ]);
             }
 
-            if (empty($namaBerkas) || !in_array($namaBerkas, ['KTP', 'KK', 'Buku Rekening'])) {
+            $customAllowed = array_map(static function ($item) {
+                return $item['nama'];
+            }, $this->getCustomLampiranSettings(empty($editBerkasId)));
+            $allowedBerkasTypes = array_merge(['KTP', 'KK', 'Buku Rekening'], $customAllowed);
+
+            if (empty($namaBerkas) || !in_array($namaBerkas, $allowedBerkasTypes, true)) {
                 return $this->response->setJSON([
                     'success' => false,
                     'message' => 'Nama Berkas tidak valid'

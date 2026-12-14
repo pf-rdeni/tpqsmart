@@ -798,6 +798,11 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->get('guru/get-schedule-list', 'Guru::getScheduleList');
     $routes->get('guru/get-bulk-absensi-data', 'Guru::getBulkAbsensiData');
     $routes->post('guru/update-absensi', 'Guru::updateAbsensiGuru');
+
+    // Guru Lampiran Custom Settings (Admin Only)
+    $routes->post('guru/save-lampiran-setting', 'Guru::saveLampiranSetting');
+    $routes->post('guru/toggle-lampiran-setting', 'Guru::toggleLampiranSetting');
+    $routes->post('guru/delete-lampiran-setting', 'Guru::deleteLampiranSetting');
     
     // Absensi Link Management
     $routes->get('absensi/link', 'Absensi::linkIndex');

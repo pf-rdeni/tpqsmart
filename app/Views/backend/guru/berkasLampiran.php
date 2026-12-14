@@ -5,6 +5,11 @@
         <div class="card-header">
             <h3 class="card-title">Berkas Lampiran Guru</h3>
             <div class="card-tools">
+                <?php if (in_groups('Admin')): ?>
+                    <button type="button" class="btn btn-info btn-sm mr-1" id="btnPengaturanLampiran">
+                        <i class="fas fa-cog"></i> Pengaturan Lampiran
+                    </button>
+                <?php endif; ?>
                 <a href="<?= base_url('backend/guru/pengajuanInsentif') ?>" class="btn btn-primary btn-sm">
                     <i class="fas fa-file-invoice"></i> Pengajuan Insentif
                 </a>
@@ -35,6 +40,9 @@
                         <th>KTP</th>
                         <th>KK</th>
                         <th>Buku Rekening</th>
+                        <?php if (!empty($customLampiranAktif)): ?>
+                            <th>Lampiran Lainnya</th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
@@ -314,6 +322,49 @@
                                     </div>
                                 <?php endif; ?>
                             </td>
+                            <?php if (!empty($customLampiranAktif)): ?>
+                                <td>
+                                    <div class="d-flex flex-column" style="gap: 8px; min-width: 170px;">
+                                        <?php foreach ($customLampiranAktif as $cl):
+                                            $clNama = $cl['nama'];
+                                            $clBerkas = $berkas[$clNama] ?? null;
+                                            $prevW = (int)($cl['preview_width'] ?? 120);
+                                            $prevH = (int)($cl['preview_height'] ?? 80);
+                                        ?>
+                                            <div class="border rounded p-2 bg-light">
+                                                <div class="font-weight-bold small text-dark mb-1">
+                                                    <?= esc($clNama) ?>
+                                                    <?php if (!empty($cl['deskripsi'])): ?>
+                                                        <i class="fas fa-info-circle text-muted ml-1" title="<?= esc($cl['deskripsi']) ?>"></i>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <?php if ($clBerkas): ?>
+                                                    <div class="mb-1">
+                                                        <img src="<?= base_url('uploads/berkas/' . $clBerkas['NamaFile']) ?>"
+                                                            alt="<?= esc($clNama) ?> Preview"
+                                                            class="preview-image"
+                                                            data-image-url="<?= base_url('uploads/berkas/' . $clBerkas['NamaFile']) ?>"
+                                                            style="max-width: <?= $prevW ?>px; max-height: <?= $prevH ?>px; width: auto; height: auto; border: 1px solid #ddd; padding: 2px; border-radius: 4px; cursor: pointer;"
+                                                            title="Klik sekali untuk memperbesar, double click untuk membuka di tab baru">
+                                                    </div>
+                                                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                                                        <button class="btn btn-xs btn-warning" onclick="editBerkasDirect(<?= esc($clBerkas['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', '<?= esc($clNama) ?>')" title="Edit <?= esc($clNama) ?>">
+                                                            <i class="fas fa-edit"></i>
+                                                        </button>
+                                                        <button class="btn btn-xs btn-danger" onclick="deleteBerkasDirect(<?= esc($clBerkas['id']) ?>)" title="Hapus <?= esc($clNama) ?>">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <button class="btn btn-xs btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', '<?= esc($clNama) ?>')" title="Upload <?= esc($clNama) ?>">
+                                                        <i class="fas fa-upload"></i> Upload
+                                                    </button>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -324,6 +375,9 @@
                         <th>KTP</th>
                         <th>KK</th>
                         <th>Buku Rekening</th>
+                        <?php if (!empty($customLampiranAktif)): ?>
+                            <th>Lampiran Lainnya</th>
+                        <?php endif; ?>
                     </tr>
                 </tfoot>
             </table>
@@ -359,6 +413,9 @@
                                     <option value="KTP">KTP</option>
                                     <option value="KK">KK (Kartu Keluarga)</option>
                                     <option value="Buku Rekening">Buku Rekening</option>
+                                    <?php if (!empty($customLampiranAktif)): foreach ($customLampiranAktif as $cl): ?>
+                                        <option value="<?= esc($cl['nama']) ?>"><?= esc($cl['nama']) ?></option>
+                                    <?php endforeach; endif; ?>
                                 </select>
                             </div>
                             <div class="col-md-4" id="dataBerkasGroup" style="display: none;">
@@ -865,6 +922,149 @@
         }
     }
 </style>
+
+<?php if (in_groups('Admin')): ?>
+<!-- Modal Pengaturan Lampiran Tambahan (Admin Only) -->
+<div class="modal fade" id="modalPengaturanLampiran" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-cog mr-1"></i> Pengaturan Jenis Lampiran Guru (Admin)
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-light border py-2 px-3 small mb-3">
+                    <strong>Lampiran Bawaan Sistem (Terkunci):</strong>
+                    <span class="badge badge-secondary ml-1">KTP</span>
+                    <span class="badge badge-secondary ml-1">KK</span>
+                    <span class="badge badge-secondary ml-1">Buku Rekening</span>
+                    <div class="text-muted mt-1">Tambahkan jenis lampiran baru di bawah ini agar muncul di kolom <strong>Lampiran Lainnya</strong>.</div>
+                </div>
+
+                <form id="formSettingLampiran" class="border rounded p-3 bg-light mb-3">
+                    <input type="hidden" id="settingLampiranKode" name="kode" value="">
+                    <div class="row">
+                        <div class="col-md-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Nama Lampiran <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm" id="settingLampiranNama" name="nama" maxlength="100" placeholder="Contoh: Ijazah Terakhir, SK Mengajar, NPWP" required>
+                        </div>
+                        <div class="col-md-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Rasio / Orientasi Crop Gambar</label>
+                            <select class="form-control form-control-sm" id="settingLampiranRatio" name="aspect_ratio">
+                                <option value="free">Bebas (Sesuai Foto)</option>
+                                <option value="a4_portrait">A4 Portrait (Dokumen / SK / Ijazah)</option>
+                                <option value="a4_landscape">A4 Landscape (Sertifikat / Piagam)</option>
+                                <option value="ktp">Landscape Kartu (16:10 / KTP)</option>
+                                <option value="4_3">Landscape 4:3</option>
+                                <option value="3_4">Portrait 3:4</option>
+                                <option value="1_1">Persegi 1:1</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-3 col-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Preview Lebar (px)</label>
+                            <input type="number" class="form-control form-control-sm" id="settingPreviewW" name="preview_width" min="40" max="300" value="120" required>
+                        </div>
+                        <div class="col-md-3 col-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Preview Tinggi (px)</label>
+                            <input type="number" class="form-control form-control-sm" id="settingPreviewH" name="preview_height" min="40" max="300" value="80" required>
+                        </div>
+                        <div class="col-md-3 col-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Maks. Simpan Lebar (px)</label>
+                            <input type="number" class="form-control form-control-sm" id="settingSaveMaxW" name="save_max_width" min="0" max="4000" value="1200" title="0 = ukuran asli crop">
+                        </div>
+                        <div class="col-md-3 col-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Maks. Simpan Tinggi (px)</label>
+                            <input type="number" class="form-control form-control-sm" id="settingSaveMaxH" name="save_max_height" min="0" max="4000" value="1200" title="0 = ukuran asli crop">
+                        </div>
+                    </div>
+
+                    <div class="row align-items-end">
+                        <div class="col-md-7 form-group mb-2 mb-md-0">
+                            <label class="small font-weight-bold mb-1">Keterangan / Petunjuk Upload (Opsional)</label>
+                            <input type="text" class="form-control form-control-sm" id="settingLampiranDeskripsi" name="deskripsi" placeholder="Contoh: Scan ijazah terakhir yang terlihat jelas">
+                        </div>
+                        <div class="col-md-2 form-group mb-2 mb-md-0">
+                            <div class="custom-control custom-switch">
+                                <input type="checkbox" class="custom-control-input" id="settingLampiranAktif" name="aktif" value="1" checked>
+                                <label class="custom-control-label small font-weight-bold" for="settingLampiranAktif">Aktif</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 text-right">
+                            <button type="button" class="btn btn-sm btn-secondary d-none" id="btnCancelEditLampiran">Batal</button>
+                            <button type="submit" class="btn btn-sm btn-info font-weight-bold" id="btnSaveSettingLampiran">
+                                <i class="fas fa-plus"></i> Tambah
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover mb-0 small" id="tabelSettingLampiran">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Nama Lampiran</th>
+                                <th>Rasio Crop</th>
+                                <th>Ukuran Preview</th>
+                                <th>Maks. Simpan</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-center" style="width: 110px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($customLampiranAll)): ?>
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-3">Belum ada lampiran tambahan.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($customLampiranAll as $cl): ?>
+                                    <tr>
+                                        <td>
+                                            <strong><?= esc($cl['nama']) ?></strong>
+                                            <?php if (!empty($cl['deskripsi'])): ?>
+                                                <br><small class="text-muted"><?= esc($cl['deskripsi']) ?></small>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td><?= esc($cl['aspect_ratio']) ?></td>
+                                        <td><?= (int)$cl['preview_width'] ?> x <?= (int)$cl['preview_height'] ?> px</td>
+                                        <td><?= ((int)$cl['save_max_width'] > 0 || (int)$cl['save_max_height'] > 0) ? ((int)$cl['save_max_width'] . ' x ' . (int)$cl['save_max_height'] . ' px') : 'Asli' ?></td>
+                                        <td class="text-center">
+                                            <span class="badge badge-<?= !empty($cl['aktif']) ? 'success' : 'secondary' ?>">
+                                                <?= !empty($cl['aktif']) ? 'Aktif' : 'Nonaktif' ?>
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-xs btn-warning btn-edit-setting-lampiran" data-item="<?= esc(json_encode($cl), 'attr') ?>" title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-xs btn-<?= !empty($cl['aktif']) ? 'secondary' : 'success' ?> btn-toggle-setting-lampiran" data-kode="<?= esc($cl['kode']) ?>" title="Aktif / Nonaktifkan">
+                                                <i class="fas fa-power-off"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-xs btn-danger btn-delete-setting-lampiran" data-kode="<?= esc($cl['kode']) ?>" data-nama="<?= esc($cl['nama']) ?>" title="Hapus">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <small class="text-muted mr-auto">Perubahan pengaturan akan langsung tampil setelah halaman dimuat ulang.</small>
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <?= $this->endSection(); ?>
 
@@ -1571,8 +1771,21 @@
                             // Buku Rekening: A4 Portrait (210mm x 297mm = 0.707) (FIXED)
                             aspectRatio = 210 / 297; // = 0.707 (A4 Portrait)
                             aspectRatioFixed = true; // Fixed ratio
+                        } else if (window.customLampiranConfig && window.customLampiranConfig[namaBerkas]) {
+                            const cfgRatio = window.customLampiranConfig[namaBerkas].aspect_ratio || 'free';
+                            const ratioMap = {
+                                'a4_portrait': 210 / 297,
+                                'a4_landscape': 297 / 210,
+                                'ktp': 85.6 / 53.98,
+                                '4_3': 4 / 3,
+                                '3_4': 3 / 4,
+                                '1_1': 1
+                            };
+                            if (ratioMap[cfgRatio]) {
+                                aspectRatio = ratioMap[cfgRatio];
+                                aspectRatioFixed = true;
+                            }
                         }
-                        // Untuk lainnya, tetap NaN (free aspect ratio)
 
                         // Simpan namaBerkas, aspectRatio, dan aspectRatioFixed untuk digunakan di ready callback dan rotate
                         const cropNamaBerkas = namaBerkas;
@@ -2180,6 +2393,17 @@
             return;
         }
 
+        const activeNamaBerkasCrop = window.currentCropNamaBerkas || $('#uploadNamaBerkas').val() || $('#editNamaBerkas').val() || '';
+        const customCropCfg = (window.customLampiranConfig && window.customLampiranConfig[activeNamaBerkasCrop]) ? window.customLampiranConfig[activeNamaBerkasCrop] : null;
+        const maxSaveW = customCropCfg && parseInt(customCropCfg.save_max_width, 10) > 0 ? parseInt(customCropCfg.save_max_width, 10) : 0;
+        const maxSaveH = customCropCfg && parseInt(customCropCfg.save_max_height, 10) > 0 ? parseInt(customCropCfg.save_max_height, 10) : 0;
+        const cropCanvasOpts = {
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+        };
+        if (maxSaveW > 0) cropCanvasOpts.maxWidth = maxSaveW;
+        if (maxSaveH > 0) cropCanvasOpts.maxHeight = maxSaveH;
+
         let canvas;
 
         // Jika perspective mode aktif, gunakan perspective transform
@@ -2187,17 +2411,25 @@
             canvas = applyPerspectiveCrop();
             if (!canvas) {
                 // Fallback ke normal crop jika perspective gagal
-                canvas = cropperBerkas.getCroppedCanvas({
-                    imageSmoothingEnabled: true,
-                    imageSmoothingQuality: 'high',
-                });
+                canvas = cropperBerkas.getCroppedCanvas(cropCanvasOpts);
+            } else if ((maxSaveW > 0 && canvas.width > maxSaveW) || (maxSaveH > 0 && canvas.height > maxSaveH)) {
+                const ratioW = maxSaveW > 0 ? maxSaveW / canvas.width : 1;
+                const ratioH = maxSaveH > 0 ? maxSaveH / canvas.height : 1;
+                const scale = Math.min(ratioW, ratioH, 1);
+                if (scale < 1) {
+                    const resized = document.createElement('canvas');
+                    resized.width = Math.round(canvas.width * scale);
+                    resized.height = Math.round(canvas.height * scale);
+                    const rCtx = resized.getContext('2d');
+                    rCtx.imageSmoothingEnabled = true;
+                    rCtx.imageSmoothingQuality = 'high';
+                    rCtx.drawImage(canvas, 0, 0, resized.width, resized.height);
+                    canvas = resized;
+                }
             }
         } else {
             // Get cropped canvas normal
-            canvas = cropperBerkas.getCroppedCanvas({
-                imageSmoothingEnabled: true,
-                imageSmoothingQuality: 'high',
-            });
+            canvas = cropperBerkas.getCroppedCanvas(cropCanvasOpts);
         }
 
         if (!canvas) {
@@ -3421,5 +3653,110 @@
             cropperProfil = null;
         }
     });
+
+    // Konfigurasi lampiran tambahan dari Admin
+    window.customLampiranConfig = <?= json_encode(array_column($customLampiranAll ?? [], null, 'nama'), JSON_UNESCAPED_UNICODE); ?>;
+
+    <?php if (in_groups('Admin')): ?>
+    function resetSettingLampiranForm() {
+        $('#settingLampiranKode').val('');
+        $('#settingLampiranNama').val('');
+        $('#settingLampiranDeskripsi').val('');
+        $('#settingLampiranRatio').val('free');
+        $('#settingPreviewW').val(120);
+        $('#settingPreviewH').val(80);
+        $('#settingSaveMaxW').val(1200);
+        $('#settingSaveMaxH').val(1200);
+        $('#settingLampiranAktif').prop('checked', true);
+        $('#btnSaveSettingLampiran').html('<i class="fas fa-plus"></i> Tambah');
+        $('#btnCancelEditLampiran').addClass('d-none');
+    }
+
+    $('#btnPengaturanLampiran').on('click', function() {
+        resetSettingLampiranForm();
+        $('#modalPengaturanLampiran').modal('show');
+    });
+
+    $('#btnCancelEditLampiran').on('click', resetSettingLampiranForm);
+
+    $(document).on('click', '.btn-edit-setting-lampiran', function() {
+        const item = $(this).data('item');
+        if (!item) return;
+        $('#settingLampiranKode').val(item.kode || '');
+        $('#settingLampiranNama').val(item.nama || '');
+        $('#settingLampiranDeskripsi').val(item.deskripsi || '');
+        $('#settingLampiranRatio').val(item.aspect_ratio || 'free');
+        $('#settingPreviewW').val(item.preview_width || 120);
+        $('#settingPreviewH').val(item.preview_height || 80);
+        $('#settingSaveMaxW').val(item.save_max_width !== undefined ? item.save_max_width : 1200);
+        $('#settingSaveMaxH').val(item.save_max_height !== undefined ? item.save_max_height : 1200);
+        $('#settingLampiranAktif').prop('checked', !!item.aktif);
+        $('#btnSaveSettingLampiran').html('<i class="fas fa-save"></i> Simpan');
+        $('#btnCancelEditLampiran').removeClass('d-none');
+    });
+
+    $('#formSettingLampiran').on('submit', function(e) {
+        e.preventDefault();
+        const payload = {
+            kode: $('#settingLampiranKode').val(),
+            nama: $('#settingLampiranNama').val(),
+            deskripsi: $('#settingLampiranDeskripsi').val(),
+            aspect_ratio: $('#settingLampiranRatio').val(),
+            preview_width: $('#settingPreviewW').val(),
+            preview_height: $('#settingPreviewH').val(),
+            save_max_width: $('#settingSaveMaxW').val(),
+            save_max_height: $('#settingSaveMaxH').val(),
+            aktif: $('#settingLampiranAktif').is(':checked') ? '1' : '0'
+        };
+
+        $.post('<?= base_url('backend/guru/save-lampiran-setting') ?>', payload, function(res) {
+            if (res.success) {
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1400, showConfirmButton: false })
+                    .then(() => location.reload());
+            } else {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal menyimpan pengaturan' });
+            }
+        }).fail(function(xhr) {
+            const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Terjadi kesalahan saat menyimpan';
+            Swal.fire({ icon: 'error', title: 'Error', text: msg });
+        });
+    });
+
+    $(document).on('click', '.btn-toggle-setting-lampiran', function() {
+        const kode = $(this).data('kode');
+        $.post('<?= base_url('backend/guru/toggle-lampiran-setting') ?>', { kode: kode }, function(res) {
+            if (res.success) {
+                location.reload();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal mengubah status' });
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-delete-setting-lampiran', function() {
+        const kode = $(this).data('kode');
+        const nama = $(this).data('nama');
+        Swal.fire({
+            title: 'Hapus "' + nama + '"?',
+            text: 'Jenis lampiran akan dihapus dari daftar pengaturan. Berkas lama di database tidak akan terhapus.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.post('<?= base_url('backend/guru/delete-lampiran-setting') ?>', { kode: kode }, function(res) {
+                    if (res.success) {
+                        Swal.fire({ icon: 'success', title: 'Terhapus', text: res.message, timer: 1400, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal menghapus pengaturan' });
+                    }
+                });
+            }
+        });
+    });
+    <?php endif; ?>
 </script>
 <?= $this->endSection(); ?>
