@@ -650,27 +650,36 @@
         // Buka tab baru secara sinkron saat klik agar tidak diblokir popup blocker
         const pdfTab = window.open('about:blank', '_blank');
         if (pdfTab && pdfTab.document) {
-            pdfTab.document.write('<!DOCTYPE html><html><head><title>Membuat PDF...</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;color:#333;"><div style="text-align:center;"><h3>Menyiapkan PDF Kartu Ujian...</h3><p>Mohon tunggu, dokumen akan tampil otomatis di tab ini.</p></div></body></html>');
+            pdfTab.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Menyiapkan PDF Kartu Ujian...</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; color: #1e293b; }
+        .box { background: #fff; padding: 28px 34px; border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.08); width: 420px; max-width: 90vw; text-align: center; }
+        h3 { margin: 0 0 8px 0; font-size: 18px; color: #0f172a; }
+        .msg { font-size: 13px; color: #64748b; margin-bottom: 14px; }
+        .prog-wrap { background: #e2e8f0; border-radius: 8px; height: 24px; overflow: hidden; }
+        .prog-bar { height: 100%; width: 10%; background: linear-gradient(90deg, #0284c7, #10b981); color: #fff; font-size: 12px; font-weight: bold; line-height: 24px; transition: width 0.35s ease; }
+        .timer { font-size: 12px; color: #64748b; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h3>${titleText || 'Menyiapkan PDF Kartu Ujian...'}</h3>
+        <div class="msg" id="tabPdfMsg">Menyiapkan data &amp; QR Code peserta...</div>
+        <div class="prog-wrap"><div class="prog-bar" id="tabPdfBar">10%</div></div>
+        <div class="timer" id="tabPdfTimer">Waktu berjalan: 0 detik</div>
+    </div>
+</body>
+</html>`);
             pdfTab.document.close();
         }
 
         let pct = 10;
         let elapsed = 0;
         let timerId = null;
-
-        Swal.fire({
-            title: titleText || 'Membuat PDF Kartu Ujian...',
-            html: `
-                <div class="mb-2 small text-muted" id="admPdfProgressMsg">Menyiapkan data &amp; QR Code peserta...</div>
-                <div class="progress" style="height: 22px; border-radius: 6px;">
-                    <div id="admPdfProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary font-weight-bold" role="progressbar" style="width: 10%;">10%</div>
-                </div>
-                <div class="mt-2 small text-muted" id="admPdfProgressTimer">Waktu berjalan: 0 detik</div>
-            `,
-            allowOutsideClick: false,
-            allowEscapeKey: false,
-            showConfirmButton: false
-        });
 
         timerId = setInterval(function() {
             elapsed += 0.5;
@@ -681,9 +690,16 @@
             const msg = pct < 35
                 ? 'Menyiapkan data &amp; QR Code peserta...'
                 : (pct < 75 ? 'Merender tata letak Kartu Ujian (PDF)...' : 'Menyusun halaman akhir PDF, mohon tunggu...');
-            $('#admPdfProgressMsg').html(msg);
-            $('#admPdfProgressBar').css('width', pct + '%').text(pct + '%');
-            $('#admPdfProgressTimer').text('Waktu berjalan: ' + Math.floor(elapsed) + ' detik');
+            const timerText = 'Waktu berjalan: ' + Math.floor(elapsed) + ' detik';
+
+            if (pdfTab && !pdfTab.closed && pdfTab.document) {
+                const tb = pdfTab.document.getElementById('tabPdfBar');
+                const tm = pdfTab.document.getElementById('tabPdfMsg');
+                const tt = pdfTab.document.getElementById('tabPdfTimer');
+                if (tb) { tb.style.width = pct + '%'; tb.textContent = pct + '%'; }
+                if (tm) { tm.innerHTML = msg; }
+                if (tt) { tt.textContent = timerText; }
+            }
         }, 500);
 
         fetch(url, fetchOptions)
@@ -696,11 +712,14 @@
             })
             .then(function(blob) {
                 clearInterval(timerId);
-                $('#admPdfProgressBar').css('width', '100%').text('100%').removeClass('bg-primary').addClass('bg-success');
-                $('#admPdfProgressMsg').text('PDF siap! Membuka halaman PDF...');
+                if (pdfTab && !pdfTab.closed && pdfTab.document) {
+                    const tb = pdfTab.document.getElementById('tabPdfBar');
+                    const tm = pdfTab.document.getElementById('tabPdfMsg');
+                    if (tb) { tb.style.width = '100%'; tb.textContent = '100%'; }
+                    if (tm) { tm.textContent = 'PDF siap! Memuat dokumen...'; }
+                }
 
                 const blobUrl = URL.createObjectURL(blob);
-                Swal.close();
                 if (pdfTab && !pdfTab.closed) {
                     pdfTab.location.href = blobUrl;
                     pdfTab.focus();
