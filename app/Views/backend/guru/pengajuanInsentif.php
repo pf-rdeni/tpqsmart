@@ -58,11 +58,14 @@
                 </thead>
                 <tbody>
                     <?php
+                    $printCfg = $lampiranPrintConfig ?? ['ktp' => true, 'bpr' => true, 'brk' => false, 'kk' => true];
                     foreach ($guru as $item) :
                         $guruData = $item['guru'];
                         $hasKtp = $item['hasKtp'];
                         $hasBpr = $item['hasBpr'];
                         $hasKk = $item['hasKk'];
+                        $lampiranStatuses = $item['lampiranStatuses'] ?? [];
+                        $missingLampiran = $item['missingLampiran'] ?? [];
                     ?>
                         <tr data-idtpq="<?= esc($guruData['IdTpq'] ?? '') ?>">
                             <td class="text-center">
@@ -73,6 +76,7 @@
                                     data-has-ktp="<?= $hasKtp ? '1' : '0' ?>"
                                     data-has-bpr="<?= $hasBpr ? '1' : '0' ?>"
                                     data-has-kk="<?= $hasKk ? '1' : '0' ?>"
+                                    data-missing-lampiran="<?= esc(json_encode($missingLampiran), 'attr') ?>"
                                     title="Print semua dokumen dalam 1 PDF"
                                     style="min-height: 60px; padding: 5px;">
                                     <i class="fas fa-file-pdf mb-1"></i>
@@ -136,23 +140,20 @@
                                         <small style="font-size: 9px; color: #666; line-height: 1.2; flex: 1; text-align: center;">Surat Pernyataan Tidak Terima Insentif Lain</small>
                                         <small style="font-size: 9px; color: #666; line-height: 1.2; flex: 1; text-align: center;">Surat Rekomendasi Guru TPQ</small>
                                         <small style="font-size: 9px; color: #666; line-height: 1.2; flex: 1; text-align: center;">
-                                            Lampiran KTP
-                                            <?php if ($hasKtp): ?>
-                                                <i class="fas fa-check-circle" style="color: #28a745;"></i>
+                                            <?php if (!empty($lampiranStatuses)): ?>
+                                                Lampiran:
+                                                <?php foreach ($lampiranStatuses as $ls): ?>
+                                                    <span class="d-inline-block mr-1">
+                                                        <?= esc($ls['label']) ?>
+                                                        <?php if (!empty($ls['exists'])): ?>
+                                                            <i class="fas fa-check-circle" style="color: #28a745;"></i>
+                                                        <?php else: ?>
+                                                            <i class="fas fa-times-circle" style="color: #dc3545;"></i>
+                                                        <?php endif; ?>
+                                                    </span>
+                                                <?php endforeach; ?>
                                             <?php else: ?>
-                                                <i class="fas fa-times-circle" style="color: #dc3545;"></i>
-                                            <?php endif; ?>
-                                            BPR
-                                            <?php if ($hasBpr): ?>
-                                                <i class="fas fa-check-circle" style="color: #28a745;"></i>
-                                            <?php else: ?>
-                                                <i class="fas fa-times-circle" style="color: #dc3545;"></i>
-                                            <?php endif; ?>
-                                            KK
-                                            <?php if ($hasKk): ?>
-                                                <i class="fas fa-check-circle" style="color: #28a745;"></i>
-                                            <?php else: ?>
-                                                <i class="fas fa-times-circle" style="color: #dc3545;"></i>
+                                                <span class="text-muted">Belum ada lampiran cetak aktif</span>
                                             <?php endif; ?>
                                             <br>
                                             No Rek BPR:
@@ -160,6 +161,15 @@
                                                 <span style="color: #007bff;"><?= esc($guruData['NoRekBpr']) ?></span>
                                             <?php else: ?>
                                                 <span style="color: #dc3545;">xxxxxxxxxx</span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($printCfg['brk'])): ?>
+                                                <br>
+                                                No Rek BRK:
+                                                <?php if (!empty($guruData['NoRekRiauKepri'])): ?>
+                                                    <span style="color: #007bff;"><?= esc($guruData['NoRekRiauKepri']) ?></span>
+                                                <?php else: ?>
+                                                    <span style="color: #dc3545;">xxxxxxxxxx</span>
+                                                <?php endif; ?>
                                             <?php endif; ?>
                                         </small>
                                     </div>
@@ -364,11 +374,14 @@
             return;
         }
 
-        // Validasi berkas lampiran
-        if (!hasKtp || !hasBpr) {
-            let missingFiles = [];
+        // Validasi berkas lampiran secara dinamis sesuai pengaturan cetak Admin
+        let missingFiles = $(this).data('missing-lampiran');
+        if (!Array.isArray(missingFiles)) {
+            missingFiles = [];
             if (!hasKtp) missingFiles.push('KTP');
             if (!hasBpr) missingFiles.push('Buku Rekening BPR');
+        }
+        if (missingFiles.length > 0) {
 
             Swal.fire({
                 icon: 'warning',

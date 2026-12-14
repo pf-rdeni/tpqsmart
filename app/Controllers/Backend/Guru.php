@@ -362,35 +362,91 @@ class Guru extends BaseController
             $guruList = $this->DataModels->where('IdTpq', $IdTpq)->findAll();
         }
 
-        // Cek status berkas untuk setiap guru
+        $printCfg = $this->getLampiranPrintConfig();
+        $customLampiranPrint = array_values(array_filter($this->getCustomLampiranSettings(true), static function ($item) {
+            return !empty($item['include_in_print']);
+        }));
+
+        // Cek status berkas untuk setiap guru secara dinamis sesuai pengaturan cetak Admin
         $guruWithBerkasStatus = [];
         foreach ($guruList as $guru) {
-            // Cek KTP
-            $berkasKtp = $this->guruBerkasModel->getBerkasAktifByGuruAndType($guru['IdGuru'], 'KTP');
-            $hasKtp = $berkasKtp && file_exists(FCPATH . 'uploads/berkas/' . $berkasKtp['NamaFile']);
-
-            // Cek BPR
-            $berkasBpr = $this->guruBerkasModel->getBerkasAktifByGuruAndType($guru['IdGuru'], 'Buku Rekening', 'BPR');
-            $hasBpr = $berkasBpr && file_exists(FCPATH . 'uploads/berkas/' . $berkasBpr['NamaFile']);
-
-            // Cek KK
-            $berkasKk = $this->guruBerkasModel->getBerkasAktifByGuruAndType($guru['IdGuru'], 'KK');
-            $hasKk = $berkasKk && file_exists(FCPATH . 'uploads/berkas/' . $berkasKk['NamaFile']);
-
+            $eval = $this->evaluateGuruLampiranStatus($guru['IdGuru'], $printCfg, $customLampiranPrint);
             $guruWithBerkasStatus[] = [
                 'guru' => $guru,
-                'hasKtp' => $hasKtp,
-                'hasBpr' => $hasBpr,
-                'hasKk' => $hasKk
+                'hasKtp' => $eval['hasKtp'],
+                'hasBpr' => $eval['hasBpr'],
+                'hasKk' => $eval['hasKk'],
+                'lampiranStatuses' => $eval['statuses'],
+                'missingLampiran' => $eval['missing'],
             ];
         }
 
         $data = [
             'page_title' => 'Pengajuan Insentif Guru',
             'guru' => $guruWithBerkasStatus,
-            'tpq' => $this->helpFunction->getDataTpq()
+            'tpq' => $this->helpFunction->getDataTpq(),
+            'lampiranPrintConfig' => $printCfg,
+            'customLampiranPrint' => $customLampiranPrint,
         ];
         return view('backend/guru/pengajuanInsentif', $data);
+    }
+
+    /**
+     * Helper: Evaluasi status kelengkapan berkas guru sesuai pengaturan cetak PDF Admin
+     */
+    private function evaluateGuruLampiranStatus(string $idGuru, ?array $printCfg = null, ?array $customLampiranPrint = null): array
+    {
+        $printCfg = $printCfg ?? $this->getLampiranPrintConfig();
+        if ($customLampiranPrint === null) {
+            $customLampiranPrint = array_values(array_filter($this->getCustomLampiranSettings(true), static function ($item) {
+                return !empty($item['include_in_print']);
+            }));
+        }
+
+        $checkExists = function (string $namaBerkas, ?string $dataBerkas = null) use ($idGuru): bool {
+            $berkas = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, $namaBerkas, $dataBerkas);
+            return $berkas && !empty($berkas['NamaFile']) && file_exists(FCPATH . 'uploads/berkas/' . $berkas['NamaFile']);
+        };
+
+        $hasKtp = $checkExists('KTP');
+        $hasBpr = $checkExists('Buku Rekening', 'BPR');
+        $hasBrk = $checkExists('Buku Rekening', 'BRK');
+        $hasKk = $checkExists('KK');
+
+        $statuses = [];
+        $missing = [];
+
+        if (!empty($printCfg['ktp'])) {
+            $statuses[] = ['label' => 'KTP', 'exists' => $hasKtp];
+            if (!$hasKtp) $missing[] = 'KTP';
+        }
+        if (!empty($printCfg['bpr'])) {
+            $statuses[] = ['label' => 'BPR', 'exists' => $hasBpr];
+            if (!$hasBpr) $missing[] = 'Rekening BPR';
+        }
+        if (!empty($printCfg['brk'])) {
+            $statuses[] = ['label' => 'BRK', 'exists' => $hasBrk];
+            if (!$hasBrk) $missing[] = 'Rekening BRK';
+        }
+        if (!empty($printCfg['kk'])) {
+            $statuses[] = ['label' => 'KK', 'exists' => $hasKk];
+            if (!$hasKk) $missing[] = 'KK';
+        }
+
+        foreach ($customLampiranPrint as $cl) {
+            $exists = $checkExists($cl['nama']);
+            $statuses[] = ['label' => $cl['nama'], 'exists' => $exists];
+            if (!$exists) $missing[] = $cl['nama'];
+        }
+
+        return [
+            'hasKtp' => $hasKtp,
+            'hasBpr' => $hasBpr,
+            'hasBrk' => $hasBrk,
+            'hasKk' => $hasKk,
+            'statuses' => $statuses,
+            'missing' => $missing,
+        ];
     }
 
     // Update No Rekening via AJAX
@@ -1657,35 +1713,21 @@ class Guru extends BaseController
                 ]);
             }
 
-            // Cek berkas KTP
-            $berkasKtp = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'KTP');
-            $missingBerkas = [];
+            $eval = $this->evaluateGuruLampiranStatus((string)$idGuru);
+            $missingBerkas = $eval['missing'];
 
-            if (!$berkasKtp) {
-                $missingBerkas[] = 'KTP';
-            } else {
-                // Cek file KTP exists
-                $ktpPath = FCPATH . 'uploads/berkas/' . $berkasKtp['NamaFile'];
-                if (!file_exists($ktpPath)) {
-                    $missingBerkas[] = 'KTP';
-                }
-            }
-
-            // Cek berkas Rekening BPR
-            $berkasBpr = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'Buku Rekening', 'BPR');
-            if (!$berkasBpr) {
-                $missingBerkas[] = 'Rekening BPR';
-            } else {
-                // Cek file BPR exists
-                $bprPath = FCPATH . 'uploads/berkas/' . $berkasBpr['NamaFile'];
-                if (!file_exists($bprPath)) {
-                    $missingBerkas[] = 'Rekening BPR';
-                }
+            if (empty($eval['statuses'])) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Belum ada jenis lampiran yang diaktifkan pada Pengaturan Cetak Admin.',
+                    'missingBerkas' => [],
+                    'uploadUrl' => base_url('backend/guru/showBerkasLampiran')
+                ]);
             }
 
             // Jika ada berkas yang belum di-upload
             if (!empty($missingBerkas)) {
-                $berkasList = implode(' dan ', $missingBerkas);
+                $berkasList = implode(', ', $missingBerkas);
                 return $this->response->setJSON([
                     'success' => false,
                     'message' => 'Berkas ' . $berkasList . ' belum di-upload. Silakan upload terlebih dahulu di menu Berkas Lampiran.',
