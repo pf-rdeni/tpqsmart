@@ -7103,6 +7103,7 @@ class Munaqosah extends BaseController
             }
 
             // Siapkan data untuk view
+            $pesertaData = $this->attachGroupPesertaToPeserta($pesertaData, (string)$tahunAjaran, (string)$typeUjian);
             $data = [
                 'peserta' => $pesertaData,
                 'typeUjian' => $typeUjian,
@@ -8208,6 +8209,7 @@ class Munaqosah extends BaseController
             }
 
             // Siapkan data untuk view
+            $pesertaData = $this->attachGroupPesertaToPeserta($pesertaData, (string)$tahunAjaran, (string)$typeUjian);
             $data = [
                 'peserta' => $pesertaData,
                 'typeUjian' => $typeUjian,
@@ -10076,6 +10078,45 @@ class Munaqosah extends BaseController
         }
 
         return $entries;
+    }
+
+    /**
+     * Lampirkan GroupPeserta dari tbl_munaqosah_jadwal_ujian jika TPQ memiliki jadwal aktif
+     */
+    private function attachGroupPesertaToPeserta(array $pesertaData, string $tahunAjaran, string $typeUjian): array
+    {
+        if (empty($pesertaData)) {
+            return [];
+        }
+        $tpqIds = array_values(array_unique(array_filter(array_column($pesertaData, 'IdTpq'))));
+        if (empty($tpqIds)) {
+            return $pesertaData;
+        }
+
+        $jadwalRows = $this->db->table('tbl_munaqosah_jadwal_ujian')
+            ->select('IdTpq, GroupPeserta')
+            ->where('IdTahunAjaran', $tahunAjaran)
+            ->where('TypeUjian', $typeUjian)
+            ->where('Status', 'aktif')
+            ->whereIn('IdTpq', $tpqIds)
+            ->get()
+            ->getResultArray();
+
+        $groupMap = [];
+        foreach ($jadwalRows as $jr) {
+            if (!empty($jr['IdTpq']) && !empty($jr['GroupPeserta'])) {
+                $groupMap[$jr['IdTpq']] = $jr['GroupPeserta'];
+            }
+        }
+
+        foreach ($pesertaData as &$p) {
+            if (empty($p['GroupPeserta']) && !empty($p['IdTpq']) && isset($groupMap[$p['IdTpq']])) {
+                $p['GroupPeserta'] = $groupMap[$p['IdTpq']];
+            }
+        }
+        unset($p);
+
+        return $pesertaData;
     }
 
     /**

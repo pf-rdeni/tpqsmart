@@ -647,6 +647,13 @@
     }
 
     function generatePdfWithProgress(url, fetchOptions, titleText) {
+        // Buka tab baru secara sinkron saat klik agar tidak diblokir popup blocker
+        const pdfTab = window.open('about:blank', '_blank');
+        if (pdfTab && pdfTab.document) {
+            pdfTab.document.write('<!DOCTYPE html><html><head><title>Membuat PDF...</title></head><body style="font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;color:#333;"><div style="text-align:center;"><h3>Menyiapkan PDF Kartu Ujian...</h3><p>Mohon tunggu, dokumen akan tampil otomatis di tab ini.</p></div></body></html>');
+            pdfTab.document.close();
+        }
+
         let pct = 10;
         let elapsed = 0;
         let timerId = null;
@@ -690,23 +697,22 @@
             .then(function(blob) {
                 clearInterval(timerId);
                 $('#admPdfProgressBar').css('width', '100%').text('100%').removeClass('bg-primary').addClass('bg-success');
-                $('#admPdfProgressMsg').text('PDF siap! Membuka tab baru...');
+                $('#admPdfProgressMsg').text('PDF siap! Membuka halaman PDF...');
 
                 const blobUrl = URL.createObjectURL(blob);
-                setTimeout(function() {
-                    Swal.close();
-                    const win = window.open(blobUrl, '_blank');
-                    if (!win) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'PDF Kartu Siap',
-                            html: `<a href="${blobUrl}" download="Kartu_Ujian.pdf" class="btn btn-primary btn-sm"><i class="fas fa-download mr-1"></i> Klik untuk Unduh PDF</a>`
-                        });
-                    }
-                }, 300);
+                Swal.close();
+                if (pdfTab && !pdfTab.closed) {
+                    pdfTab.location.href = blobUrl;
+                    pdfTab.focus();
+                } else {
+                    window.location.href = blobUrl;
+                }
             })
             .catch(function(err) {
                 clearInterval(timerId);
+                if (pdfTab && !pdfTab.closed) {
+                    pdfTab.close();
+                }
                 Swal.fire({
                     icon: 'error',
                     title: 'Gagal Membuat PDF',
