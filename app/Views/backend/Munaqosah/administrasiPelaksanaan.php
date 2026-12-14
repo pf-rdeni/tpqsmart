@@ -473,6 +473,7 @@
                                 <input type="hidden" name="type" value="<?= esc($typeUjian); ?>">
                                 <input type="hidden" name="tpq" value="<?= esc($idTpq); ?>">
                                 <input type="hidden" name="group_peserta" value="all">
+                                <input type="hidden" name="topik_rekap" id="inputTopikRekapHidden" value="Serah Terima Kartu Peserta">
 
                                 <div class="d-flex flex-column" style="gap: 8px;">
                                     <button type="submit" data-action-type="list" formaction="<?= base_url('backend/munaqosah/print-list-peserta-jadwal'); ?>" class="btn btn-success btn-block shadow-sm font-weight-bold text-left btn-card7-submit">
@@ -714,6 +715,102 @@
             });
     }
 
+    function promptTopikRekapAndRun(onSelected) {
+        let customTopics = [];
+
+        function renderCustomTopicsBadges() {
+            const $list = $('#swalCustomTopikList');
+            $list.empty();
+            customTopics.forEach(function(t, idx) {
+                $list.append(`
+                    <span class="badge badge-primary p-2 mr-1 mb-1 d-inline-flex align-items-center" style="font-size: 12px;">
+                        ${$('<div>').text(t).html()}
+                        <button type="button" class="btn btn-xs text-white p-0 ml-2 btn-remove-custom-topik" data-idx="${idx}" style="line-height:1;">&times;</button>
+                    </span>
+                `);
+            });
+        }
+
+        Swal.fire({
+            title: 'Pilih Peruntukan Rekap Serah Terima',
+            html: `
+                <div class="text-left">
+                    <div class="small text-muted mb-2">Bisa pilih lebih dari 1 topik (otomatis digabung per halaman dalam 1 PDF):</div>
+                    <div class="custom-control custom-checkbox mb-2">
+                        <input type="checkbox" id="topikKartu" name="swalTopikRekap" class="custom-control-input" value="Serah Terima Kartu Peserta" checked>
+                        <label class="custom-control-label font-weight-bold" for="topikKartu">Serah Terima Kartu Peserta</label>
+                    </div>
+                    <div class="custom-control custom-checkbox mb-3">
+                        <input type="checkbox" id="topikKonsumsi" name="swalTopikRekap" class="custom-control-input" value="Serah Terima Konsumsi Peserta">
+                        <label class="custom-control-label font-weight-bold" for="topikKonsumsi">Serah Terima Konsumsi Peserta</label>
+                    </div>
+                    <label class="small font-weight-bold mb-1">Tambah Topik Custom (Bisa Banyak):</label>
+                    <div class="input-group input-group-sm mb-2">
+                        <input type="text" id="swalCustomTopikInput" class="form-control" placeholder="Ketik topik lalu klik + Tambah...">
+                        <div class="input-group-append">
+                            <button type="button" class="btn btn-outline-primary font-weight-bold" id="btnAddCustomTopik">
+                                <i class="fas fa-plus"></i> Tambah
+                            </button>
+                        </div>
+                    </div>
+                    <div id="swalCustomTopikList" class="d-flex flex-wrap"></div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fas fa-print mr-1"></i> Cetak Rekap PDF',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#28a745',
+            didOpen: function() {
+                function addTopicFromInput() {
+                    const val = ($('#swalCustomTopikInput').val() || '').trim();
+                    if (!val) return;
+                    if (!customTopics.includes(val)) {
+                        customTopics.push(val);
+                        renderCustomTopicsBadges();
+                    }
+                    $('#swalCustomTopikInput').val('').focus();
+                }
+
+                $('#btnAddCustomTopik').on('click', addTopicFromInput);
+                $('#swalCustomTopikInput').on('keypress', function(e) {
+                    if (e.which === 13) {
+                        e.preventDefault();
+                        addTopicFromInput();
+                    }
+                });
+                $(document).off('click.swalTopikRem').on('click.swalTopikRem', '.btn-remove-custom-topik', function() {
+                    const idx = parseInt($(this).data('idx'), 10);
+                    customTopics.splice(idx, 1);
+                    renderCustomTopicsBadges();
+                });
+            },
+            preConfirm: function() {
+                const pendingCustom = ($('#swalCustomTopikInput').val() || '').trim();
+                if (pendingCustom && !customTopics.includes(pendingCustom)) {
+                    customTopics.push(pendingCustom);
+                }
+
+                const topics = [];
+                $('input[name="swalTopikRekap"]:checked').each(function() {
+                    topics.push($(this).val());
+                });
+                customTopics.forEach(function(ct) {
+                    if (!topics.includes(ct)) topics.push(ct);
+                });
+
+                if (topics.length === 0) {
+                    Swal.showValidationMessage('Pilih atau tambahkan minimal 1 topik serah terima.');
+                    return false;
+                }
+                return topics;
+            }
+        }).then(function(res) {
+            if (res.isConfirmed && Array.isArray(res.value) && typeof onSelected === 'function') {
+                onSelected(JSON.stringify(res.value));
+            }
+        });
+    }
+
     $(document).on('click', '.btn-card7-submit', function(e) {
         const btn = $(this);
         const actionType = btn.data('action-type');
@@ -725,6 +822,12 @@
             if (actionType === 'kartu') {
                 const fd = new FormData(form[0]);
                 generatePdfWithProgress(targetAction, { method: 'POST', body: fd }, 'Membuat PDF Kartu Ujian...');
+            } else if (actionType === 'rekap') {
+                promptTopikRekapAndRun(function(topik) {
+                    $('#inputTopikRekapHidden').val(topik);
+                    form.attr('action', targetAction);
+                    form[0].submit();
+                });
             } else {
                 form.attr('action', targetAction);
                 form[0].submit();
@@ -735,7 +838,7 @@
 
         if (!isReady) {
             e.preventDefault();
-        } else if (actionType === 'kartu') {
+        } else if (actionType === 'kartu' || actionType === 'rekap') {
             e.preventDefault();
             runAction();
         } else {
@@ -752,6 +855,11 @@
         const runQuick = function() {
             if (actionType === 'kartu') {
                 generatePdfWithProgress(href, { method: 'GET' }, 'Membuat PDF Kartu ' + groupVal + '...');
+            } else if (actionType === 'rekap') {
+                promptTopikRekapAndRun(function(topik) {
+                    const sep = href.indexOf('?') !== -1 ? '&' : '?';
+                    window.open(href + sep + 'topik_rekap=' + encodeURIComponent(topik), '_blank');
+                });
             } else {
                 window.open(href, '_blank');
             }
@@ -761,7 +869,7 @@
 
         if (!isReady) {
             e.preventDefault();
-        } else if (actionType === 'kartu') {
+        } else if (actionType === 'kartu' || actionType === 'rekap') {
             e.preventDefault();
             runQuick();
         }

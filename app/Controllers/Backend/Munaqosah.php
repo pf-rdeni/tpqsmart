@@ -10278,12 +10278,32 @@ class Munaqosah extends BaseController
     {
         $p = $this->resolveAdministrasiParams();
         $entries = $this->getJadwalTpqPesertaGrouped($p['idTahunAjaran'], $p['typeUjian'], $p['idTpq'], $p['groupFilter']);
+        $topikRaw = trim((string)($this->request->getVar('topik_rekap') ?? ''));
+        $topikList = [];
+
+        if ($topikRaw !== '') {
+            $decoded = json_decode($topikRaw, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $t) {
+                    $clean = trim((string)$t);
+                    if ($clean !== '') {
+                        $topikList[] = $clean;
+                    }
+                }
+            } else {
+                $topikList[] = $topikRaw;
+            }
+        }
+        if (empty($topikList)) {
+            $topikList = ['Serah Terima Kartu Peserta'];
+        }
 
         $html = view('backend/Munaqosah/printRekapSerahTerimaKartu', [
             'entries'       => $entries,
             'tahunAjaran'   => $p['idTahunAjaran'],
             'typeUjian'     => $p['typeUjian'],
             'groupFilter'   => $p['groupFilter'],
+            'topikList'     => $topikList,
             'generated_at'  => date('d/m/Y H:i:s'),
         ]);
 
