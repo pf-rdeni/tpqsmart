@@ -803,6 +803,7 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('guru/save-lampiran-setting', 'Guru::saveLampiranSetting');
     $routes->post('guru/toggle-lampiran-setting', 'Guru::toggleLampiranSetting');
     $routes->post('guru/delete-lampiran-setting', 'Guru::deleteLampiranSetting');
+    $routes->post('guru/save-lampiran-print-config', 'Guru::saveLampiranPrintConfig');
     
     // Absensi Link Management
     $routes->get('absensi/link', 'Absensi::linkIndex');

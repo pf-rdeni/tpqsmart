@@ -72,6 +72,11 @@
                                     <?php endif; ?>
                                 </small><br>
                                 <small style="color: #666;">TPQ: <?= esc($namaTpq) ?></small>
+                                <div class="mt-2">
+                                    <a href="<?= base_url('backend/guru/printLampiran/' . esc($guru['IdGuru'])) ?>" target="_blank" class="btn btn-xs btn-outline-danger" title="Cetak Lampiran PDF sesuai pengaturan Admin">
+                                        <i class="fas fa-file-pdf"></i> Cetak Lampiran
+                                    </a>
+                                </div>
                             </td>
                             <td>
                                 <?php if (!empty($guru['LinkPhoto'])): ?>
@@ -938,11 +943,29 @@
             </div>
             <div class="modal-body">
                 <div class="alert alert-light border py-2 px-3 small mb-3">
-                    <strong>Lampiran Bawaan Sistem (Terkunci):</strong>
-                    <span class="badge badge-secondary ml-1">KTP</span>
-                    <span class="badge badge-secondary ml-1">KK</span>
-                    <span class="badge badge-secondary ml-1">Buku Rekening</span>
-                    <div class="text-muted mt-1">Tambahkan jenis lampiran baru di bawah ini agar muncul di kolom <strong>Lampiran Lainnya</strong>.</div>
+                    <strong>Pengaturan Cetak PDF Lampiran (Lampiran Bawaan):</strong>
+                    <?php $printCfg = $lampiranPrintConfig ?? ['ktp' => true, 'bpr' => true, 'brk' => false, 'kk' => true]; ?>
+                    <form id="formPrintConfigLampiran" class="mt-2 d-flex flex-wrap align-items-center" style="gap: 12px;">
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="printCfgKtp" name="print_ktp" value="1" <?= !empty($printCfg['ktp']) ? 'checked' : '' ?>>
+                            <label class="custom-control-label" for="printCfgKtp">KTP (85mm)</label>
+                        </div>
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="printCfgBpr" name="print_bpr" value="1" <?= !empty($printCfg['bpr']) ? 'checked' : '' ?>>
+                            <label class="custom-control-label" for="printCfgBpr">Buku Rekening BPR (150mm)</label>
+                        </div>
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="printCfgBrk" name="print_brk" value="1" <?= !empty($printCfg['brk']) ? 'checked' : '' ?>>
+                            <label class="custom-control-label" for="printCfgBrk">Buku Rekening BRK (150mm)</label>
+                        </div>
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="printCfgKk" name="print_kk" value="1" <?= !empty($printCfg['kk']) ? 'checked' : '' ?>>
+                            <label class="custom-control-label" for="printCfgKk">KK (Full A4)</label>
+                        </div>
+                        <button type="submit" class="btn btn-xs btn-primary ml-auto">
+                            <i class="fas fa-save"></i> Simpan Pilihan Cetak
+                        </button>
+                    </form>
                 </div>
 
                 <form id="formSettingLampiran" class="border rounded p-3 bg-light mb-3">
@@ -985,6 +1008,27 @@
                         </div>
                     </div>
 
+                    <div class="row mb-2">
+                        <div class="col-md-4 form-group mb-2 mb-md-0">
+                            <label class="small font-weight-bold mb-1">Cetak PDF Lampiran</label>
+                            <div class="custom-control custom-switch mt-1">
+                                <input type="checkbox" class="custom-control-input" id="settingIncludeInPrint" name="include_in_print" value="1">
+                                <label class="custom-control-label small" for="settingIncludeInPrint">Ikutkan saat Cetak PDF</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4 form-group mb-2 mb-md-0">
+                            <label class="small font-weight-bold mb-1">Lebar Cetak PDF (mm)</label>
+                            <input type="number" class="form-control form-control-sm" id="settingPrintWidthMm" name="print_width_mm" min="40" max="190" value="150">
+                        </div>
+                        <div class="col-md-4 form-group mb-2 mb-md-0">
+                            <label class="small font-weight-bold mb-1">Posisi Halaman PDF</label>
+                            <select class="form-control form-control-sm" id="settingPrintPageMode" name="print_page_mode">
+                                <option value="new_page">Halaman Baru (Full A4)</option>
+                                <option value="inline">Gabung di Halaman 1</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="row align-items-end">
                         <div class="col-md-7 form-group mb-2 mb-md-0">
                             <label class="small font-weight-bold mb-1">Keterangan / Petunjuk Upload (Opsional)</label>
@@ -1013,6 +1057,7 @@
                                 <th>Rasio Crop</th>
                                 <th>Ukuran Preview</th>
                                 <th>Maks. Simpan</th>
+                                <th class="text-center">Cetak PDF</th>
                                 <th class="text-center">Status</th>
                                 <th class="text-center" style="width: 110px;">Aksi</th>
                             </tr>
@@ -1020,7 +1065,7 @@
                         <tbody>
                             <?php if (empty($customLampiranAll)): ?>
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-3">Belum ada lampiran tambahan.</td>
+                                    <td colspan="7" class="text-center text-muted py-3">Belum ada lampiran tambahan.</td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($customLampiranAll as $cl): ?>
@@ -1034,6 +1079,13 @@
                                         <td><?= esc($cl['aspect_ratio']) ?></td>
                                         <td><?= (int)$cl['preview_width'] ?> x <?= (int)$cl['preview_height'] ?> px</td>
                                         <td><?= ((int)$cl['save_max_width'] > 0 || (int)$cl['save_max_height'] > 0) ? ((int)$cl['save_max_width'] . ' x ' . (int)$cl['save_max_height'] . ' px') : 'Asli' ?></td>
+                                        <td class="text-center">
+                                            <?php if (!empty($cl['include_in_print'])): ?>
+                                                <span class="badge badge-info">Ya (<?= (int)($cl['print_width_mm'] ?? 150) ?>mm)</span>
+                                            <?php else: ?>
+                                                <span class="badge badge-light text-muted">Tidak</span>
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="text-center">
                                             <span class="badge badge-<?= !empty($cl['aktif']) ? 'success' : 'secondary' ?>">
                                                 <?= !empty($cl['aktif']) ? 'Aktif' : 'Nonaktif' ?>
@@ -3667,6 +3719,9 @@
         $('#settingPreviewH').val(80);
         $('#settingSaveMaxW').val(1200);
         $('#settingSaveMaxH').val(1200);
+        $('#settingIncludeInPrint').prop('checked', false);
+        $('#settingPrintWidthMm').val(150);
+        $('#settingPrintPageMode').val('new_page');
         $('#settingLampiranAktif').prop('checked', true);
         $('#btnSaveSettingLampiran').html('<i class="fas fa-plus"></i> Tambah');
         $('#btnCancelEditLampiran').addClass('d-none');
@@ -3690,6 +3745,9 @@
         $('#settingPreviewH').val(item.preview_height || 80);
         $('#settingSaveMaxW').val(item.save_max_width !== undefined ? item.save_max_width : 1200);
         $('#settingSaveMaxH').val(item.save_max_height !== undefined ? item.save_max_height : 1200);
+        $('#settingIncludeInPrint').prop('checked', !!item.include_in_print);
+        $('#settingPrintWidthMm').val(item.print_width_mm || 150);
+        $('#settingPrintPageMode').val(item.print_page_mode || 'new_page');
         $('#settingLampiranAktif').prop('checked', !!item.aktif);
         $('#btnSaveSettingLampiran').html('<i class="fas fa-save"></i> Simpan');
         $('#btnCancelEditLampiran').removeClass('d-none');
@@ -3706,6 +3764,9 @@
             preview_height: $('#settingPreviewH').val(),
             save_max_width: $('#settingSaveMaxW').val(),
             save_max_height: $('#settingSaveMaxH').val(),
+            include_in_print: $('#settingIncludeInPrint').is(':checked') ? '1' : '0',
+            print_width_mm: $('#settingPrintWidthMm').val(),
+            print_page_mode: $('#settingPrintPageMode').val(),
             aktif: $('#settingLampiranAktif').is(':checked') ? '1' : '0'
         };
 
@@ -3715,6 +3776,26 @@
                     .then(() => location.reload());
             } else {
                 Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal menyimpan pengaturan' });
+            }
+        }).fail(function(xhr) {
+            const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Terjadi kesalahan saat menyimpan';
+            Swal.fire({ icon: 'error', title: 'Error', text: msg });
+        });
+    });
+
+    $('#formPrintConfigLampiran').on('submit', function(e) {
+        e.preventDefault();
+        const payload = {
+            print_ktp: $('#printCfgKtp').is(':checked') ? '1' : '0',
+            print_bpr: $('#printCfgBpr').is(':checked') ? '1' : '0',
+            print_brk: $('#printCfgBrk').is(':checked') ? '1' : '0',
+            print_kk: $('#printCfgKk').is(':checked') ? '1' : '0'
+        };
+        $.post('<?= base_url('backend/guru/save-lampiran-print-config') ?>', payload, function(res) {
+            if (res.success) {
+                Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1300, showConfirmButton: false });
+            } else {
+                Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal menyimpan pilihan cetak' });
             }
         }).fail(function(xhr) {
             const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Terjadi kesalahan saat menyimpan';

@@ -26,6 +26,7 @@ class Guru extends BaseController
     protected $toolsModel;
 
     private const LAMPIRAN_SETTING_KEY = 'guru_berkas_lampiran_custom';
+    private const LAMPIRAN_PRINT_CONFIG_KEY = 'guru_berkas_print_config';
 
     public function __construct()
     {
@@ -897,82 +898,24 @@ class Guru extends BaseController
         }
     }
 
-    // Generate PDF Lampiran (KTP + Rekening BPR)
+    // Generate PDF Lampiran sesuai pengaturan cetak Admin
     public function printLampiran($idGuru)
     {
         try {
             helper('nilai');
 
-            // Ambil data guru
             $guru = $this->DataModels->find($idGuru);
             if (!$guru) {
                 return redirect()->back()->with('error', 'Data guru tidak ditemukan');
             }
 
-            // Ambil berkas KTP
-            $berkasKtp = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'KTP');
-
-            // Ambil berkas Rekening BPR
-            $berkasBpr = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'Buku Rekening', 'BPR');
-
-            // Ambil berkas KK
-            $berkasKk = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'KK');
-
-            // Validasi berkas
-            if (!$berkasKtp) {
-                return redirect()->back()->with('error', 'Berkas KTP tidak ditemukan. Silakan upload KTP terlebih dahulu.');
+            $pdfData = $this->buildLampiranPdfData($guru);
+            if (empty($pdfData['printItems'])) {
+                return redirect()->back()->with('error', 'Tidak ada berkas lampiran aktif yang tersedia untuk dicetak. Silakan upload berkas atau periksa pengaturan cetak.');
             }
 
-            if (!$berkasBpr) {
-                return redirect()->back()->with('error', 'Berkas Rekening BPR tidak ditemukan. Silakan upload Buku Rekening BPR terlebih dahulu.');
-            }
+            $html = view('backend/guru/pdf/lampiran', $pdfData);
 
-            // Path file
-            $ktpPath = FCPATH . 'uploads/berkas/' . $berkasKtp['NamaFile'];
-            $bprPath = FCPATH . 'uploads/berkas/' . $berkasBpr['NamaFile'];
-
-            // Validasi file exists
-            if (!file_exists($ktpPath)) {
-                return redirect()->back()->with('error', 'File KTP tidak ditemukan di server.');
-            }
-
-            if (!file_exists($bprPath)) {
-                return redirect()->back()->with('error', 'File Rekening BPR tidak ditemukan di server.');
-            }
-
-            // Convert image to base64 untuk PDF
-            $ktpBase64 = base64_encode(file_get_contents($ktpPath));
-            $ktpMimeType = mime_content_type($ktpPath);
-            $ktpDataUri = 'data:' . $ktpMimeType . ';base64,' . $ktpBase64;
-
-            // Process BPR image: auto-rotate jika landscape menjadi portrait
-            $bprDataUri = $this->processKkImage($bprPath);
-
-            // Process KK jika ada
-            $kkDataUri = null;
-            $hasKk = false;
-            if ($berkasKk && file_exists(FCPATH . 'uploads/berkas/' . $berkasKk['NamaFile'])) {
-                $kkPath = FCPATH . 'uploads/berkas/' . $berkasKk['NamaFile'];
-                $kkDataUri = $this->processKkImage($kkPath);
-                $hasKk = true;
-            }
-
-            // Siapkan data untuk view
-            $data = [
-                'guru' => $guru,
-                'ktpDataUri' => $ktpDataUri,
-                'bprDataUri' => $bprDataUri,
-                'kkDataUri' => $kkDataUri,
-                'hasKk' => $hasKk,
-                'ktpFileName' => $berkasKtp['NamaFile'],
-                'bprFileName' => $berkasBpr['NamaFile'],
-                'kkFileName' => $hasKk ? $berkasKk['NamaFile'] : null
-            ];
-
-            // Load view untuk PDF
-            $html = view('backend/guru/pdf/lampiran', $data);
-
-            // Setup Dompdf
             $options = new Options();
             $options->set('isHtml5ParserEnabled', true);
             $options->set('isPhpEnabled', true);
@@ -987,21 +930,17 @@ class Guru extends BaseController
             $dompdf->setPaper('A4', 'portrait');
             $dompdf->render();
 
-            // Format filename
-            $filename = 'Lampiran_KTP_BPR_' . str_replace(' ', '_', $guru['Nama']) . '_' . date('Y-m-d') . '.pdf';
+            $filename = 'Lampiran_Berkas_' . str_replace(' ', '_', $guru['Nama']) . '_' . date('Y-m-d') . '.pdf';
 
-            // Clear output buffer
             if (ob_get_level()) {
                 ob_end_clean();
             }
 
-            // Set headers
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="' . $filename . '"');
             header('Cache-Control: private, max-age=0, must-revalidate');
             header('Pragma: public');
 
-            // Output PDF
             echo $dompdf->output();
             exit();
         } catch (\Exception $e) {
@@ -1297,9 +1236,167 @@ class Guru extends BaseController
             'tpq' => $this->helpFunction->getDataTpq(),
             'customLampiranAll' => $customLampiranAll,
             'customLampiranAktif' => $customLampiranAktif,
+            'lampiranPrintConfig' => $this->getLampiranPrintConfig(),
         ];
 
         return view('backend/guru/berkasLampiran', $data);
+    }
+
+    /**
+     * Helper: Ambil pengaturan cetak PDF lampiran bawaan dari tbl_tools
+     */
+    private function getLampiranPrintConfig(): array
+    {
+        $defaults = [
+            'ktp' => true,
+            'bpr' => true,
+            'brk' => false,
+            'kk' => true,
+        ];
+        $saved = $this->toolsModel->getSetting('default', self::LAMPIRAN_PRINT_CONFIG_KEY);
+        if (!is_array($saved)) {
+            return $defaults;
+        }
+        return [
+            'ktp' => isset($saved['ktp']) ? (bool)$saved['ktp'] : true,
+            'bpr' => isset($saved['bpr']) ? (bool)$saved['bpr'] : true,
+            'brk' => isset($saved['brk']) ? (bool)$saved['brk'] : false,
+            'kk' => isset($saved['kk']) ? (bool)$saved['kk'] : true,
+        ];
+    }
+
+    /**
+     * Helper: Bangun daftar item lampiran yang akan dicetak ke PDF sesuai pengaturan Admin
+     */
+    private function buildLampiranPdfData(array $guru): array
+    {
+        $idGuru = $guru['IdGuru'];
+        $printCfg = $this->getLampiranPrintConfig();
+        $printItems = [];
+
+        if (!empty($printCfg['ktp'])) {
+            $b = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'KTP');
+            if ($b && file_exists(FCPATH . 'uploads/berkas/' . $b['NamaFile'])) {
+                $p = FCPATH . 'uploads/berkas/' . $b['NamaFile'];
+                $printItems[] = [
+                    'label' => 'KARTU TANDA PENDUDUK (KTP)',
+                    'sublabel' => '',
+                    'dataUri' => 'data:' . mime_content_type($p) . ';base64,' . base64_encode(file_get_contents($p)),
+                    'widthMm' => 85,
+                    'pageMode' => 'inline',
+                ];
+            }
+        }
+
+        if (!empty($printCfg['bpr'])) {
+            $b = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'Buku Rekening', 'BPR');
+            if ($b && file_exists(FCPATH . 'uploads/berkas/' . $b['NamaFile'])) {
+                $p = FCPATH . 'uploads/berkas/' . $b['NamaFile'];
+                $printItems[] = [
+                    'label' => 'BUKU REKENING BANK BPR',
+                    'sublabel' => !empty($guru['NoRekBpr']) ? 'No. Rekening: ' . $guru['NoRekBpr'] : '',
+                    'dataUri' => $this->processKkImage($p),
+                    'widthMm' => 150,
+                    'pageMode' => 'inline',
+                ];
+            }
+        }
+
+        if (!empty($printCfg['brk'])) {
+            $b = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'Buku Rekening', 'BRK');
+            if ($b && file_exists(FCPATH . 'uploads/berkas/' . $b['NamaFile'])) {
+                $p = FCPATH . 'uploads/berkas/' . $b['NamaFile'];
+                $printItems[] = [
+                    'label' => 'BUKU REKENING BANK RIAU KEPRI (BRK)',
+                    'sublabel' => !empty($guru['NoRekRiauKepri']) ? 'No. Rekening: ' . $guru['NoRekRiauKepri'] : '',
+                    'dataUri' => $this->processKkImage($p),
+                    'widthMm' => 150,
+                    'pageMode' => 'inline',
+                ];
+            }
+        }
+
+        if (!empty($printCfg['kk'])) {
+            $b = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'KK');
+            if ($b && file_exists(FCPATH . 'uploads/berkas/' . $b['NamaFile'])) {
+                $p = FCPATH . 'uploads/berkas/' . $b['NamaFile'];
+                $printItems[] = [
+                    'label' => 'KARTU KELUARGA (KK)',
+                    'sublabel' => '',
+                    'dataUri' => $this->processKkImage($p),
+                    'widthMm' => 185,
+                    'pageMode' => 'new_page',
+                ];
+            }
+        }
+
+        // Lampiran tambahan yang aktif dan diikutsertakan dalam cetak PDF
+        foreach ($this->getCustomLampiranSettings(true) as $cl) {
+            if (empty($cl['include_in_print'])) {
+                continue;
+            }
+            $b = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, $cl['nama']);
+            if ($b && file_exists(FCPATH . 'uploads/berkas/' . $b['NamaFile'])) {
+                $p = FCPATH . 'uploads/berkas/' . $b['NamaFile'];
+                $isNewPage = ($cl['print_page_mode'] ?? 'new_page') === 'new_page';
+                $printItems[] = [
+                    'label' => mb_strtoupper($cl['nama']),
+                    'sublabel' => '',
+                    'dataUri' => $isNewPage
+                        ? $this->processKkImage($p)
+                        : ('data:' . mime_content_type($p) . ';base64,' . base64_encode(file_get_contents($p))),
+                    'widthMm' => (int)($cl['print_width_mm'] ?? 150),
+                    'pageMode' => $isNewPage ? 'new_page' : 'inline',
+                ];
+            }
+        }
+
+        return [
+            'guru' => $guru,
+            'printItems' => $printItems,
+        ];
+    }
+
+    /**
+     * Admin Only: Simpan pengaturan lampiran bawaan mana yang ikut dicetak PDF
+     */
+    public function saveLampiranPrintConfig()
+    {
+        if (!in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang dapat mengubah pengaturan cetak lampiran',
+            ]);
+        }
+
+        $payload = [
+            'ktp' => $this->request->getPost('print_ktp') === '1',
+            'bpr' => $this->request->getPost('print_bpr') === '1',
+            'brk' => $this->request->getPost('print_brk') === '1',
+            'kk' => $this->request->getPost('print_kk') === '1',
+        ];
+
+        $existing = $this->toolsModel
+            ->where(['IdTpq' => 'default', 'SettingKey' => self::LAMPIRAN_PRINT_CONFIG_KEY])
+            ->first();
+
+        $row = [
+            'IdTpq' => 'default',
+            'SettingKey' => self::LAMPIRAN_PRINT_CONFIG_KEY,
+            'SettingValue' => json_encode($payload),
+            'SettingType' => 'json',
+            'Description' => 'Pengaturan lampiran bawaan guru yang diikutsertakan saat cetak PDF',
+        ];
+
+        $ok = $existing
+            ? $this->toolsModel->update($existing['id'], $row)
+            : $this->toolsModel->insert($row);
+
+        return $this->response->setJSON([
+            'success' => (bool)$ok,
+            'message' => $ok ? 'Pengaturan cetak lampiran berhasil disimpan' : 'Gagal menyimpan pengaturan cetak',
+            'data' => $payload,
+        ]);
     }
 
     /**
@@ -1330,6 +1427,9 @@ class Guru extends BaseController
                 'preview_height' => max(40, min(300, (int)($row['preview_height'] ?? 80))),
                 'save_max_width' => max(0, min(4000, (int)($row['save_max_width'] ?? 1200))),
                 'save_max_height' => max(0, min(4000, (int)($row['save_max_height'] ?? 1200))),
+                'include_in_print' => isset($row['include_in_print']) ? (bool)$row['include_in_print'] : false,
+                'print_width_mm' => max(40, min(190, (int)($row['print_width_mm'] ?? 150))),
+                'print_page_mode' => in_array(($row['print_page_mode'] ?? 'new_page'), ['inline', 'new_page'], true) ? $row['print_page_mode'] : 'new_page',
                 'aktif' => $aktif,
             ];
         }
@@ -1382,6 +1482,9 @@ class Guru extends BaseController
         $previewHeight = max(40, min(300, (int)($this->request->getPost('preview_height') ?: 80)));
         $saveMaxWidth = max(0, min(4000, (int)($this->request->getPost('save_max_width') ?? 1200)));
         $saveMaxHeight = max(0, min(4000, (int)($this->request->getPost('save_max_height') ?? 1200)));
+        $includeInPrint = $this->request->getPost('include_in_print') === '1';
+        $printWidthMm = max(40, min(190, (int)($this->request->getPost('print_width_mm') ?: 150)));
+        $printPageMode = $this->request->getPost('print_page_mode') === 'inline' ? 'inline' : 'new_page';
         $aktif = $this->request->getPost('aktif') !== '0';
 
         if ($nama === '' || mb_strlen($nama) > 100) {
@@ -1425,6 +1528,9 @@ class Guru extends BaseController
             'preview_height' => $previewHeight,
             'save_max_width' => $saveMaxWidth,
             'save_max_height' => $saveMaxHeight,
+            'include_in_print' => $includeInPrint,
+            'print_width_mm' => $printWidthMm,
+            'print_page_mode' => $printPageMode,
             'aktif' => $aktif,
         ];
 
@@ -3012,50 +3118,11 @@ class Guru extends BaseController
                 break;
 
             case 'lampiran':
-                // Validasi berkas KTP dan BPR
-                $berkasKtp = $this->guruBerkasModel->getBerkasAktifByGuruAndType($guru['IdGuru'], 'KTP');
-                $berkasBpr = $this->guruBerkasModel->getBerkasAktifByGuruAndType($guru['IdGuru'], 'Buku Rekening', 'BPR');
-
-                if (!$berkasKtp || !$berkasBpr) {
-                    return null; // Skip jika berkas tidak lengkap
+                $pdfData = $this->buildLampiranPdfData($guru);
+                if (empty($pdfData['printItems'])) {
+                    return null;
                 }
-
-                $ktpPath = FCPATH . 'uploads/berkas/' . $berkasKtp['NamaFile'];
-                $bprPath = FCPATH . 'uploads/berkas/' . $berkasBpr['NamaFile'];
-
-                if (!file_exists($ktpPath) || !file_exists($bprPath)) {
-                    return null; // Skip jika file tidak ada
-                }
-
-                // Process KTP
-                $ktpBase64 = base64_encode(file_get_contents($ktpPath));
-                $ktpMimeType = mime_content_type($ktpPath);
-                $ktpDataUri = 'data:' . $ktpMimeType . ';base64,' . $ktpBase64;
-
-                // Process BPR image: auto-rotate jika landscape menjadi portrait
-                $bprDataUri = $this->processKkImage($bprPath);
-
-                // Process KK jika ada
-                $berkasKk = $this->guruBerkasModel->getBerkasAktifByGuruAndType($guru['IdGuru'], 'KK');
-                $kkDataUri = null;
-                $hasKk = false;
-                if ($berkasKk && file_exists(FCPATH . 'uploads/berkas/' . $berkasKk['NamaFile'])) {
-                    $kkPath = FCPATH . 'uploads/berkas/' . $berkasKk['NamaFile'];
-                    $kkDataUri = $this->processKkImage($kkPath);
-                    $hasKk = true;
-                }
-
-                $data = [
-                    'guru' => $guru,
-                    'ktpDataUri' => $ktpDataUri,
-                    'bprDataUri' => $bprDataUri,
-                    'kkDataUri' => $kkDataUri,
-                    'hasKk' => $hasKk,
-                    'ktpFileName' => $berkasKtp['NamaFile'],
-                    'bprFileName' => $berkasBpr['NamaFile'],
-                    'kkFileName' => $hasKk ? $berkasKk['NamaFile'] : null
-                ];
-                $html = view('backend/guru/pdf/lampiran', $data);
+                $html = view('backend/guru/pdf/lampiran', $pdfData);
                 break;
 
             default:
