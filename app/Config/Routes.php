@@ -1128,6 +1128,8 @@ $routes->post('backend/administrasi/surat-keluar/review-link/(:num)', 'Backend\A
 $routes->post('backend/administrasi/surat-keluar/review-revoke/(:num)', 'Backend\Administrasi\SuratKeluar::revokeReviewLink/$1');
 $routes->get('backend/administrasi/surat-keluar/penerima-links/(:num)', 'Backend\Administrasi\SuratKeluar::ajaxGetPenerimaLinks/$1');
 $routes->post('backend/administrasi/surat-keluar/mark-sent/(:num)', 'Backend\Administrasi\SuratKeluar::ajaxMarkPenerimaSent/$1');
+$routes->post('backend/administrasi/surat-keluar/ajax-add-penerima/(:num)', 'Backend\Administrasi\SuratKeluar::ajaxAddPenerima/$1');
+$routes->post('backend/administrasi/surat-keluar/ajax-remove-penerima/(:num)', 'Backend\Administrasi\SuratKeluar::ajaxRemovePenerima/$1');
 
 // Laporan Rekapitulasi & Ekspor Excel (Fase 4)
 $routes->get('backend/administrasi/laporan', 'Backend\Administrasi\SuratLaporan::index');

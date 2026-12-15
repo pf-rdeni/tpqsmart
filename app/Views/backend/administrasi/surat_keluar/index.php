@@ -231,6 +231,17 @@
                                                 </span>
                                             </div>
                                         <?php endif; ?>
+                                        <?php if (($s['Status'] ?? '') !== 'Diarsipkan'): ?>
+                                            <div class="mt-1">
+                                                <button type="button" class="btn btn-xs btn-outline-primary btn-kelola-penerima"
+                                                        data-id="<?= $s['Id'] ?>"
+                                                        data-nomor="<?= esc($s['NomorSurat']) ?>"
+                                                        data-hal="<?= esc($s['Hal']) ?>"
+                                                        title="Tambah atau kelola penerima surat ini">
+                                                    <i class="fas fa-user-plus mr-1"></i>Tambah Tujuan
+                                                </button>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="badge badge-<?= esc($s['WarnaKategori'] ?: 'secondary') ?>">
@@ -437,6 +448,122 @@
             </div>
             <div class="modal-footer">
                 <small class="text-muted mr-auto">Setiap penerima memiliki link unik pribadi &bull; Klik <b>Kirim WA</b> untuk mengirim dan menandai terkirim.</small>
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tambah / Kelola Tujuan Penerima Surat -->
+<div class="modal fade" id="modalKelolaPenerima" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white py-2">
+                <h5 class="modal-title font-weight-bold">
+                    <i class="fas fa-user-plus mr-2"></i>Tambah &amp; Kelola Tujuan / Penerima Surat
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-light border py-2 mb-3 small" id="kelolaPenerimaSuratInfo">Memuat...</div>
+                <input type="hidden" id="kelolaPenerimaSuratId" value="">
+
+                <!-- Daftar Penerima Saat Ini -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="small text-dark"><i class="fas fa-users mr-1 text-primary"></i>Penerima Terdaftar (<span id="kelolaPenerimaCount">0</span>)</strong>
+                    </div>
+                    <div class="table-responsive border rounded" style="max-height: 170px; overflow-y: auto;">
+                        <table class="table table-sm table-hover mb-0 small" id="tableKelolaPenerimaExisting">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th>Nama Penerima</th>
+                                    <th>Tipe</th>
+                                    <th class="text-center" style="width: 70px;">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="3" class="text-center text-muted py-2">Memuat...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Form Tambah Penerima Baru -->
+                <div class="card card-outline card-primary mb-0">
+                    <div class="card-header p-2">
+                        <ul class="nav nav-pills nav-sm" id="tabsTambahPenerima">
+                            <li class="nav-item">
+                                <a class="nav-link active py-1 px-2 small" data-toggle="pill" href="#paneTambahDariDb">
+                                    <i class="fas fa-database mr-1"></i> Pilih dari Database
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link py-1 px-2 small" data-toggle="pill" href="#paneTambahManual">
+                                    <i class="fas fa-keyboard mr-1"></i> Input Manual
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="tab-content">
+                            <!-- Tab 1: Pilih dari Database -->
+                            <div class="tab-pane fade show active" id="paneTambahDariDb">
+                                <div class="row mb-2">
+                                    <div class="col-md-5 form-group mb-2 mb-md-0">
+                                        <select id="kelolaDbSourceType" class="form-control form-control-sm">
+                                            <option value="tujuan_master">Master Tujuan Surat</option>
+                                            <option value="guru">Data Guru</option>
+                                            <option value="wali_santri">Wali Santri</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-7 form-group mb-0">
+                                        <input type="text" id="kelolaDbSearch" class="form-control form-control-sm" placeholder="Cari nama, jabatan, instansi...">
+                                    </div>
+                                </div>
+                                <div id="kelolaDbList" class="border rounded p-2 bg-light mb-2" style="max-height: 200px; overflow-y: auto;">
+                                    <div class="text-center text-muted small py-3">Memuat daftar penerima...</div>
+                                </div>
+                                <div class="text-right">
+                                    <button type="button" class="btn btn-sm btn-primary font-weight-bold" id="btnSubmitTambahDariDb">
+                                        <i class="fas fa-plus mr-1"></i> Tambahkan Terpilih
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Tab 2: Input Manual -->
+                            <div class="tab-pane fade" id="paneTambahManual">
+                                <form id="formTambahPenerimaManual">
+                                    <div class="row">
+                                        <div class="col-md-6 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Nama Penerima <span class="text-danger">*</span></label>
+                                            <input type="text" id="kelolaManualNama" class="form-control form-control-sm" placeholder="Contoh: H. Abu Sufyan" required>
+                                        </div>
+                                        <div class="col-md-6 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Jabatan / Keterangan</label>
+                                            <input type="text" id="kelolaManualJabatan" class="form-control form-control-sm" placeholder="Opsional">
+                                        </div>
+                                    </div>
+                                    <div class="row align-items-end">
+                                        <div class="col-md-6 form-group mb-2 mb-md-0">
+                                            <label class="small font-weight-bold mb-1">No. WhatsApp (Opsional)</label>
+                                            <input type="text" id="kelolaManualWa" class="form-control form-control-sm" placeholder="08xxxxxxxxxx">
+                                        </div>
+                                        <div class="col-md-6 text-right">
+                                            <button type="submit" class="btn btn-sm btn-success font-weight-bold" id="btnSubmitTambahManual">
+                                                <i class="fas fa-plus mr-1"></i> Tambah Penerima
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
                 <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
             </div>
         </div>
@@ -873,6 +1000,182 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         } else {
             Swal.fire({ title: 'Link Penerima', html: '<input type="text" class="form-control form-control-sm" value="' + url + '" onclick="this.select()" readonly>' });
+        }
+    });
+
+    // ---- Modal Tambah / Kelola Tujuan Penerima Surat ----
+    let kelolaPenerimaDirty = false;
+    let kelolaDbItemsCache = [];
+
+    function escapeHtmlIdx(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function loadKelolaPenerimaExisting(idSurat) {
+        $('#tableKelolaPenerimaExisting tbody').html('<tr><td colspan="3" class="text-center text-muted py-2"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat...</td></tr>');
+        $.get('<?= base_url('backend/administrasi/surat-keluar/penerima-links') ?>/' + idSurat, function(res) {
+            if (!res.success) {
+                $('#tableKelolaPenerimaExisting tbody').html('<tr><td colspan="3" class="text-center text-danger py-2">Gagal memuat data</td></tr>');
+                return;
+            }
+            const items = res.items || [];
+            $('#kelolaPenerimaCount').text(items.length);
+            if (items.length === 0) {
+                $('#tableKelolaPenerimaExisting tbody').html('<tr><td colspan="3" class="text-center text-muted py-2">Belum ada penerima</td></tr>');
+                return;
+            }
+            let rows = '';
+            items.forEach(function(it) {
+                const disableDel = items.length <= 1 ? 'disabled title="Minimal 1 penerima"' : 'title="Hapus penerima"';
+                rows += '<tr>' +
+                    '<td><strong>' + escapeHtmlIdx(it.nama) + '</strong>' + (it.jabatan ? '<br><small class="text-muted">' + escapeHtmlIdx(it.jabatan) + '</small>' : '') + '</td>' +
+                    '<td class="align-middle"><span class="badge badge-info">' + escapeHtmlIdx(it.tipe || 'Manual') + '</span></td>' +
+                    '<td class="text-center align-middle"><button type="button" class="btn btn-xs btn-danger btn-remove-kelola-penerima" data-id="' + it.id + '" ' + disableDel + '><i class="fas fa-trash"></i></button></td>' +
+                '</tr>';
+            });
+            $('#tableKelolaPenerimaExisting tbody').html(rows);
+        }, 'json');
+    }
+
+    function loadKelolaDbRecipients() {
+        const type = $('#kelolaDbSourceType').val() || 'tujuan_master';
+        $('#kelolaDbList').html('<div class="text-center text-muted small py-3"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat daftar...</div>');
+        $.get('<?= base_url('backend/administrasi/surat-keluar/ajax-recipients') ?>', { type: type }, function(res) {
+            if (!res.success || !Array.isArray(res.data)) {
+                $('#kelolaDbList').html('<div class="text-center text-danger small py-2">Gagal memuat daftar penerima</div>');
+                return;
+            }
+            kelolaDbItemsCache = res.data;
+            renderKelolaDbList();
+        }, 'json');
+    }
+
+    function renderKelolaDbList() {
+        const q = ($('#kelolaDbSearch').val() || '').trim().toLowerCase();
+        const type = $('#kelolaDbSourceType').val() || 'tujuan_master';
+        const filtered = kelolaDbItemsCache.filter(function(item) {
+            if (!q) return true;
+            const hay = ((item.nama || '') + ' ' + (item.info || '') + ' ' + (item.jabatan || '') + ' ' + (item.instansi || '')).toLowerCase();
+            return hay.indexOf(q) !== -1;
+        });
+        if (filtered.length === 0) {
+            $('#kelolaDbList').html('<div class="text-center text-muted small py-2">Tidak ada data yang cocok</div>');
+            return;
+        }
+        let html = '<div class="row">';
+        filtered.forEach(function(item, idx) {
+            html += '<div class="col-md-6 mb-1">' +
+                '<div class="custom-control custom-checkbox border rounded bg-white p-2 pl-4">' +
+                    '<input type="checkbox" class="custom-control-input chk-kelola-db" id="kelolaDbChk_' + idx + '" ' +
+                        'data-type="' + escapeHtmlIdx(type) + '" ' +
+                        'data-id="' + escapeHtmlIdx(item.id) + '" ' +
+                        'data-nama="' + escapeHtmlIdx(item.wali || item.nama) + '" ' +
+                        'data-jabatan="' + escapeHtmlIdx(item.jabatan || item.info || '') + '" ' +
+                        'data-wa="' + escapeHtmlIdx(item.kontak || '') + '">' +
+                    '<label class="custom-control-label small font-weight-bold" for="kelolaDbChk_' + idx + '">' + escapeHtmlIdx(item.nama) + '</label>' +
+                    (item.info ? '<div class="text-muted" style="font-size:11px;">' + escapeHtmlIdx(item.info) + '</div>' : '') +
+                '</div>' +
+            '</div>';
+        });
+        html += '</div>';
+        $('#kelolaDbList').html(html);
+    }
+
+    $(document).on('click', '.btn-kelola-penerima', function() {
+        const idSurat = $(this).data('id');
+        const nomor   = $(this).data('nomor') || '-';
+        const hal     = $(this).data('hal') || '-';
+        kelolaPenerimaDirty = false;
+        $('#kelolaPenerimaSuratId').val(idSurat);
+        $('#kelolaPenerimaSuratInfo').html('<strong>Nomor:</strong> ' + escapeHtmlIdx(nomor) + ' &bull; <strong>Perihal:</strong> ' + escapeHtmlIdx(hal));
+        $('#kelolaDbSearch').val('');
+        $('#kelolaManualNama').val('');
+        $('#kelolaManualJabatan').val('');
+        $('#kelolaManualWa').val('');
+        $('#modalKelolaPenerima').modal('show');
+        loadKelolaPenerimaExisting(idSurat);
+        loadKelolaDbRecipients();
+    });
+
+    $('#kelolaDbSourceType').on('change', loadKelolaDbRecipients);
+    $('#kelolaDbSearch').on('input', renderKelolaDbList);
+
+    $('#btnSubmitTambahDariDb').on('click', function() {
+        const idSurat = $('#kelolaPenerimaSuratId').val();
+        const selected = [];
+        $('.chk-kelola-db:checked').each(function() {
+            selected.push({
+                tipe: $(this).data('type'),
+                id_ref: $(this).data('id'),
+                nama: $(this).data('nama'),
+                jabatan: $(this).data('jabatan'),
+                no_wa: $(this).data('wa')
+            });
+        });
+        if (selected.length === 0) {
+            Swal.fire('Pilih Penerima', 'Centang minimal satu penerima dari daftar.', 'warning');
+            return;
+        }
+        const $btn = $(this).prop('disabled', true);
+        $.post('<?= base_url('backend/administrasi/surat-keluar/ajax-add-penerima') ?>/' + idSurat, {
+            penerimaList: JSON.stringify(selected)
+        }, function(res) {
+            if (res.success) {
+                kelolaPenerimaDirty = true;
+                $('.chk-kelola-db:checked').prop('checked', false);
+                loadKelolaPenerimaExisting(idSurat);
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, showConfirmButton: false, timer: 1600 });
+            } else {
+                Swal.fire('Info', res.message || 'Gagal menambahkan penerima', 'warning');
+            }
+        }, 'json').always(function() {
+            $btn.prop('disabled', false);
+        });
+    });
+
+    $('#formTambahPenerimaManual').on('submit', function(e) {
+        e.preventDefault();
+        const idSurat = $('#kelolaPenerimaSuratId').val();
+        const nama = ($('#kelolaManualNama').val() || '').trim();
+        if (!nama) return;
+        const $btn = $('#btnSubmitTambahManual').prop('disabled', true);
+        $.post('<?= base_url('backend/administrasi/surat-keluar/ajax-add-penerima') ?>/' + idSurat, {
+            nama: nama,
+            jabatan: $('#kelolaManualJabatan').val() || '',
+            no_wa: $('#kelolaManualWa').val() || ''
+        }, function(res) {
+            if (res.success) {
+                kelolaPenerimaDirty = true;
+                $('#kelolaManualNama').val('');
+                $('#kelolaManualJabatan').val('');
+                $('#kelolaManualWa').val('');
+                loadKelolaPenerimaExisting(idSurat);
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, showConfirmButton: false, timer: 1600 });
+            } else {
+                Swal.fire('Info', res.message || 'Gagal menambahkan penerima', 'warning');
+            }
+        }, 'json').always(function() {
+            $btn.prop('disabled', false);
+        });
+    });
+
+    $(document).on('click', '.btn-remove-kelola-penerima', function() {
+        const idPenerima = $(this).data('id');
+        const idSurat = $('#kelolaPenerimaSuratId').val();
+        $.post('<?= base_url('backend/administrasi/surat-keluar/ajax-remove-penerima') ?>/' + idPenerima, function(res) {
+            if (res.success) {
+                kelolaPenerimaDirty = true;
+                loadKelolaPenerimaExisting(idSurat);
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, showConfirmButton: false, timer: 1500 });
+            } else {
+                Swal.fire('Gagal', res.message || 'Gagal menghapus penerima', 'error');
+            }
+        }, 'json');
+    });
+
+    $('#modalKelolaPenerima').on('hidden.bs.modal', function() {
+        if (kelolaPenerimaDirty) {
+            location.reload();
         }
     });
 });

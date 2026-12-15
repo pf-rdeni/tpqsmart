@@ -1416,6 +1416,162 @@ class SuratKeluar extends BaseController
         ]);
     }
 
+    /**
+     * AJAX: Tambah satu atau beberapa penerima baru ke surat keluar yang sudah ada
+     */
+    public function ajaxAddPenerima($idSurat = null)
+    {
+        $surat = $this->suratModel->find($idSurat);
+        if (!$surat) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Surat tidak ditemukan']);
+        }
+
+        $idTpq   = session()->get('IdTpq');
+        $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+        if (!$isAdmin && $surat['IdTpq'] != $idTpq) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $listRaw = $this->request->getPost('penerimaList');
+        $itemsToAdd = [];
+        if (!empty($listRaw)) {
+            $decoded = is_string($listRaw) ? json_decode($listRaw, true) : $listRaw;
+            if (is_array($decoded)) {
+                $itemsToAdd = $decoded;
+            }
+        } else {
+            $namaManual = trim((string) $this->request->getPost('nama'));
+            if ($namaManual !== '') {
+                $itemsToAdd[] = [
+                    'tipe'    => 'Manual',
+                    'id_ref'  => null,
+                    'nama'    => $namaManual,
+                    'jabatan' => trim((string) $this->request->getPost('jabatan')),
+                    'no_wa'   => trim((string) $this->request->getPost('no_wa')),
+                ];
+            }
+        }
+
+        if (empty($itemsToAdd)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Pilih atau isi minimal 1 penerima']);
+        }
+
+        $existing = $this->penerimaModel->where('IdSurat', $idSurat)->findAll();
+        $existingKeys = [];
+        foreach ($existing as $ex) {
+            if (!empty($ex['IdReferensi']) && (string)$ex['IdReferensi'] !== '2147483647') {
+                $existingKeys[strtolower($ex['TipePenerima'] . '|' . $ex['IdReferensi'])] = true;
+            }
+            if (!empty($ex['NamaPenerima'])) {
+                $existingKeys['name|' . strtolower(trim($ex['NamaPenerima']))] = true;
+            }
+        }
+
+        $normalizeTipe = static function (?string $raw): string {
+            $t = trim((string)$raw);
+            if ($t === 'Master' || $t === 'TujuanMaster' || $t === 'tujuan_master' || $t === 'master') return 'TujuanMaster';
+            if ($t === 'Wali Santri' || $t === 'WaliSantri' || $t === 'wali_santri') return 'WaliSantri';
+            if ($t === 'Guru' || $t === 'guru') return 'Guru';
+            if ($t === 'Santri' || $t === 'santri') return 'Santri';
+            return 'Manual';
+        };
+
+        $addedCount = 0;
+        $firstAddedName = null;
+        foreach ($itemsToAdd as $p) {
+            $namaRaw = trim((string)($p['nama'] ?? ''));
+            if ($namaRaw === '') continue;
+
+            $namaFmt = function_exists('formatNamaGelar') ? formatNamaGelar($namaRaw) : $namaRaw;
+            $tipe    = $normalizeTipe($p['tipe'] ?? 'Manual');
+            $refId   = !empty($p['id_ref']) ? (string)$p['id_ref'] : null;
+
+            if ($refId !== null && $refId !== '2147483647' && isset($existingKeys[strtolower($tipe . '|' . $refId)])) {
+                continue;
+            }
+            if (isset($existingKeys['name|' . strtolower($namaFmt)])) {
+                continue;
+            }
+
+            $this->penerimaModel->insert([
+                'IdSurat'         => (int)$idSurat,
+                'TipePenerima'    => $tipe,
+                'IdReferensi'     => $refId,
+                'NamaPenerima'    => $namaFmt,
+                'JabatanPenerima' => trim((string)($p['jabatan'] ?? '')),
+                'NoWa'            => trim((string)($p['no_wa'] ?? '')),
+                'StatusKirim'     => 'Belum',
+                'AccessToken'     => bin2hex(random_bytes(16)),
+            ]);
+
+            if ($firstAddedName === null) {
+                $firstAddedName = $namaFmt;
+            }
+            if ($refId !== null) {
+                $existingKeys[strtolower($tipe . '|' . $refId)] = true;
+            }
+            $existingKeys['name|' . strtolower($namaFmt)] = true;
+            $addedCount++;
+        }
+
+        if ($addedCount === 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Penerima yang dipilih sudah ada dalam daftar surat ini']);
+        }
+
+        $allNow = $this->penerimaModel->where('IdSurat', $idSurat)->findAll();
+        $tujuanNama = $surat['TujuanNama'];
+        if ((empty($tujuanNama) || $tujuanNama === '-') && $firstAddedName !== null) {
+            $tujuanNama = $firstAddedName;
+            $this->suratModel->update($idSurat, ['TujuanNama' => $tujuanNama]);
+        }
+
+        return $this->response->setJSON([
+            'success'       => true,
+            'message'       => $addedCount . ' penerima berhasil ditambahkan',
+            'addedCount'    => $addedCount,
+            'totalPenerima' => count($allNow),
+            'tujuanNama'    => $tujuanNama,
+        ]);
+    }
+
+    /**
+     * AJAX: Hapus salah satu penerima dari surat keluar
+     */
+    public function ajaxRemovePenerima($idPenerima = null)
+    {
+        $row = $this->penerimaModel->find($idPenerima);
+        if (!$row) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data penerima tidak ditemukan']);
+        }
+
+        $idTpq   = session()->get('IdTpq');
+        $isAdmin = ($idTpq === '0' || $idTpq === 0 || empty($idTpq));
+        $surat   = $this->suratModel->find($row['IdSurat']);
+        if (!$surat || (!$isAdmin && $surat['IdTpq'] != $idTpq)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Akses ditolak']);
+        }
+
+        $all = $this->penerimaModel->where('IdSurat', $row['IdSurat'])->findAll();
+        if (count($all) <= 1) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Minimal harus tersisa 1 penerima pada surat']);
+        }
+
+        $this->penerimaModel->delete($idPenerima);
+        $remaining = $this->penerimaModel->where('IdSurat', $row['IdSurat'])->findAll();
+        $tujuanNama = $surat['TujuanNama'];
+        if (!empty($remaining) && strcasecmp(trim((string)$tujuanNama), trim((string)$row['NamaPenerima'])) === 0) {
+            $tujuanNama = $remaining[0]['NamaPenerima'];
+            $this->suratModel->update($row['IdSurat'], ['TujuanNama' => $tujuanNama]);
+        }
+
+        return $this->response->setJSON([
+            'success'       => true,
+            'message'       => 'Penerima berhasil dihapus',
+            'totalPenerima' => count($remaining),
+            'tujuanNama'    => $tujuanNama,
+        ]);
+    }
+
     private function normalizeWaPhone(?string $phone): string
     {
         $digits = preg_replace('/[^0-9]/', '', (string) $phone);
