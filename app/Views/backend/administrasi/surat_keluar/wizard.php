@@ -3282,7 +3282,7 @@ document.addEventListener('DOMContentLoaded', function() {
         lembaga_umum: {
             preset: 'lembaga_umum',
             sapaan_awal: 'Yth.',
-            sebutan_mode: 'bapak_ibu',
+            sebutan_mode: 'auto',
             urutan_kedinasan: 'nama_dulu',
             show_jabatan: true,
             show_instansi: true,
@@ -3460,7 +3460,8 @@ document.addEventListener('DOMContentLoaded', function() {
         else if (cfg.sebutan_mode === 'auto') {
             if (cfg.preset === 'lembaga_guru') sebutan = p.sapaan_otomatis || 'Ustadz/Ustadzah';
             else if (cfg.preset === 'lembaga_wali') sebutan = p.sapaan_wali || 'Bapak/Ibu';
-            else if (cfg.preset === 'lembaga_umum') sebutan = 'Bapak/Ibu';
+            else if (cfg.preset === 'lembaga_umum') sebutan = p.sapaan_otomatis || 'Bapak/Ibu';
+            else if (cfg.preset === 'kedinasan') sebutan = (p.jenis_kelamin === 'L' || p.jenis_kelamin === 'P') ? p.sapaan_otomatis : '';
         }
 
         const namaFull = (sebutan ? (sebutan + ' ') : '') + rawNama;

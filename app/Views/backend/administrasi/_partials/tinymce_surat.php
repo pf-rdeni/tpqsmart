@@ -120,12 +120,15 @@ window.initSuratTinyMce = function(options) {
         advlist_number_styles: 'default,lower-alpha,lower-roman,upper-alpha,upper-roman',
         table_default_attributes: { border: '1' },
         table_default_styles: { 'border-collapse': 'collapse', width: '100%' },
+        table_resize_bars: true,
+        object_resizing: true,
+        table_toolbar: 'tableprops tabledelete | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol | tableOutdent tableIndent',
         paste_merge_formats: true,
         content_style: [
             'body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.5; text-align: justify; margin: 12px 16px; color: #000; }',
             'p { margin: 0 0 6pt 0; }',
             'ul, ol { margin: 4pt 0 6pt 0; padding-left: 22px; }',
-            'table { width: 100%; border-collapse: collapse; margin: 8px 0; }',
+            'table { border-collapse: collapse; margin: 8px 0; }',
             'table, th, td { border: 1px solid #000; }',
             'th, td { padding: 4px 6px; vertical-align: top; }'
         ].join(' '),
@@ -146,6 +149,55 @@ window.initSuratTinyMce = function(options) {
                 }
             });
 
+            function indentSelectedTable(deltaPt) {
+                var table = editor.dom.getParent(editor.selection.getNode(), 'table');
+                if (!table) return false;
+                editor.undoManager.transact(function() {
+                    var curRaw = table.style.marginLeft || '';
+                    var curPt = parseFloat(curRaw) || 0;
+                    if (curRaw.indexOf('px') !== -1) {
+                        curPt = Math.round(curPt * 0.75);
+                    }
+                    var nextPt = Math.max(0, Math.min(180, curPt + deltaPt));
+                    editor.dom.setStyle(table, 'margin-left', nextPt > 0 ? (nextPt + 'pt') : '');
+
+                    var curW = (table.style.width || '').trim();
+                    if (!curW || curW === '100%' || curW.indexOf('calc(') === 0) {
+                        editor.dom.setStyle(table, 'width', nextPt > 0 ? ('calc(100% - ' + nextPt + 'pt)') : '100%');
+                    }
+                });
+                editor.nodeChanged();
+                return true;
+            }
+
+            editor.ui.registry.addButton('tableIndent', {
+                icon: 'indent',
+                tooltip: 'Geser Tabel ke Kanan (Indent)',
+                onAction: function() {
+                    indentSelectedTable(20);
+                }
+            });
+
+            editor.ui.registry.addButton('tableOutdent', {
+                icon: 'outdent',
+                tooltip: 'Geser Tabel ke Kiri (Outdent)',
+                onAction: function() {
+                    indentSelectedTable(-20);
+                }
+            });
+
+            // Tombol Indent / Outdent di toolbar utama ikut menggeser tabel jika kursor berada di dalam tabel
+            editor.on('BeforeExecCommand', function(e) {
+                if (e.command !== 'Indent' && e.command !== 'Outdent') return;
+                var node = editor.selection.getNode();
+                if (editor.dom.getParent(node, 'li')) return;
+                if (editor.dom.getParent(node, 'table')) {
+                    if (indentSelectedTable(e.command === 'Indent' ? 20 : -20)) {
+                        e.preventDefault();
+                    }
+                }
+            });
+
             editor.on('init', function() {
                 window.applySuratPaperWrap(editor, editor._suratPaperWrapEnabled);
             });
@@ -155,9 +207,12 @@ window.initSuratTinyMce = function(options) {
                 if (e.keyCode !== 9) {
                     return;
                 }
-                e.preventDefault();
-
                 var node = editor.selection.getNode();
+                // Di dalam sel tabel, biarkan Tab / Shift+Tab berpindah antar sel tabel
+                if (editor.dom.getParent(node, 'td,th')) {
+                    return;
+                }
+                e.preventDefault();
                 if (editor.dom.getParent(node, 'li')) {
                     editor.execCommand(e.shiftKey ? 'Outdent' : 'Indent');
                     return;

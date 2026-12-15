@@ -372,7 +372,7 @@ class SuratKeluar extends BaseController
         elseif ($type === 'tujuan_master' || $type === 'master') {
             $kategoriTujuan = $this->request->getGet('kategori_tujuan');
             $builder = $db->table('tbl_surat_tujuan_master')
-                          ->select('Id as id, NamaTujuan as nama, Jabatan, Instansi, Alamat, Kota, NoHp as kontak, KategoriTujuan')
+                          ->select('Id as id, NamaTujuan as nama, JenisKelamin, Jabatan, Instansi, Alamat, Kota, NoHp as kontak, KategoriTujuan')
                           ->where('IsActive', 1);
 
             if (!empty($idTpq)) {
@@ -389,16 +389,20 @@ class SuratKeluar extends BaseController
             $raw = $builder->orderBy('NamaTujuan', 'ASC')->get()->getResultArray();
             foreach ($raw as $r) {
                 $info = trim(($r['Jabatan'] ? $r['Jabatan'] . ' - ' : '') . ($r['Instansi'] ?: ''));
+                $jkVal = strtoupper(trim((string)($r['JenisKelamin'] ?? '')));
+                $sapaanOtomatis = ($jkVal === 'L') ? 'Bapak' : (($jkVal === 'P') ? 'Ibu' : 'Bapak/Ibu');
                 $results[] = [
-                    'id'       => $r['id'],
-                    'nama'     => formatNamaGelar($r['nama']),
-                    'info'     => $info ?: ($r['Kota'] ?: '-'),
-                    'jabatan'  => $r['Jabatan'] ?? '',
-                    'instansi' => $r['Instansi'] ?? '',
-                    'alamat'   => $r['Alamat'] ?? '',
-                    'kota'     => $r['Kota'] ?? '',
-                    'kontak'   => $r['kontak'] ?? '',
-                    'kategori' => $r['KategoriTujuan'] ?? ''
+                    'id'              => $r['id'],
+                    'nama'            => formatNamaGelar($r['nama']),
+                    'jenis_kelamin'   => $jkVal,
+                    'sapaan_otomatis' => $sapaanOtomatis,
+                    'info'            => $info ?: ($r['Kota'] ?: '-'),
+                    'jabatan'         => $r['Jabatan'] ?? '',
+                    'instansi'        => $r['Instansi'] ?? '',
+                    'alamat'          => $r['Alamat'] ?? '',
+                    'kota'            => $r['Kota'] ?? '',
+                    'kontak'          => $r['kontak'] ?? '',
+                    'kategori'        => $r['KategoriTujuan'] ?? ''
                 ];
             }
         }
@@ -1984,10 +1988,13 @@ class SuratKeluar extends BaseController
             } elseif ($tipeP === 'Master') {
                 $mRow = $dbEnrich->table('tbl_surat_tujuan_master')->where('Id', $refId)->get()->getRowArray();
                 if ($mRow) {
-                    $penerima['jabatan']  = $mRow['Jabatan'] ?? ($penerima['JabatanPenerima'] ?? '');
-                    $penerima['instansi'] = $mRow['Instansi'] ?? '';
-                    $penerima['alamat']   = $mRow['Alamat'] ?? '';
-                    $penerima['kota']     = $mRow['Kota'] ?? '';
+                    $jkVal = strtoupper(trim((string)($mRow['JenisKelamin'] ?? '')));
+                    $penerima['jenis_kelamin']   = $jkVal;
+                    $penerima['sapaan_otomatis'] = ($jkVal === 'L') ? 'Bapak' : (($jkVal === 'P') ? 'Ibu' : 'Bapak/Ibu');
+                    $penerima['jabatan']         = $mRow['Jabatan'] ?? ($penerima['JabatanPenerima'] ?? '');
+                    $penerima['instansi']        = $mRow['Instansi'] ?? '';
+                    $penerima['alamat']          = $mRow['Alamat'] ?? '';
+                    $penerima['kota']            = $mRow['Kota'] ?? '';
                 }
             }
         }

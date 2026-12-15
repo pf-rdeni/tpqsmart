@@ -43,6 +43,7 @@ class SuratTujuan extends BaseController
 
         $rules = [
             'NamaTujuan'     => 'required|min_length[2]',
+            'JenisKelamin'   => 'permit_empty|in_list[L,P]',
             'KategoriTujuan' => 'required|in_list[Pejabat Pemerintah,Lembaga,Internal,Perorangan]',
         ];
 
@@ -56,10 +57,12 @@ class SuratTujuan extends BaseController
 
         $targetTpq = $isAdmin ? ($this->request->getPost('IdTpq') ?: null) : $idTpq;
 
+        $jk = $this->request->getPost('JenisKelamin');
         $saveData = [
             'IdTpq'          => $targetTpq,
             'KategoriTujuan' => $this->request->getPost('KategoriTujuan'),
             'NamaTujuan'     => $this->request->getPost('NamaTujuan'),
+            'JenisKelamin'   => in_array($jk, ['L', 'P'], true) ? $jk : null,
             'Jabatan'        => $this->request->getPost('Jabatan'),
             'Instansi'       => $this->request->getPost('Instansi'),
             'Alamat'         => $this->request->getPost('Alamat'),
@@ -98,6 +101,7 @@ class SuratTujuan extends BaseController
 
         $rules = [
             'NamaTujuan'     => 'required|min_length[2]',
+            'JenisKelamin'   => 'permit_empty|in_list[L,P]',
             'KategoriTujuan' => 'required|in_list[Pejabat Pemerintah,Lembaga,Internal,Perorangan]',
         ];
 
@@ -111,10 +115,12 @@ class SuratTujuan extends BaseController
 
         $targetTpq = $isAdmin ? ($this->request->getPost('IdTpq') ?: null) : (int)$idTpq;
 
+        $jk = $this->request->getPost('JenisKelamin');
         $updateData = [
             'IdTpq'          => $targetTpq,
             'KategoriTujuan' => $this->request->getPost('KategoriTujuan'),
             'NamaTujuan'     => $this->request->getPost('NamaTujuan'),
+            'JenisKelamin'   => in_array($jk, ['L', 'P'], true) ? $jk : null,
             'Jabatan'        => $this->request->getPost('Jabatan'),
             'Instansi'       => $this->request->getPost('Instansi'),
             'Alamat'         => $this->request->getPost('Alamat'),

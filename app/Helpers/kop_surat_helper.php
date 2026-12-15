@@ -432,8 +432,17 @@ if (!function_exists('renderTujuanSuratHtml')) {
                 }
             } elseif ($preset === 'lembaga_wali') {
                 $sebutan = $penerima['sapaan_wali'] ?? 'Bapak/Ibu';
-            } elseif ($preset === 'lembaga_umum') {
-                $sebutan = 'Bapak/Ibu';
+            } elseif ($preset === 'lembaga_umum' || $preset === 'kedinasan') {
+                $jk = strtoupper(trim((string)($penerima['jenis_kelamin'] ?? '')));
+                if ($jk === 'L') {
+                    $sebutan = 'Bapak';
+                } elseif ($jk === 'P') {
+                    $sebutan = 'Ibu';
+                } elseif (!empty($penerima['sapaan_otomatis'])) {
+                    $sebutan = $penerima['sapaan_otomatis'];
+                } else {
+                    $sebutan = ($preset === 'lembaga_umum') ? 'Bapak/Ibu' : '';
+                }
             }
         }
 

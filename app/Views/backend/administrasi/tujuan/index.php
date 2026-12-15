@@ -56,7 +56,14 @@
                             <?php $no = 1; foreach ($tujuan as $t): ?>
                                 <tr>
                                     <td><?= $no++ ?></td>
-                                    <td><strong><?= esc($t['NamaTujuan']) ?></strong></td>
+                                    <td>
+                                        <strong><?= esc($t['NamaTujuan']) ?></strong>
+                                        <?php if (($t['JenisKelamin'] ?? '') === 'L'): ?>
+                                            <span class="badge badge-primary ml-1" title="Laki-laki (Otomatis sapaan Bapak)">Bapak</span>
+                                        <?php elseif (($t['JenisKelamin'] ?? '') === 'P'): ?>
+                                            <span class="badge badge-pink ml-1" style="background:#e83e8c;color:#fff;" title="Perempuan (Otomatis sapaan Ibu)">Ibu</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td>
                                         <span class="badge badge-info"><?= esc($t['KategoriTujuan']) ?></span>
                                     </td>
@@ -78,6 +85,7 @@
                                         <button type="button" class="btn btn-warning btn-xs btn-edit-tujuan"
                                                 data-id="<?= $t['Id'] ?>"
                                                 data-nama="<?= esc($t['NamaTujuan']) ?>"
+                                                data-jk="<?= esc($t['JenisKelamin'] ?? '') ?>"
                                                 data-kategori="<?= esc($t['KategoriTujuan']) ?>"
                                                 data-jabatan="<?= esc($t['Jabatan']) ?>"
                                                 data-instansi="<?= esc($t['Instansi']) ?>"
@@ -119,11 +127,19 @@
             <form id="formAddTujuan">
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-6 form-group">
+                        <div class="col-md-5 form-group">
                             <label>Nama Tujuan / Pejabat <span class="text-danger">*</span></label>
                             <input type="text" name="NamaTujuan" class="form-control" placeholder="Contoh: Sudarno, S.Pd" required>
                         </div>
-                        <div class="col-md-6 form-group">
+                        <div class="col-md-3 form-group">
+                            <label>Jenis Kelamin</label>
+                            <select name="JenisKelamin" class="form-control">
+                                <option value="">-- Umum (Bapak/Ibu) --</option>
+                                <option value="L">Laki-laki (Bapak)</option>
+                                <option value="P">Perempuan (Ibu)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 form-group">
                             <label>Kategori Tujuan <span class="text-danger">*</span></label>
                             <select name="KategoriTujuan" class="form-control" required>
                                 <option value="Pejabat Pemerintah">Pejabat Pemerintah</option>
@@ -198,11 +214,19 @@
                 <input type="hidden" name="id" id="editTujuanId">
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-6 form-group">
+                        <div class="col-md-5 form-group">
                             <label>Nama Tujuan / Pejabat <span class="text-danger">*</span></label>
                             <input type="text" name="NamaTujuan" id="editTujuanNama" class="form-control" required>
                         </div>
-                        <div class="col-md-6 form-group">
+                        <div class="col-md-3 form-group">
+                            <label>Jenis Kelamin</label>
+                            <select name="JenisKelamin" id="editTujuanJk" class="form-control">
+                                <option value="">-- Umum (Bapak/Ibu) --</option>
+                                <option value="L">Laki-laki (Bapak)</option>
+                                <option value="P">Perempuan (Ibu)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 form-group">
                             <label>Kategori Tujuan <span class="text-danger">*</span></label>
                             <select name="KategoriTujuan" id="editTujuanKategori" class="form-control" required>
                                 <option value="Pejabat Pemerintah">Pejabat Pemerintah</option>
@@ -315,6 +339,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('.btn-edit-tujuan').on('click', function() {
         $('#editTujuanId').val($(this).data('id'));
         $('#editTujuanNama').val($(this).data('nama'));
+        $('#editTujuanJk').val($(this).data('jk') || '');
         $('#editTujuanKategori').val($(this).data('kategori'));
         $('#editTujuanJabatan').val($(this).data('jabatan'));
         $('#editTujuanInstansi').val($(this).data('instansi'));

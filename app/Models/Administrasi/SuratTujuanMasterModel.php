@@ -15,6 +15,7 @@ class SuratTujuanMasterModel extends Model
         'IdTpq',
         'KategoriTujuan',
         'NamaTujuan',
+        'JenisKelamin',
         'Jabatan',
         'Instansi',
         'Alamat',
