@@ -748,11 +748,18 @@ class SuratKeluar extends BaseController
         }
 
         // Simpan Penerima (Penerima Tunggal atau Penerima Massal)
+        $normalizeTipePenerima = static function (?string $raw): string {
+            $t = trim((string)$raw);
+            if ($t === 'Master' || $t === 'TujuanMaster') return 'TujuanMaster';
+            if ($t === 'Wali Santri' || $t === 'WaliSantri') return 'WaliSantri';
+            if (in_array($t, ['Guru', 'Santri', 'Manual'], true)) return $t;
+            return 'Manual';
+        };
         if (!empty($penerimaList) && is_array($penerimaList)) {
             foreach ($penerimaList as $p) {
                 $this->penerimaModel->insert([
                     'IdSurat'         => $idSurat,
-                    'TipePenerima'    => $p['tipe'] ?? 'Manual',
+                    'TipePenerima'    => $normalizeTipePenerima($p['tipe'] ?? 'Manual'),
                     'IdReferensi'     => $p['id_ref'] ?? null,
                     'NamaPenerima'    => formatNamaGelar($p['nama'] ?? ''),
                     'JabatanPenerima' => $p['jabatan'] ?? '',
@@ -766,7 +773,7 @@ class SuratKeluar extends BaseController
                 $idTujuanMasterVal = !empty($suratData['IdTujuanMaster']) ? (int)$suratData['IdTujuanMaster'] : null;
                 $this->penerimaModel->insert([
                     'IdSurat'         => $idSurat,
-                    'TipePenerima'    => $idTujuanMasterVal ? 'Master' : 'Manual',
+                    'TipePenerima'    => $idTujuanMasterVal ? 'TujuanMaster' : 'Manual',
                     'IdReferensi'     => $idTujuanMasterVal,
                     'NamaPenerima'    => formatNamaGelar($suratData['TujuanNama']),
                     'JabatanPenerima' => $suratData['TujuanJabatan'],
@@ -1959,9 +1966,9 @@ class SuratKeluar extends BaseController
 
         // Enrich metadata penerima (untuk cetakPdf / cetakZip dari DB tbl_surat_penerima)
         $penerima = is_array($penerima) ? $penerima : [];
-        if (!empty($penerima['TipePenerima']) && !empty($penerima['IdReferensi'])) {
+        if (!empty($penerima['IdReferensi'])) {
             $dbEnrich = \Config\Database::connect();
-            $tipeP    = $penerima['TipePenerima'];
+            $tipeP    = trim((string)($penerima['TipePenerima'] ?? ''));
             $refId    = $penerima['IdReferensi'];
             if ($tipeP === 'Guru') {
                 $gRow = $dbEnrich->table('tbl_guru')->select('JenisKelamin, Jabatan, TempatTugas')->where('IdGuru', $refId)->get()->getRowArray();
@@ -1979,7 +1986,7 @@ class SuratKeluar extends BaseController
                     $penerima['jabatan']         = $gRow['Jabatan'] ?? ($penerima['JabatanPenerima'] ?? '');
                     $penerima['tempat_tugas']    = $gRow['TempatTugas'] ?? '';
                 }
-            } elseif ($tipeP === 'Wali Santri' || $tipeP === 'Santri') {
+            } elseif ($tipeP === 'Wali Santri' || $tipeP === 'WaliSantri' || $tipeP === 'Santri') {
                 $sRow = $dbEnrich->table('tbl_santri_baru s')
                     ->select('s.NamaSantri, s.NamaAyah, s.NamaIbu, s.NamaWali, COALESCE(k_ks.NamaKelas, k.NamaKelas) as NamaKelas')
                     ->join('tbl_kelas k', 'k.IdKelas = s.IdKelas', 'left')
@@ -1994,7 +2001,7 @@ class SuratKeluar extends BaseController
                     $penerima['santri']      = !empty($sRow['NamaSantri']) ? formatNamaGelar($sRow['NamaSantri']) : '';
                     $penerima['kelas']       = $sRow['NamaKelas'] ?? '';
                 }
-            } elseif ($tipeP === 'Master') {
+            } elseif ($tipeP === 'Master' || $tipeP === 'TujuanMaster' || $tipeP === '') {
                 $mRow = $dbEnrich->table('tbl_surat_tujuan_master')->where('Id', $refId)->get()->getRowArray();
                 if ($mRow) {
                     $jkVal = strtoupper(trim((string)($mRow['JenisKelamin'] ?? '')));

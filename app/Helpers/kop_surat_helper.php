@@ -240,6 +240,61 @@ if (!function_exists('formatNamaGelar')) {
             'sap'      => 'S.A.P',
             's.tr.kom' => 'S.Tr.Kom',
             's.tr.t'   => 'S.Tr.T',
+            's.tr.keb' => 'S.Tr.Keb',
+            's.tr.kes' => 'S.Tr.Kes',
+            's.tr.ak'  => 'S.Tr.Ak',
+            's.tr.par' => 'S.Tr.Par',
+            's.st'     => 'S.ST',
+            's.s.t'    => 'S.ST',
+            'sst'      => 'S.ST',
+            's.keb'    => 'S.Keb',
+            'skeb'     => 'S.Keb',
+            's.gz'     => 'S.Gz',
+            'sgz'      => 'S.Gz',
+            's.km'     => 'S.KM',
+            'skm'      => 'S.KM',
+            's.par'    => 'S.Par',
+            's.hut'    => 'S.Hut',
+            's.pi'     => 'S.Pi',
+            's.kel'    => 'S.Kel',
+            's.mat'    => 'S.Mat',
+            's.stat'   => 'S.Stat',
+            's.i.kom'  => 'S.I.Kom',
+            'sikom'    => 'S.I.Kom',
+            's.e.sy'   => 'S.E.Sy',
+            'sesy'     => 'S.E.Sy',
+            's.h.i'    => 'S.H.I',
+            'shi'      => 'S.H.I',
+            's.pd.aud' => 'S.Pd.AUD',
+            'a.md'     => 'A.Md',
+            'amd'      => 'A.Md',
+            'a.md.keb' => 'A.Md.Keb',
+            'a.md.kep' => 'A.Md.Kep',
+            'a.md.kom' => 'A.Md.Kom',
+            'a.md.ak'  => 'A.Md.Ak',
+            'a.md.farm'=> 'A.Md.Farm',
+            'm.keb'    => 'M.Keb',
+            'm.kes'    => 'M.Kes',
+            'mkes'     => 'M.Kes',
+            'm.kn'     => 'M.Kn',
+            'mkn'      => 'M.Kn',
+            'm.ak'     => 'M.Ak',
+            'mak'      => 'M.Ak',
+            'm.psi'    => 'M.Psi',
+            'm.farm'   => 'M.Farm',
+            'm.stat'   => 'M.Stat',
+            'm.e'      => 'M.E',
+            'me'       => 'M.E',
+            'm.e.sy'   => 'M.E.Sy',
+            'm.h.i'    => 'M.H.I',
+            'sp.a'     => 'Sp.A',
+            'sp.pd'    => 'Sp.PD',
+            'sp.og'    => 'Sp.OG',
+            'sp.b'     => 'Sp.B',
+            'ns'       => 'Ns.',
+            'ns.'      => 'Ns.',
+            'apt'      => 'Apt.',
+            'apt.'     => 'Apt.',
 
             // Gelar Belakang Magister & Doktoral
             'm.pd'     => 'M.Pd',
@@ -340,6 +395,19 @@ if (!function_exists('formatNamaGelar')) {
             } else {
                 if (strlen($gTrim) <= 4 && !str_contains($gTrim, '.')) {
                     $formattedGelar[] = strtoupper($gTrim);
+                } elseif (str_contains($gTrim, '.')) {
+                    $segs = explode('.', $gTrim);
+                    $fmtSegs = [];
+                    foreach ($segs as $seg) {
+                        if ($seg === '') {
+                            $fmtSegs[] = '';
+                            continue;
+                        }
+                        $fmtSegs[] = (strlen($seg) <= 2)
+                            ? strtoupper($seg)
+                            : mb_convert_case($seg, MB_CASE_TITLE, 'UTF-8');
+                    }
+                    $formattedGelar[] = implode('.', $fmtSegs);
                 } else {
                     $formattedGelar[] = mb_convert_case($gTrim, MB_CASE_TITLE, 'UTF-8');
                 }

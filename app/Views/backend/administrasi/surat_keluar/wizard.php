@@ -2688,7 +2688,15 @@ document.addEventListener('DOMContentLoaded', function() {
             's.psi': 'S.Psi', 'spsi': 'S.Psi', 's.sn': 'S.Sn', 's.pt': 'S.Pt', 's.p': 'S.P',
             's.ip': 'S.I.P', 's.i.p': 'S.I.P', 'sip': 'S.I.P', 's.sos.i': 'S.Sos.I', 's.hum': 'S.Hum',
             's.pd.sd': 'S.Pd.SD', 's.th.i': 'S.Th.I', 's.sy': 'S.Sy', 's.e.i': 'S.E.I',
-            's.ak': 'S.Ak', 's.ab': 'S.A.B', 's.ap': 'S.A.P', 's.tr.kom': 'S.Tr.Kom', 's.tr.t': 'S.Tr.T',
+            's.ak': 'S.Ak', 's.ab': 'S.A.B', 's.ap': 'S.A.P',
+            's.tr.kom': 'S.Tr.Kom', 's.tr.t': 'S.Tr.T', 's.tr.keb': 'S.Tr.Keb', 's.tr.kes': 'S.Tr.Kes', 's.tr.ak': 'S.Tr.Ak', 's.tr.par': 'S.Tr.Par',
+            's.st': 'S.ST', 's.s.t': 'S.ST', 'sst': 'S.ST', 's.keb': 'S.Keb', 'skeb': 'S.Keb', 's.gz': 'S.Gz', 'sgz': 'S.Gz',
+            's.km': 'S.KM', 'skm': 'S.KM', 's.par': 'S.Par', 's.hut': 'S.Hut', 's.pi': 'S.Pi', 's.kel': 'S.Kel', 's.mat': 'S.Mat', 's.stat': 'S.Stat',
+            's.i.kom': 'S.I.Kom', 'sikom': 'S.I.Kom', 's.e.sy': 'S.E.Sy', 'sesy': 'S.E.Sy', 's.h.i': 'S.H.I', 'shi': 'S.H.I', 's.pd.aud': 'S.Pd.AUD',
+            'a.md': 'A.Md', 'amd': 'A.Md', 'a.md.keb': 'A.Md.Keb', 'a.md.kep': 'A.Md.Kep', 'a.md.kom': 'A.Md.Kom', 'a.md.ak': 'A.Md.Ak', 'a.md.farm': 'A.Md.Farm',
+            'm.keb': 'M.Keb', 'm.kes': 'M.Kes', 'mkes': 'M.Kes', 'm.kn': 'M.Kn', 'mkn': 'M.Kn', 'm.ak': 'M.Ak', 'mak': 'M.Ak',
+            'm.psi': 'M.Psi', 'm.farm': 'M.Farm', 'm.stat': 'M.Stat', 'm.e': 'M.E', 'me': 'M.E', 'm.e.sy': 'M.E.Sy', 'm.h.i': 'M.H.I',
+            'sp.a': 'Sp.A', 'sp.pd': 'Sp.PD', 'sp.og': 'Sp.OG', 'sp.b': 'Sp.B', 'ns': 'Ns.', 'ns.': 'Ns.', 'apt': 'Apt.', 'apt.': 'Apt.',
             'm.pd': 'M.Pd', 'mpd': 'M.Pd', 'm.pd.i': 'M.Pd.I', 'mpdi': 'M.Pd.I',
             'm.kom': 'M.Kom', 'mkom': 'M.Kom', 'm.m': 'M.M', 'mm': 'M.M',
             'm.ag': 'M.Ag', 'mag': 'M.Ag', 'm.si': 'M.Si', 'msi': 'M.Si',
@@ -2759,6 +2767,11 @@ document.addEventListener('DOMContentLoaded', function() {
             } else {
                 if (gTrim.length <= 4 && !gTrim.includes('.')) {
                     formattedGelar.push(gTrim.toUpperCase());
+                } else if (gTrim.includes('.')) {
+                    formattedGelar.push(gTrim.split('.').map(seg => {
+                        if (!seg) return '';
+                        return seg.length <= 2 ? seg.toUpperCase() : titleCase(seg);
+                    }).join('.'));
                 } else {
                     formattedGelar.push(titleCase(gTrim));
                 }
