@@ -1963,6 +1963,13 @@ class SuratKeluar extends BaseController
             $refId    = $penerima['IdReferensi'];
             if ($tipeP === 'Guru') {
                 $gRow = $dbEnrich->table('tbl_guru')->select('JenisKelamin, Jabatan, TempatTugas')->where('IdGuru', $refId)->get()->getRowArray();
+                if (!$gRow && !empty($penerima['NamaPenerima'])) {
+                    // Fallback jika IdReferensi di tbl_surat_penerima terpotong INT (2147483647)
+                    $gRow = $dbEnrich->table('tbl_guru')
+                        ->select('JenisKelamin, Jabatan, TempatTugas')
+                        ->where('LOWER(TRIM(Nama))', strtolower(trim((string)$penerima['NamaPenerima'])))
+                        ->get()->getRowArray();
+                }
                 if ($gRow) {
                     $jkRaw = strtolower(trim($gRow['JenisKelamin'] ?? ''));
                     $penerima['jenis_kelamin']   = $gRow['JenisKelamin'] ?? '';
