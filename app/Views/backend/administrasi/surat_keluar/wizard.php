@@ -1556,6 +1556,7 @@
                                                     ?>
                                                         <option value="<?= $tm['Id'] ?>"
                                                                 data-nama="<?= esc($namaFmt) ?>"
+                                                                data-jk="<?= esc($tm['JenisKelamin'] ?? '') ?>"
                                                                 data-jabatan="<?= esc($tm['Jabatan'] ?? '') ?>"
                                                                 data-instansi="<?= esc($tm['Instansi'] ?? '') ?>"
                                                                 data-alamat="<?= esc($tm['Alamat'] ?? '') ?>"
@@ -1571,11 +1572,19 @@
                             </div>
                         </div>
                         <div class="row">
-                            <div class="col-md-6 form-group">
+                            <div class="col-md-5 form-group">
                                 <label>Nama Penerima / Pejabat <span class="text-danger">*</span></label>
                                 <input type="text" name="TujuanNama" id="inputTujuanNama" class="form-control" value="<?= esc($surat['TujuanNama'] ?? '') ?>" placeholder="Contoh: Sudarno, S.Pd">
                             </div>
-                            <div class="col-md-6 form-group">
+                            <div class="col-md-3 form-group">
+                                <label>Jenis Kelamin</label>
+                                <select id="inputTujuanJk" class="form-control tujuan-cfg-input">
+                                    <option value="">-- Umum (Bapak/Ibu) --</option>
+                                    <option value="L">Laki-laki (Bapak)</option>
+                                    <option value="P">Perempuan (Ibu)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 form-group">
                                 <label>Jabatan</label>
                                 <input type="text" name="TujuanJabatan" id="inputTujuanJabatan" class="form-control" value="<?= esc($surat['TujuanJabatan'] ?? '') ?>" placeholder="Contoh: Kepala Bagian KESRA">
                             </div>
@@ -2771,10 +2780,14 @@ document.addEventListener('DOMContentLoaded', function() {
         let opt = $(this).find('option:selected');
         if (opt.val()) {
             $('#inputTujuanNama').val(formatNamaGelarJs(opt.data('nama') || ''));
+            $('#inputTujuanJk').val(opt.data('jk') || '');
             $('#inputTujuanJabatan').val(opt.data('jabatan') || '');
             $('#inputTujuanInstansi').val(opt.data('instansi') || '');
             $('#inputTujuanKota').val(opt.data('kota') || 'Bintan');
             $('#inputTujuanAlamat').val(opt.data('alamat') || '');
+            if (typeof renderTujuanLivePreview === 'function') {
+                renderTujuanLivePreview();
+            }
         }
     });
 
@@ -3418,8 +3431,12 @@ document.addEventListener('DOMContentLoaded', function() {
     function getActivePreviewRecipient() {
         const curTab = $('.tipe-penerima-tab.active').data('type') || 'single';
         if (curTab === 'single') {
+            const jkVal = $('#inputTujuanJk').val() || '';
+            const sapaanOtomatis = jkVal === 'L' ? 'Bapak' : (jkVal === 'P' ? 'Ibu' : 'Bapak/Ibu');
             return {
                 nama: $('#inputTujuanNama').val() || '',
+                jenis_kelamin: jkVal,
+                sapaan_otomatis: sapaanOtomatis,
                 jabatan: $('#inputTujuanJabatan').val() || '',
                 instansi: $('#inputTujuanInstansi').val() || '',
                 alamat: $('#inputTujuanAlamat').val() || '',
