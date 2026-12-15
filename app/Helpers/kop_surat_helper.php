@@ -393,10 +393,10 @@ if (!function_exists('resolveSapaanPenerima')) {
         }
 
         $jk = strtoupper(trim((string)($penerima['jenis_kelamin'] ?? '')));
-        if ($jk === 'L') {
+        if (strpos($jk, 'L') === 0) {
             return 'Bapak';
         }
-        if ($jk === 'P') {
+        if (strpos($jk, 'P') === 0) {
             return 'Ibu';
         }
         if (!empty($penerima['sapaan_otomatis'])) {
