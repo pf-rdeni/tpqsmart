@@ -433,14 +433,8 @@ class SuratKeluar extends BaseController
             $kodeTpq  = !empty($tpqData['NamaTpq']) ? strtoupper(preg_replace('/[^A-Za-z0-9]/', '', substr($tpqData['NamaTpq'], 0, 12))) : 'TPQ';
         }
 
-        // Hitung counter saat ini + 1 (simulasi, belum commit)
-        $row = $this->nomorModel->where('IdTpq', $targetTpq)
-                                ->where('IdKategori', $idKategori)
-                                ->where('Tahun', $tahun)
-                                ->where('Bulan', $bulan)
-                                ->first();
-
-        $urutan = $row ? ((int)$row['UrutanTerakhir'] + 1) : 1;
+        // Hitung counter saat ini + 1 (memperhitungkan tbl_surat_nomor & MAX UrutanNomor di tbl_surat)
+        $urutan = $this->nomorModel->peekNextUrutan($targetTpq, $idKategori, $tahun, $bulan);
 
         $nomorSurat = $this->formatStringNomor($format, $urutan, $kodeTpq, $kodeKat, $bulan, $tahun);
 
@@ -638,7 +632,14 @@ class SuratKeluar extends BaseController
 
         $tahun  = (int)date('Y');
         $bulan  = (int)date('n');
-        $urutan = (int)$this->request->getPost('UrutanNomor') ?: 1;
+        $nomorSuratInput = trim((string)$this->request->getPost('NomorSurat'));
+        $urutan = (int)$this->request->getPost('UrutanNomor');
+        if (preg_match('/^(\d+)/', $nomorSuratInput, $m) && (int)$m[1] > 0) {
+            $urutan = (int)$m[1];
+        }
+        if ($urutan <= 0) {
+            $urutan = 1;
+        }
 
         // Ambil data penerima list jika ada
         $penerimaList = $this->request->getPost('PenerimaList');
@@ -716,12 +717,22 @@ class SuratKeluar extends BaseController
             $this->suratModel->update($idSuratEdit, $suratData);
             $idSurat = $idSuratEdit;
 
+            if ($status === 'Final') {
+                $this->nomorModel->syncUrutan(
+                    $targetTpq,
+                    $idKategori,
+                    (int)($existing['Tahun'] ?: $tahun),
+                    !empty($existing['Bulan']) ? (int)$existing['Bulan'] : $bulan,
+                    $urutan
+                );
+            }
+
             // Hapus penerima lama lalu re-insert
             $this->penerimaModel->where('IdSurat', $idSurat)->delete();
         } else {
-            // Jika surat baru dan status Final, update counter di tbl_surat_nomor
+            // Jika surat baru dan status Final, sinkronkan counter di tbl_surat_nomor
             if ($status === 'Final') {
-                $this->nomorModel->getNextNomor($targetTpq, $idKategori, $tahun, $bulan);
+                $this->nomorModel->syncUrutan($targetTpq, $idKategori, $tahun, $bulan, $urutan);
             }
 
             $suratData['CreatedBy'] = function_exists('user_id') ? user_id() : null;
@@ -1098,6 +1109,17 @@ class SuratKeluar extends BaseController
         if ($newStatus !== 'Final') {
             $tokenModel->revokeBySurat($id, 'Status surat diubah menjadi ' . $newStatus);
         } else {
+            $urutanSync = (int)($surat['UrutanNomor'] ?: 1);
+            if (preg_match('/^(\d+)/', trim((string)($surat['NomorSurat'] ?? '')), $m) && (int)$m[1] > 0) {
+                $urutanSync = (int)$m[1];
+            }
+            $this->nomorModel->syncUrutan(
+                $surat['IdTpq'],
+                (int)$surat['IdKategori'],
+                (int)($surat['Tahun'] ?: date('Y')),
+                !empty($surat['Bulan']) ? (int)$surat['Bulan'] : (int)date('n'),
+                $urutanSync
+            );
             $this->activateSignerTokensForFinal((int) $id);
         }
 

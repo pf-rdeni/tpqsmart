@@ -73,6 +73,91 @@ class SuratNomorModel extends Model
     }
 
     /**
+     * Sinkronkan UrutanTerakhir agar minimal sebesar $urutan (dipakai saat simpan Final / edit manual / promosi Draft->Final)
+     */
+    public function syncUrutan($idTpq, int $idKategori, int $tahun, ?int $bulan, int $urutan): int
+    {
+        $idTpqStr = ($idTpq !== null && $idTpq !== '') ? (string)$idTpq : '0';
+        $urutan   = max(1, $urutan);
+
+        $findRow = function () use ($idTpqStr, $idKategori, $tahun, $bulan) {
+            $builder = $this->where('IdTpq', $idTpqStr)
+                            ->where('IdKategori', $idKategori)
+                            ->where('Tahun', $tahun);
+            if ($bulan !== null) {
+                $builder->where('Bulan', $bulan);
+            } else {
+                $builder->where('Bulan IS NULL', null, false);
+            }
+            return $builder->first();
+        };
+
+        $row = $findRow();
+        if ($row) {
+            $target = max((int)$row['UrutanTerakhir'], $urutan);
+            if ($target > (int)$row['UrutanTerakhir']) {
+                $this->update($row['Id'], ['UrutanTerakhir' => $target]);
+            }
+            return $target;
+        }
+
+        try {
+            $this->insert([
+                'IdTpq'          => $idTpqStr,
+                'IdKategori'     => $idKategori,
+                'Tahun'          => $tahun,
+                'Bulan'          => $bulan,
+                'UrutanTerakhir' => $urutan,
+            ]);
+            return $urutan;
+        } catch (\Throwable $e) {
+            $row = $findRow();
+            if ($row) {
+                $target = max((int)$row['UrutanTerakhir'], $urutan);
+                if ($target > (int)$row['UrutanTerakhir']) {
+                    $this->update($row['Id'], ['UrutanTerakhir' => $target]);
+                }
+                return $target;
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Simulasi nomor urut berikutnya dengan memperhitungkan counter tbl_surat_nomor & MAX(UrutanNomor) di tbl_surat
+     */
+    public function peekNextUrutan($idTpq, int $idKategori, int $tahun, ?int $bulan = null): int
+    {
+        $idTpqStr = ($idTpq !== null && $idTpq !== '') ? (string)$idTpq : '0';
+
+        $builder = $this->where('IdTpq', $idTpqStr)
+                        ->where('IdKategori', $idKategori)
+                        ->where('Tahun', $tahun);
+        if ($bulan !== null) {
+            $builder->where('Bulan', $bulan);
+        } else {
+            $builder->where('Bulan IS NULL', null, false);
+        }
+        $row = $builder->first();
+        $fromCounter = $row ? (int)$row['UrutanTerakhir'] : 0;
+
+        $suratBuilder = $this->db->table('tbl_surat')
+            ->selectMax('UrutanNomor', 'max_urutan')
+            ->where('IdTpq', $idTpqStr)
+            ->where('IdKategori', $idKategori)
+            ->where('Tahun', $tahun)
+            ->where('JenisSurat', 'Keluar')
+            ->whereNotIn('Status', ['Draft', 'Dibatalkan']);
+        if ($bulan !== null) {
+            $suratBuilder->where('Bulan', $bulan);
+        }
+        $maxRow = $suratBuilder->get()->getRowArray();
+        $fromSurat = $maxRow && !empty($maxRow['max_urutan']) ? (int)$maxRow['max_urutan'] : 0;
+
+        return max($fromCounter, $fromSurat) + 1;
+    }
+
+    /**
      * Reset counter nomor
      */
     public function resetCounter(int $id): bool

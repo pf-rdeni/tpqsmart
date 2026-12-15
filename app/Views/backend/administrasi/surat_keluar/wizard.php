@@ -3115,6 +3115,15 @@ document.addEventListener('DOMContentLoaded', function() {
     $('#btnHitungNomor').on('click', triggerAutoNumber);
     window.triggerAutoNumberWizard = triggerAutoNumber;
 
+    // Sinkronkan #inputUrutanNomor bila pengguna mengedit #inputNomorSurat secara manual
+    $('#inputNomorSurat').on('input change', function() {
+        const val = ($(this).val() || '').trim();
+        const m = val.match(/^(\d+)/);
+        if (m && parseInt(m[1], 10) > 0) {
+            $('#inputUrutanNomor').val(parseInt(m[1], 10));
+        }
+    });
+
     $('#btnResetFormatNomor').on('click', function() {
         const defFmt = $('#inputFormatNomor').attr('data-default-format') || '[NO:3]/[KODE-TPQ]/[KODE-KAT]/[BLN-ROMAWI]/[TAHUN]';
         $('#inputFormatNomor').val(defFmt);

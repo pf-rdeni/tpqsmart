@@ -51,6 +51,8 @@
                         $guru = $item['guru'];
                         $berkas = $item['berkas'];
                         $namaTpq = $item['namaTpq'];
+                        $jsIdGuru = esc(json_encode((string)$guru['IdGuru'], JSON_HEX_APOS | JSON_HEX_QUOT), 'attr');
+                        $jsNamaGuru = esc(json_encode((string)$guru['Nama'], JSON_HEX_APOS | JSON_HEX_QUOT), 'attr');
                     ?>
                         <tr data-idtpq="<?= esc($guru['IdTpq'] ?? '') ?>" data-idguru="<?= esc($guru['IdGuru']) ?>">
                             <td>
@@ -58,18 +60,22 @@
                                 <strong><?= formatNamaGuru($guru['Nama']) ?></strong><br>
                                 <small style="color: #666;">
                                     BPR:
+                                    <span class="rek-text-bpr">
                                     <?php if (!empty($guru['NoRekBpr'])): ?>
                                         <span style="color: #007bff;"><?= esc($guru['NoRekBpr']) ?></span>
                                     <?php else: ?>
                                         <span style="color: #dc3545;">xxxxxxxxxx</span>
                                     <?php endif; ?>
+                                    </span>
                                     <br>
                                     BRK:
+                                    <span class="rek-text-brk">
                                     <?php if (!empty($guru['NoRekRiauKepri'])): ?>
                                         <span style="color: #007bff;"><?= esc($guru['NoRekRiauKepri']) ?></span>
                                     <?php else: ?>
                                         <span style="color: #dc3545;">xxxxxxxxxx</span>
                                     <?php endif; ?>
+                                    </span>
                                 </small><br>
                                 <small style="color: #666;">TPQ: <?= esc($namaTpq) ?></small>
                                 <div class="mt-2">
@@ -78,7 +84,7 @@
                                     </a>
                                 </div>
                             </td>
-                            <td>
+                            <td class="cell-profil">
                                 <?php if (!empty($guru['LinkPhoto'])): ?>
                                     <div class="mb-2">
                                         <img src="<?= base_url('uploads/profil/user/' . $guru['LinkPhoto']) ?>"
@@ -89,20 +95,20 @@
                                             title="Klik sekali untuk memperbesar, double click untuk membuka di tab baru">
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <button class="btn btn-sm btn-warning p-1" onclick="editProfilGuru('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', '<?= esc($guru['LinkPhoto']) ?>')" title="Edit">
+                                        <button class="btn btn-sm btn-warning p-1" onclick="editProfilGuru(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, <?= esc(json_encode((string)$guru['LinkPhoto'], JSON_HEX_APOS | JSON_HEX_QUOT), 'attr') ?>)" title="Edit">
                                             <i class="fas fa-edit"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-danger p-1" onclick="deleteProfilGuru('<?= esc($guru['IdGuru']) ?>')" title="Hapus">
+                                        <button class="btn btn-sm btn-danger p-1" onclick="deleteProfilGuru(<?= $jsIdGuru ?>)" title="Hapus">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </div>
                                 <?php else: ?>
-                                    <button class="btn btn-sm btn-primary" onclick="uploadProfilGuru('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>')" title="Upload Profil">
+                                    <button class="btn btn-sm btn-primary" onclick="uploadProfilGuru(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>)" title="Upload Profil">
                                         <i class="fas fa-upload"></i> Upload
                                     </button>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td class="cell-ktp">
                                 <?php if (isset($berkas['KTP'])): ?>
                                     <div class="mb-2">
                                         <img src="<?= base_url('uploads/berkas/' . $berkas['KTP']['NamaFile']) ?>"
@@ -113,20 +119,20 @@
                                             title="Klik sekali untuk memperbesar, double click untuk membuka di tab baru">
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['KTP']['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'KTP')" title="Edit">
+                                        <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['KTP']['id']) ?>, <?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'KTP')" title="Edit">
                                             <i class="fas fa-edit"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-danger p-1" onclick="deleteBerkasDirect(<?= esc($berkas['KTP']['id']) ?>)" title="Hapus">
+                                        <button class="btn btn-sm btn-danger p-1" data-berkas-id="<?= esc($berkas['KTP']['id']) ?>" onclick="deleteBerkasDirect(<?= esc($berkas['KTP']['id']) ?>)" title="Hapus">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </div>
                                 <?php else: ?>
-                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'KTP')" title="Upload KTP">
+                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'KTP')" title="Upload KTP">
                                         <i class="fas fa-upload"></i> Upload
                                     </button>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td class="cell-kk">
                                 <?php if (isset($berkas['KK'])): ?>
                                     <div class="mb-2">
                                         <img src="<?= base_url('uploads/berkas/' . $berkas['KK']['NamaFile']) ?>"
@@ -137,20 +143,20 @@
                                             title="Klik sekali untuk memperbesar, double click untuk membuka di tab baru">
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['KK']['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'KK')" title="Edit">
+                                        <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['KK']['id']) ?>, <?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'KK')" title="Edit">
                                             <i class="fas fa-edit"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-danger p-1" onclick="deleteBerkasDirect(<?= esc($berkas['KK']['id']) ?>)" title="Hapus">
+                                        <button class="btn btn-sm btn-danger p-1" data-berkas-id="<?= esc($berkas['KK']['id']) ?>" onclick="deleteBerkasDirect(<?= esc($berkas['KK']['id']) ?>)" title="Hapus">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </div>
                                 <?php else: ?>
-                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'KK')" title="Upload KK">
+                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'KK')" title="Upload KK">
                                         <i class="fas fa-upload"></i> Upload
                                     </button>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td class="cell-rekening">
                                 <?php if (isset($berkas['Buku Rekening']) && is_array($berkas['Buku Rekening'])): ?>
                                     <?php
                                     // Pisahkan data BPR dan BRK
@@ -167,7 +173,7 @@
                                     ?>
                                     <div class="row g-2">
                                         <!-- Kolom BPR -->
-                                        <div class="col-6">
+                                        <div class="col-6" data-bank="BPR">
                                             <?php if ($bprData): ?>
                                                 <div class="mb-1">
                                                     <img src="<?= base_url('uploads/berkas/' . $bprData['NamaFile']) ?>"
@@ -182,24 +188,24 @@
                                                 </div>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BPR:</strong>
-                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($bprData['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BPR')" title="Edit">
+                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($bprData['id']) ?>, <?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BPR')" title="Edit">
                                                         <i class="fas fa-edit"></i>
                                                     </button>
-                                                    <button class="btn btn-sm btn-danger p-1" onclick="deleteBerkasDirect(<?= esc($bprData['id']) ?>)" title="Hapus">
+                                                    <button class="btn btn-sm btn-danger p-1" data-berkas-id="<?= esc($bprData['id']) ?>" onclick="deleteBerkasDirect(<?= esc($bprData['id']) ?>)" title="Hapus">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </div>
                                             <?php else: ?>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BPR:</strong>
-                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BPR')" title="Upload BPR">
+                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BPR')" title="Upload BPR">
                                                         <i class="fas fa-upload"></i> Upload
                                                     </button>
                                                 </div>
                                             <?php endif; ?>
                                         </div>
                                         <!-- Kolom BRK -->
-                                        <div class="col-6">
+                                        <div class="col-6" data-bank="BRK">
                                             <?php if ($brkData): ?>
                                                 <div class="mb-1">
                                                     <img src="<?= base_url('uploads/berkas/' . $brkData['NamaFile']) ?>"
@@ -214,17 +220,17 @@
                                                 </div>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BRK:</strong>
-                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($brkData['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BRK')" title="Edit">
+                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($brkData['id']) ?>, <?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BRK')" title="Edit">
                                                         <i class="fas fa-edit"></i>
                                                     </button>
-                                                    <button class="btn btn-sm btn-danger p-1" onclick="deleteBerkasDirect(<?= esc($brkData['id']) ?>)" title="Hapus">
+                                                    <button class="btn btn-sm btn-danger p-1" data-berkas-id="<?= esc($brkData['id']) ?>" onclick="deleteBerkasDirect(<?= esc($brkData['id']) ?>)" title="Hapus">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </div>
                                             <?php else: ?>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BRK:</strong>
-                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BRK')" title="Upload BRK">
+                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BRK')" title="Upload BRK">
                                                         <i class="fas fa-upload"></i> Upload
                                                     </button>
                                                 </div>
@@ -240,7 +246,7 @@
                                     ?>
                                     <div class="row g-2">
                                         <!-- Kolom BPR -->
-                                        <div class="col-6">
+                                        <div class="col-6" data-bank="BPR">
                                             <?php if ($isBpr): ?>
                                                 <div class="mb-1">
                                                     <img src="<?= base_url('uploads/berkas/' . $berkas['Buku Rekening']['NamaFile']) ?>"
@@ -255,24 +261,24 @@
                                                 </div>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BPR:</strong>
-                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BPR')" title="Edit">
+                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>, <?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BPR')" title="Edit">
                                                         <i class="fas fa-edit"></i>
                                                     </button>
-                                                    <button class="btn btn-sm btn-danger p-1" onclick="deleteBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>)" title="Hapus">
+                                                    <button class="btn btn-sm btn-danger p-1" data-berkas-id="<?= esc($berkas['Buku Rekening']['id']) ?>" onclick="deleteBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>)" title="Hapus">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </div>
                                             <?php else: ?>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BPR:</strong>
-                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BPR')" title="Upload BPR">
+                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BPR')" title="Upload BPR">
                                                         <i class="fas fa-upload"></i> Upload
                                                     </button>
                                                 </div>
                                             <?php endif; ?>
                                         </div>
                                         <!-- Kolom BRK -->
-                                        <div class="col-6">
+                                        <div class="col-6" data-bank="BRK">
                                             <?php if ($isBrk): ?>
                                                 <div class="mb-1">
                                                     <img src="<?= base_url('uploads/berkas/' . $berkas['Buku Rekening']['NamaFile']) ?>"
@@ -287,17 +293,17 @@
                                                 </div>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BRK:</strong>
-                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BRK')" title="Edit">
+                                                    <button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>, <?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BRK')" title="Edit">
                                                         <i class="fas fa-edit"></i>
                                                     </button>
-                                                    <button class="btn btn-sm btn-danger p-1" onclick="deleteBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>)" title="Hapus">
+                                                    <button class="btn btn-sm btn-danger p-1" data-berkas-id="<?= esc($berkas['Buku Rekening']['id']) ?>" onclick="deleteBerkasDirect(<?= esc($berkas['Buku Rekening']['id']) ?>)" title="Hapus">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </div>
                                             <?php else: ?>
                                                 <div class="d-flex align-items-center gap-1 flex-wrap">
                                                     <strong>BRK:</strong>
-                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BRK')" title="Upload BRK">
+                                                    <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BRK')" title="Upload BRK">
                                                         <i class="fas fa-upload"></i> Upload
                                                     </button>
                                                 </div>
@@ -307,19 +313,19 @@
                                 <?php else: ?>
                                     <div class="row g-2">
                                         <!-- Kolom BPR -->
-                                        <div class="col-6">
+                                        <div class="col-6" data-bank="BPR">
                                             <strong>BPR:</strong>
                                             <div class="mt-1">
-                                                <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BPR')" title="Upload BPR">
+                                                <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BPR')" title="Upload BPR">
                                                     <i class="fas fa-upload"></i> Upload
                                                 </button>
                                             </div>
                                         </div>
                                         <!-- Kolom BRK -->
-                                        <div class="col-6">
+                                        <div class="col-6" data-bank="BRK">
                                             <strong>BRK:</strong>
                                             <div class="mt-1">
-                                                <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', 'Buku Rekening', 'BRK')" title="Upload BRK">
+                                                <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, 'Buku Rekening', 'BRK')" title="Upload BRK">
                                                     <i class="fas fa-upload"></i> Upload
                                                 </button>
                                             </div>
@@ -335,8 +341,9 @@
                                             $clBerkas = $berkas[$clNama] ?? null;
                                             $prevW = (int)($cl['preview_width'] ?? 120);
                                             $prevH = (int)($cl['preview_height'] ?? 80);
+                                            $jsClNama = esc(json_encode((string)$clNama, JSON_HEX_APOS | JSON_HEX_QUOT), 'attr');
                                         ?>
-                                            <div class="border rounded p-2 bg-light">
+                                            <div class="border rounded p-2 bg-light custom-lampiran-box" data-nama-berkas="<?= esc($clNama) ?>">
                                                 <div class="font-weight-bold small text-dark mb-1">
                                                     <?= esc($clNama) ?>
                                                     <?php if (!empty($cl['deskripsi'])): ?>
@@ -353,15 +360,15 @@
                                                             title="Klik sekali untuk memperbesar, double click untuk membuka di tab baru">
                                                     </div>
                                                     <div class="d-flex align-items-center gap-1 flex-wrap">
-                                                        <button class="btn btn-xs btn-warning" onclick="editBerkasDirect(<?= esc($clBerkas['id']) ?>, '<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', '<?= esc($clNama) ?>')" title="Edit <?= esc($clNama) ?>">
+                                                        <button class="btn btn-xs btn-warning" onclick="editBerkasDirect(<?= esc($clBerkas['id']) ?>, <?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, <?= $jsClNama ?>)" title="Edit <?= esc($clNama) ?>">
                                                             <i class="fas fa-edit"></i>
                                                         </button>
-                                                        <button class="btn btn-xs btn-danger" onclick="deleteBerkasDirect(<?= esc($clBerkas['id']) ?>)" title="Hapus <?= esc($clNama) ?>">
+                                                        <button class="btn btn-xs btn-danger" data-berkas-id="<?= esc($clBerkas['id']) ?>" onclick="deleteBerkasDirect(<?= esc($clBerkas['id']) ?>)" title="Hapus <?= esc($clNama) ?>">
                                                             <i class="fas fa-trash"></i>
                                                         </button>
                                                     </div>
                                                 <?php else: ?>
-                                                    <button class="btn btn-xs btn-primary" onclick="openUploadModalWithType('<?= esc($guru['IdGuru']) ?>', '<?= esc($guru['Nama']) ?>', '<?= esc($clNama) ?>')" title="Upload <?= esc($clNama) ?>">
+                                                    <button class="btn btn-xs btn-primary" onclick="openUploadModalWithType(<?= $jsIdGuru ?>, <?= $jsNamaGuru ?>, <?= $jsClNama ?>)" title="Upload <?= esc($clNama) ?>">
                                                         <i class="fas fa-upload"></i> Upload
                                                     </button>
                                                 <?php endif; ?>
@@ -1516,11 +1523,10 @@
             icon: 'info',
             title: 'Informasi',
             text: 'Gambar tetap menggunakan yang saat ini. Tidak ada perubahan yang disimpan.',
-            timer: 2000,
+            timer: 1500,
             showConfirmButton: false
         }).then(() => {
             $('#modalUploadBerkas').modal('hide');
-            location.reload();
         });
     }
 
@@ -2702,14 +2708,25 @@
             success: function(response) {
                 Swal.close();
                 if (response.success) {
+                    const savedIdGuru = $('#uploadIdGuru').val();
+                    const savedNamaGuru = $('#uploadNamaGuru').val();
+                    const savedNamaBerkas = $('#uploadNamaBerkas').val();
+                    const savedDataBerkas = $('#uploadDataBerkas').val() || null;
+                    $('#modalUploadBerkas').modal('hide');
+                    updateBerkasDomAfterUpload({
+                        idGuru: savedIdGuru,
+                        namaGuru: savedNamaGuru,
+                        namaBerkas: savedNamaBerkas,
+                        dataBerkas: savedDataBerkas,
+                        berkasId: response.berkas_id,
+                        berkasUrl: response.berkas_url
+                    });
                     Swal.fire({
                         icon: 'success',
                         title: 'Berhasil',
                         text: response.message,
-                        timer: 2000,
+                        timer: 1400,
                         showConfirmButton: false
-                    }).then(() => {
-                        location.reload();
                     });
                 } else {
                     Swal.fire({
@@ -2821,14 +2838,13 @@
                     type: 'POST',
                     success: function(response) {
                         if (response.success) {
+                            updateBerkasDomAfterDelete(berkasId);
                             Swal.fire({
                                 icon: 'success',
                                 title: 'Berhasil',
                                 text: response.message,
-                                timer: 2000,
+                                timer: 1400,
                                 showConfirmButton: false
-                            }).then(() => {
-                                location.reload();
                             });
                         } else {
                             Swal.fire({
@@ -3049,14 +3065,25 @@
             success: function(response) {
                 Swal.close();
                 if (response.success) {
+                    const savedIdGuru = $('#editIdGuru').val();
+                    const savedNamaGuru = $('#editNamaGuru').val();
+                    const savedNamaBerkas = $('#editNamaBerkas').val();
+                    const savedDataBerkas = $('#editDataBerkas').val() || null;
+                    $('#modalEditBerkas').modal('hide');
+                    updateBerkasDomAfterUpload({
+                        idGuru: savedIdGuru,
+                        namaGuru: savedNamaGuru,
+                        namaBerkas: savedNamaBerkas,
+                        dataBerkas: savedDataBerkas,
+                        berkasId: response.berkas_id || editBerkasId,
+                        berkasUrl: response.berkas_url
+                    });
                     Swal.fire({
                         icon: 'success',
                         title: 'Berhasil',
                         text: response.message,
-                        timer: 2000,
+                        timer: 1400,
                         showConfirmButton: false
-                    }).then(() => {
-                        location.reload();
                     });
                 } else {
                     Swal.fire({
@@ -3168,20 +3195,13 @@
             success: function(response) {
                 Swal.close();
                 if (response.success) {
+                    updateNoRekDom(idGuru, bankType, noRek);
                     Swal.fire({
                         icon: 'success',
                         title: 'Berhasil',
                         text: response.message,
-                        timer: 2000,
+                        timer: 1400,
                         showConfirmButton: false
-                    }).then(() => {
-                        // Update data attribute pada gambar preview
-                        const $img = $('.preview-image[data-id-guru="' + idGuru + '"][data-bank-type="' + bankType + '"]');
-                        if ($img.length) {
-                            $img.data('no-rek', noRek);
-                        }
-                        // Reload halaman untuk update tampilan no rekening
-                        location.reload();
                     });
                 } else {
                     Swal.fire({
@@ -3380,14 +3400,13 @@
                     type: 'POST',
                     success: function(response) {
                         if (response.success) {
+                            updateProfilDomAfterDelete(idGuru);
                             Swal.fire({
                                 icon: 'success',
                                 title: 'Berhasil',
                                 text: response.message,
-                                timer: 2000,
+                                timer: 1400,
                                 showConfirmButton: false
-                            }).then(() => {
-                                location.reload();
                             });
                         } else {
                             Swal.fire({
@@ -3656,14 +3675,16 @@
             success: function(response) {
                 Swal.close();
                 if (response.success) {
+                    const savedIdGuru = $('#profilIdGuru').val();
+                    const savedNamaGuru = $('#profilNamaGuru').val();
+                    $('#modalUploadProfil').modal('hide');
+                    updateProfilDomAfterUpload(savedIdGuru, savedNamaGuru, response.foto_url);
                     Swal.fire({
                         icon: 'success',
                         title: 'Berhasil',
                         text: response.message,
-                        timer: 2000,
+                        timer: 1400,
                         showConfirmButton: false
-                    }).then(() => {
-                        location.reload();
                     });
                 } else {
                     Swal.fire({
@@ -3708,6 +3729,153 @@
 
     // Konfigurasi lampiran tambahan dari Admin
     window.customLampiranConfig = <?= json_encode(array_column($customLampiranAll ?? [], null, 'nama'), JSON_UNESCAPED_UNICODE); ?>;
+
+    // Helpers update DOM langsung tanpa reload halaman
+    function escapeHtmlAttr(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function escapeJsArg(str) {
+        return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, '\\u0027').replace(/"/g, '\\u0022').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+    }
+    function getGuruRow(idGuru) {
+        return $('#tabelBerkasLampiran tbody tr[data-idguru="' + idGuru + '"]');
+    }
+    function buildStandardImgHtml(imgUrl, altText, extraStyle, extraAttrs = '') {
+        const bustedUrl = imgUrl + (imgUrl.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+        return '<img src="' + escapeHtmlAttr(bustedUrl) + '" alt="' + escapeHtmlAttr(altText) + '" class="preview-image" data-image-url="' + escapeHtmlAttr(bustedUrl) + '" ' + extraAttrs + ' style="' + extraStyle + '" title="Klik sekali untuk memperbesar, double click untuk membuka di tab baru">';
+    }
+    function updateBerkasDomAfterUpload(opts) {
+        const $row = getGuruRow(opts.idGuru);
+        if (!$row.length || !opts.berkasUrl) return;
+        const idGuruJs = escapeJsArg(opts.idGuru);
+        const namaGuruJs = escapeJsArg(opts.namaGuru);
+        const namaBerkasJs = escapeJsArg(opts.namaBerkas);
+        const bId = opts.berkasId;
+
+        if (opts.namaBerkas === 'KTP' || opts.namaBerkas === 'KK') {
+            const $cell = $row.find(opts.namaBerkas === 'KTP' ? 'td.cell-ktp' : 'td.cell-kk');
+            const imgHtml = buildStandardImgHtml(opts.berkasUrl, opts.namaBerkas + ' Preview', 'max-width: 150px; max-height: 100px; width: auto; height: auto; border: 1px solid #ddd; padding: 2px; border-radius: 4px; cursor: pointer;');
+            $cell.html(
+                '<div class="mb-2">' + imgHtml + '</div>' +
+                '<div class="d-flex align-items-center gap-2 flex-wrap">' +
+                    '<button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(' + bId + ', \'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'' + namaBerkasJs + '\')" title="Edit"><i class="fas fa-edit"></i></button>' +
+                    '<button class="btn btn-sm btn-danger p-1" data-berkas-id="' + bId + '" onclick="deleteBerkasDirect(' + bId + ')" title="Hapus"><i class="fas fa-trash"></i></button>' +
+                '</div>'
+            );
+            return;
+        }
+
+        if (opts.namaBerkas === 'Buku Rekening' && opts.dataBerkas) {
+            const bank = opts.dataBerkas;
+            const $cell = $row.find('td.cell-rekening');
+            let $slot = $cell.find('[data-bank="' + bank + '"]');
+            if (!$slot.length) {
+                $cell.html('<div class="row g-2"><div class="col-6" data-bank="BPR"><div class="d-flex align-items-center gap-1 flex-wrap"><strong>BPR:</strong> <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(\'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'Buku Rekening\', \'BPR\')" title="Upload BPR"><i class="fas fa-upload"></i> Upload</button></div></div><div class="col-6" data-bank="BRK"><div class="d-flex align-items-center gap-1 flex-wrap"><strong>BRK:</strong> <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(\'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'Buku Rekening\', \'BRK\')" title="Upload BRK"><i class="fas fa-upload"></i> Upload</button></div></div></div>');
+                $slot = $cell.find('[data-bank="' + bank + '"]');
+            }
+            const noRekText = bank === 'BPR' ? $row.find('.rek-text-bpr').text().trim() : $row.find('.rek-text-brk').text().trim();
+            const cleanNoRek = (noRekText && noRekText !== 'xxxxxxxxxx') ? noRekText : '';
+            const imgHtml = buildStandardImgHtml(opts.berkasUrl, bank + ' Preview', 'max-width: 100%; max-height: 100px; width: auto; height: auto; border: 1px solid #ddd; padding: 2px; border-radius: 4px; cursor: pointer;', 'data-id-guru="' + escapeHtmlAttr(opts.idGuru) + '" data-bank-type="' + bank + '" data-no-rek="' + escapeHtmlAttr(cleanNoRek) + '"');
+            $slot.html(
+                '<div class="mb-1">' + imgHtml + '</div>' +
+                '<div class="d-flex align-items-center gap-1 flex-wrap">' +
+                    '<strong>' + bank + ':</strong> ' +
+                    '<button class="btn btn-sm btn-warning p-1" onclick="editBerkasDirect(' + bId + ', \'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'Buku Rekening\', \'' + bank + '\')" title="Edit"><i class="fas fa-edit"></i></button>' +
+                    '<button class="btn btn-sm btn-danger p-1" data-berkas-id="' + bId + '" onclick="deleteBerkasDirect(' + bId + ')" title="Hapus"><i class="fas fa-trash"></i></button>' +
+                '</div>'
+            );
+            return;
+        }
+
+        // Lampiran tambahan dinamis
+        const $box = $row.find('.custom-lampiran-box').filter(function() {
+            return $(this).attr('data-nama-berkas') === opts.namaBerkas;
+        });
+        if ($box.length) {
+            const cfg = (window.customLampiranConfig && window.customLampiranConfig[opts.namaBerkas]) ? window.customLampiranConfig[opts.namaBerkas] : {};
+            const prevW = parseInt(cfg.preview_width, 10) || 120;
+            const prevH = parseInt(cfg.preview_height, 10) || 80;
+            const descIcon = cfg.deskripsi ? ' <i class="fas fa-info-circle text-muted ml-1" title="' + escapeHtmlAttr(cfg.deskripsi) + '"></i>' : '';
+            const imgHtml = buildStandardImgHtml(opts.berkasUrl, opts.namaBerkas + ' Preview', 'max-width: ' + prevW + 'px; max-height: ' + prevH + 'px; width: auto; height: auto; border: 1px solid #ddd; padding: 2px; border-radius: 4px; cursor: pointer;');
+            $box.html(
+                '<div class="font-weight-bold small text-dark mb-1">' + escapeHtmlAttr(opts.namaBerkas) + descIcon + '</div>' +
+                '<div class="mb-1">' + imgHtml + '</div>' +
+                '<div class="d-flex align-items-center gap-1 flex-wrap">' +
+                    '<button class="btn btn-xs btn-warning" onclick="editBerkasDirect(' + bId + ', \'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'' + namaBerkasJs + '\')" title="Edit ' + escapeHtmlAttr(opts.namaBerkas) + '"><i class="fas fa-edit"></i></button> ' +
+                    '<button class="btn btn-xs btn-danger" data-berkas-id="' + bId + '" onclick="deleteBerkasDirect(' + bId + ')" title="Hapus ' + escapeHtmlAttr(opts.namaBerkas) + '"><i class="fas fa-trash"></i></button>' +
+                '</div>'
+            );
+        }
+    }
+    function updateBerkasDomAfterDelete(berkasId) {
+        const $delBtn = $('#tabelBerkasLampiran button[data-berkas-id="' + berkasId + '"]');
+        if (!$delBtn.length) return;
+        const $row = $delBtn.closest('tr');
+        const idGuru = String($row.attr('data-idguru') || '');
+        const namaGuru = $row.find('td:first strong').first().text().trim();
+        const idGuruJs = escapeJsArg(idGuru);
+        const namaGuruJs = escapeJsArg(namaGuru);
+
+        const $customBox = $delBtn.closest('.custom-lampiran-box');
+        if ($customBox.length) {
+            const namaBerkas = $customBox.attr('data-nama-berkas') || '';
+            const cfg = (window.customLampiranConfig && window.customLampiranConfig[namaBerkas]) ? window.customLampiranConfig[namaBerkas] : {};
+            const descIcon = cfg.deskripsi ? ' <i class="fas fa-info-circle text-muted ml-1" title="' + escapeHtmlAttr(cfg.deskripsi) + '"></i>' : '';
+            $customBox.html(
+                '<div class="font-weight-bold small text-dark mb-1">' + escapeHtmlAttr(namaBerkas) + descIcon + '</div>' +
+                '<button class="btn btn-xs btn-primary" onclick="openUploadModalWithType(\'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'' + escapeJsArg(namaBerkas) + '\')" title="Upload ' + escapeHtmlAttr(namaBerkas) + '"><i class="fas fa-upload"></i> Upload</button>'
+            );
+            return;
+        }
+
+        const $bankSlot = $delBtn.closest('[data-bank]');
+        if ($bankSlot.length) {
+            const bank = $bankSlot.attr('data-bank');
+            $bankSlot.html('<div class="d-flex align-items-center gap-1 flex-wrap"><strong>' + bank + ':</strong> <button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(\'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'Buku Rekening\', \'' + bank + '\')" title="Upload ' + bank + '"><i class="fas fa-upload"></i> Upload</button></div>');
+            return;
+        }
+
+        const $cell = $delBtn.closest('td');
+        if ($cell.hasClass('cell-ktp')) {
+            $cell.html('<button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(\'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'KTP\')" title="Upload KTP"><i class="fas fa-upload"></i> Upload</button>');
+        } else if ($cell.hasClass('cell-kk')) {
+            $cell.html('<button class="btn btn-sm btn-primary" onclick="openUploadModalWithType(\'' + idGuruJs + '\', \'' + namaGuruJs + '\', \'KK\')" title="Upload KK"><i class="fas fa-upload"></i> Upload</button>');
+        }
+    }
+    function updateProfilDomAfterUpload(idGuru, namaGuru, fotoUrl) {
+        const $row = getGuruRow(idGuru);
+        if (!$row.length || !fotoUrl) return;
+        const bustedUrl = fotoUrl + (fotoUrl.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+        const fileNameOnly = fotoUrl.split('/').pop().split('?')[0];
+        $row.find('td.cell-profil').html(
+            '<div class="mb-2"><img src="' + escapeHtmlAttr(bustedUrl) + '" alt="Profil Preview" class="preview-image profil-preview" data-image-url="' + escapeHtmlAttr(bustedUrl) + '" style="width: 75px; height: 100px; object-fit: cover; border: 1px solid #ddd; padding: 2px; border-radius: 4px; cursor: pointer;" title="Klik sekali untuk memperbesar, double click untuk membuka di tab baru"></div>' +
+            '<div class="d-flex align-items-center gap-2 flex-wrap">' +
+                '<button class="btn btn-sm btn-warning p-1" onclick="editProfilGuru(\'' + escapeJsArg(idGuru) + '\', \'' + escapeJsArg(namaGuru) + '\', \'' + escapeJsArg(fileNameOnly) + '\')" title="Edit"><i class="fas fa-edit"></i></button>' +
+                '<button class="btn btn-sm btn-danger p-1" onclick="deleteProfilGuru(\'' + escapeJsArg(idGuru) + '\')" title="Hapus"><i class="fas fa-trash"></i></button>' +
+            '</div>'
+        );
+    }
+    function updateProfilDomAfterDelete(idGuru) {
+        const $row = getGuruRow(idGuru);
+        if (!$row.length) return;
+        const namaGuru = $row.find('td:first strong').first().text().trim();
+        $row.find('td.cell-profil').html('<button class="btn btn-sm btn-primary" onclick="uploadProfilGuru(\'' + escapeJsArg(idGuru) + '\', \'' + escapeJsArg(namaGuru) + '\')" title="Upload Profil"><i class="fas fa-upload"></i> Upload</button>');
+    }
+    function updateNoRekDom(idGuru, bankType, noRek) {
+        const $row = getGuruRow(idGuru);
+        if ($row.length) {
+            const $target = $row.find(bankType === 'BPR' ? '.rek-text-bpr' : '.rek-text-brk');
+            if (noRek) {
+                $target.html('<span style="color: #007bff;">' + escapeHtmlAttr(noRek) + '</span>');
+            } else {
+                $target.html('<span style="color: #dc3545;">xxxxxxxxxx</span>');
+            }
+        }
+        const $img = $('.preview-image[data-id-guru="' + idGuru + '"][data-bank-type="' + bankType + '"]');
+        if ($img.length) {
+            $img.data('no-rek', noRek).attr('data-no-rek', noRek);
+        }
+    }
 
     <?php if (in_groups('Admin')): ?>
     function resetSettingLampiranForm() {
