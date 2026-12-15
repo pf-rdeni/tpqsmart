@@ -1134,6 +1134,23 @@ class SuratKeluar extends BaseController
                 $urutanSync
             );
             $this->activateSignerTokensForFinal((int) $id);
+
+            // Set nama penyetuju otomatis dari penandatangan/mengetahui level tertinggi jika belum ada
+            if (empty($surat['ReviewedBy'])) {
+                $template = !empty($surat['IdTemplate']) ? $this->templateModel->find($surat['IdTemplate']) : null;
+                $vd = $this->prepareSuratViewData($surat, null, $template);
+                $approver = function_exists('resolveHighestApprover')
+                    ? resolveHighestApprover($vd['renderedSigners'] ?? [], $vd['ttd1'] ?? null, $vd['ttd2'] ?? null)
+                    : ['nama' => '', 'jabatan' => ''];
+                if (!empty($approver['nama'])) {
+                    $this->suratModel->update($id, [
+                        'ReviewStatus'  => 'Disetujui',
+                        'ReviewedBy'    => $approver['nama'],
+                        'ReviewedAt'    => date('Y-m-d H:i:s'),
+                        'ReviewCatatan' => !empty($surat['ReviewCatatan']) ? $surat['ReviewCatatan'] : ('Disetujui oleh ' . ($approver['jabatan'] ?: 'Pimpinan Tertinggi')),
+                    ]);
+                }
+            }
         }
 
         $statusLabelMap = [

@@ -4302,7 +4302,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     + (s.show_instansi && s.instansi ? '<div class="preview-instansi">' + escH(s.instansi) + '</div>' : '')
                     + spaceHtml
                     + '<div class="preview-nama">' + nm + '</div>'
-                    + (s.show_nip && s.nip ? '<div class="preview-nip">NIP/ID: ' + escH(s.nip) + '</div>' : '')
+                    + (s.show_nip && s.nip ? '<div class="preview-nip">' + escH(s.nip) + '</div>' : '')
                     + '</div>';
             }
 
@@ -4520,7 +4520,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     $card.find('.signer-jabatan').val(fallbackJab);
                 }
                 $card.find('.signer-instansi').val($opt.data('instansi') || '');
-                $card.find('.signer-nip').val($opt.data('nip') || '');
+                $card.find('.signer-nip').val('');
                 $card.find('.signer-show-instansi').prop('checked', false);
                 $card.find('.signer-show-nip').prop('checked', false);
             } else {

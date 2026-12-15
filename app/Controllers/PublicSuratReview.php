@@ -69,17 +69,21 @@ class PublicSuratReview extends BaseController
         $viewData['isPdf']        = false;
 
         $previewHtml = view('backend/administrasi/surat_keluar/pdf/surat_template_pdf', $viewData);
+        $defaultApprover = function_exists('resolveHighestApprover')
+            ? resolveHighestApprover($viewData['renderedSigners'] ?? [], $viewData['ttd1'] ?? null, $viewData['ttd2'] ?? null)
+            : ['nama' => '', 'jabatan' => ''];
 
         return view('public/surat_review', [
-            'valid'        => true,
-            'requirePin'   => false,
-            'token'        => $token,
-            'surat'        => $surat,
-            'tpq'          => $viewData['tpq'] ?? null,
-            'penerima'     => $penerima,
-            'penerimaIdx'  => $penerimaIdx,
-            'lampiranList' => $lampiranList,
-            'previewHtml'  => $previewHtml,
+            'valid'           => true,
+            'requirePin'      => false,
+            'token'           => $token,
+            'surat'           => $surat,
+            'tpq'             => $viewData['tpq'] ?? null,
+            'penerima'        => $penerima,
+            'penerimaIdx'     => $penerimaIdx,
+            'lampiranList'    => $lampiranList,
+            'previewHtml'     => $previewHtml,
+            'defaultApprover' => $defaultApprover,
         ]);
     }
 
@@ -130,6 +134,16 @@ class PublicSuratReview extends BaseController
         $action     = trim((string) $this->request->getPost('action'));
         $reviewedBy = trim((string) $this->request->getPost('reviewed_by'));
         $catatan    = trim((string) $this->request->getPost('catatan'));
+
+        if ($reviewedBy === '' && $action === 'approve') {
+            $skTmp = new SuratKeluar();
+            $skTmp->initController($this->request, $this->response, $this->logger);
+            $vdTmp = $skTmp->prepareSuratViewData($surat, null, !empty($surat['IdTemplate']) ? $this->templateModel->find($surat['IdTemplate']) : null);
+            $autoApp = function_exists('resolveHighestApprover')
+                ? resolveHighestApprover($vdTmp['renderedSigners'] ?? [], $vdTmp['ttd1'] ?? null, $vdTmp['ttd2'] ?? null)
+                : ['nama' => '', 'jabatan' => ''];
+            $reviewedBy = $autoApp['nama'] ?? '';
+        }
 
         if ($reviewedBy === '') {
             return $this->response->setJSON(['success' => false, 'message' => 'Mohon isi nama penyetuju / reviewer.']);

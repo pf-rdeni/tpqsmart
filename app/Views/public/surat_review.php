@@ -191,9 +191,19 @@
                     <h5 class="font-weight-bold mb-3"><i class="fas fa-check-square text-primary mr-2"></i>Keputusan Persetujuan</h5>
                     <div class="row">
                         <div class="col-md-4">
+                            <?php
+                            $autoApproverNama = $defaultApprover['nama'] ?? '';
+                            $autoApproverJab  = $defaultApprover['jabatan'] ?? '';
+                            $reviewedByVal    = !empty($surat['ReviewedBy']) ? $surat['ReviewedBy'] : $autoApproverNama;
+                            ?>
                             <div class="form-group">
                                 <label class="font-weight-bold small">Nama Penyetuju / Pimpinan <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="reviewedBy" placeholder="Contoh: Kepala TPQ / Ketua" value="<?= esc($surat['ReviewedBy'] ?? '') ?>">
+                                <input type="text" class="form-control" id="reviewedBy" placeholder="Contoh: Kepala TPQ / Ketua" value="<?= esc($reviewedByVal) ?>">
+                                <?php if ($autoApproverNama !== ''): ?>
+                                    <small class="form-text text-muted">
+                                        Otomatis level tertinggi: <strong><?= esc($autoApproverNama) ?></strong><?= $autoApproverJab !== '' ? ' (' . esc($autoApproverJab) . ')' : '' ?>
+                                    </small>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <div class="col-md-8">

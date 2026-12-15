@@ -524,7 +524,7 @@
 
             if (!empty($s['show_nip']) && !empty($s['nip'])) {
                 $html .= '<tr>';
-                $html .= '<td style="text-align: center; font-size: 8.5pt; padding-top: 2pt;">NIP/ID: ' . esc($s['nip']) . '</td>';
+                $html .= '<td style="text-align: center; font-size: 8.5pt; padding-top: 2pt;">' . esc($s['nip']) . '</td>';
                 $html .= '</tr>';
             }
 
@@ -681,7 +681,7 @@
                                 </tr>
                                 <?php if (!empty($ttd1['nip'])): ?>
                                     <tr>
-                                        <td style="text-align: center; font-size: 9pt; padding-top: 2pt;">NIP/ID: <?= esc($ttd1['nip']) ?></td>
+                                        <td style="text-align: center; font-size: 9pt; padding-top: 2pt;"><?= esc($ttd1['nip']) ?></td>
                                     </tr>
                                 <?php endif; ?>
                             </table>
@@ -723,7 +723,7 @@
                                 </tr>
         <?php if (!empty($ttd2['nip'])): ?>
             <tr>
-                <td style="text-align: center; font-size: 9pt; padding-top: 2pt;">NIP/ID: <?= esc($ttd2['nip']) ?></td>
+                <td style="text-align: center; font-size: 9pt; padding-top: 2pt;"><?= esc($ttd2['nip']) ?></td>
             </tr>
         <?php endif; ?>
         </table>

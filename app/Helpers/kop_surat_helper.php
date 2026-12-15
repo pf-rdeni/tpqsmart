@@ -422,6 +422,83 @@ if (!function_exists('formatNamaGelar')) {
     }
 }
 
+if (!function_exists('resolveHighestApprover')) {
+    /**
+     * Tentukan penandatangan / mengetahui dengan level jabatan tertinggi untuk persetujuan final release.
+     * Contoh: Kepala Desa > Camat/Kemenag > Ketua/Kepala TPQ > Wakil > Bendahara > Sekretaris.
+     *
+     * @return array{nama: string, jabatan: string}
+     */
+    function resolveHighestApprover(array $renderedSigners = [], ?array $ttd1 = null, ?array $ttd2 = null): array
+    {
+        $candidates = [];
+        foreach ($renderedSigners as $rs) {
+            if (!empty($rs['nama'])) {
+                $candidates[] = $rs;
+            }
+        }
+        if (empty($candidates)) {
+            if (!empty($ttd1['nama'])) $candidates[] = $ttd1;
+            if (!empty($ttd2['nama'])) $candidates[] = $ttd2;
+        }
+        if (empty($candidates)) {
+            return ['nama' => '', 'jabatan' => ''];
+        }
+
+        $scoreSigner = static function (array $s): int {
+            $jab = strtolower(trim((string)($s['jabatan'] ?? '')));
+            $pos = strtolower(trim((string)($s['posisi'] ?? '')));
+            $labelMengetahui = strtolower(trim((string)($s['label_mengetahui'] ?? '')));
+            $score = 20;
+
+            if (preg_match('/\b(bupati|walikota|gubernur)\b/', $jab)) {
+                $score = 100;
+            } elseif (preg_match('/\b(camat|kakanmenag|kemenag|kepala kantor)\b/', $jab)) {
+                $score = 90;
+            } elseif (preg_match('/\b(kepala desa|kades|lurah)\b/', $jab)) {
+                $score = 80;
+            } elseif (preg_match('/\b(pembina|penasihat|ketua yayasan|direktur|pimpinan)\b/', $jab)) {
+                $score = 70;
+            } elseif (preg_match('/\b(ketua|kepala tpq|kepala sekolah|kepala madrasah|kepala)\b/', $jab) && !preg_match('/\b(wakil)\b/', $jab)) {
+                $score = 60;
+            } elseif (preg_match('/\b(wakil ketua|wakil kepala|wakil)\b/', $jab)) {
+                $score = 50;
+            } elseif (preg_match('/\b(bendahara)\b/', $jab)) {
+                $score = 35;
+            } elseif (preg_match('/\b(sekretaris)\b/', $jab)) {
+                $score = 30;
+            }
+
+            // Mengetahui / posisi tengah mendapat prioritas lebih tinggi jika setara
+            if ($pos === 'tengah' || str_contains($jab, 'mengetahui') || str_contains($labelMengetahui, 'mengetahui')) {
+                $score += 15;
+            } elseif ($pos === 'kanan') {
+                $score += 2;
+            }
+
+            return $score;
+        };
+
+        $best = $candidates[0];
+        $bestScore = $scoreSigner($best);
+        foreach ($candidates as $idx => $cand) {
+            if ($idx === 0) continue;
+            $sc = $scoreSigner($cand);
+            if ($sc > $bestScore) {
+                $best = $cand;
+                $bestScore = $sc;
+            }
+        }
+
+        $namaRaw = trim((string)($best['nama'] ?? ''));
+        $namaFmt = ($namaRaw !== '' && function_exists('formatNamaGelar')) ? formatNamaGelar($namaRaw) : $namaRaw;
+        return [
+            'nama'    => $namaFmt,
+            'jabatan' => trim((string)($best['jabatan'] ?? '')),
+        ];
+    }
+}
+
 if (!function_exists('resolveSapaanPenerima')) {
     /**
      * Tentukan sapaan penerima (Bapak/Ibu/Ustadz/Ustadzah) secara konsisten untuk header tujuan maupun isi surat.
