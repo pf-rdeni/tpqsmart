@@ -2034,7 +2034,10 @@ class SuratKeluar extends BaseController
 
         // 3. Substitusi Variabel Isi Surat
         $isiSurat = $surat['IsiSurat'] ?? '';
-        $namaTujuanFinal = $penerima['NamaPenerima'] ?? $surat['TujuanNama'] ?? '-';
+        $rawNamaTujuan   = $penerima['NamaPenerima'] ?? $surat['TujuanNama'] ?? '-';
+        $namaTujuanFinal = ($rawNamaTujuan !== '-' && function_exists('formatNamaGelar'))
+            ? formatNamaGelar($rawNamaTujuan)
+            : $rawNamaTujuan;
         $jabatanFinal    = $penerima['JabatanPenerima'] ?? $surat['TujuanJabatan'] ?? '';
 
         $sapaanUntukIsi = function_exists('resolveSapaanPenerima')
