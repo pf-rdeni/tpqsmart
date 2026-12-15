@@ -149,8 +149,26 @@
 
         <!-- Preview Surat -->
         <div class="preview-shell mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+            <div class="d-flex justify-content-between align-items-center flex-wrap mb-2 px-1" style="gap: 8px;">
                 <small class="text-dark font-weight-bold"><i class="fas fa-eye mr-1"></i> Pratinjau Dokumen Surat</small>
+                <?php if (!empty($penerima) && count($penerima) > 1):
+                    $curIdx = (int) ($penerimaIdx ?? 0);
+                    $totalP = count($penerima);
+                    $prevIdx = ($curIdx - 1 + $totalP) % $totalP;
+                    $nextIdx = ($curIdx + 1) % $totalP;
+                ?>
+                    <div class="d-flex align-items-center" style="gap: 4px;">
+                        <a href="?penerima=<?= $prevIdx ?>" class="btn btn-light btn-sm" title="Penerima Sebelumnya"><i class="fas fa-chevron-left"></i></a>
+                        <select class="form-control form-control-sm" style="max-width: 220px;" onchange="window.location.href='?penerima=' + this.value">
+                            <?php foreach ($penerima as $idx => $pr): ?>
+                                <option value="<?= $idx ?>" <?= $idx === $curIdx ? 'selected' : '' ?>>
+                                    <?= ($idx + 1) . '/' . $totalP . ': ' . esc($pr['NamaPenerima'] ?? '-') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <a href="?penerima=<?= $nextIdx ?>" class="btn btn-light btn-sm" title="Penerima Berikutnya"><i class="fas fa-chevron-right"></i></a>
+                    </div>
+                <?php endif; ?>
                 <div class="btn-group btn-group-sm">
                     <button type="button" class="btn btn-light" id="btnZoomOut" title="Perkecil"><i class="fas fa-search-minus"></i></button>
                     <button type="button" class="btn btn-light" id="btnZoomFit" title="Sesuaikan Layar">Fit <span id="zoomPctLabel" class="text-muted"></span></button>

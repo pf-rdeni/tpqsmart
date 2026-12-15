@@ -57,7 +57,13 @@ class PublicSuratReview extends BaseController
         $lampiranList = $this->lampiranModel->getBySurat((int) $surat['Id']);
         $template     = !empty($surat['IdTemplate']) ? $this->templateModel->find($surat['IdTemplate']) : null;
 
-        $viewData                 = $sk->prepareSuratViewData($surat, $penerima[0] ?? null, $template);
+        $penerimaIdx = 0;
+        if (count($penerima) > 1) {
+            $reqIdx = (int) ($this->request->getGet('penerima') ?? 0);
+            $penerimaIdx = max(0, min(count($penerima) - 1, $reqIdx));
+        }
+
+        $viewData                 = $sk->prepareSuratViewData($surat, $penerima[$penerimaIdx] ?? null, $template);
         $viewData['lampiranList'] = $lampiranList;
         $viewData['isPreview']    = true;
         $viewData['isPdf']        = false;
@@ -71,6 +77,7 @@ class PublicSuratReview extends BaseController
             'surat'        => $surat,
             'tpq'          => $viewData['tpq'] ?? null,
             'penerima'     => $penerima,
+            'penerimaIdx'  => $penerimaIdx,
             'lampiranList' => $lampiranList,
             'previewHtml'  => $previewHtml,
         ]);
@@ -217,7 +224,13 @@ class PublicSuratReview extends BaseController
         ]);
         $sk->applyMpdfWatermark($mpdf, $surat['Status'] ?? 'Final');
 
-        $viewData          = $sk->prepareSuratViewData($surat, $penerima[0] ?? null, $template);
+        $penerimaIdx = 0;
+        if (count($penerima) > 1) {
+            $reqIdx = (int) ($this->request->getGet('penerima') ?? 0);
+            $penerimaIdx = max(0, min(count($penerima) - 1, $reqIdx));
+        }
+
+        $viewData          = $sk->prepareSuratViewData($surat, $penerima[$penerimaIdx] ?? null, $template);
         $viewData['isPdf'] = true;
         if (!empty($viewData['hasQrSignature'])) {
             $mpdf->SetHTMLFooter($sk->buildQrFooterHtml());

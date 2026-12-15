@@ -1316,6 +1316,11 @@
                                 <div class="card-header py-2 d-flex justify-content-between align-items-center">
                                     <span class="font-weight-bold small"><i class="fas fa-eye mr-1"></i> Live Preview Surat</span>
                                     <div class="ml-auto d-flex align-items-center" style="gap: 6px;">
+                                        <div class="wizard-preview-switcher align-items-center" style="display: none; gap: 3px;">
+                                            <button type="button" class="btn btn-outline-light btn-xs btn-prev-preview-rec" title="Penerima Sebelumnya"><i class="fas fa-chevron-left"></i></button>
+                                            <select class="form-control form-control-xs select-preview-recipient" style="height: 24px; font-size: 11px; max-width: 170px; padding: 1px 6px;"></select>
+                                            <button type="button" class="btn btn-outline-light btn-xs btn-next-preview-rec" title="Penerima Berikutnya"><i class="fas fa-chevron-right"></i></button>
+                                        </div>
                                         <span class="badge badge-warning text-dark" id="splitPreviewLampBadge" style="display: none;"></span>
                                         <span class="badge badge-info" id="splitPreviewSyncBadge" style="display: none;">Memperbarui...</span>
                                         <button type="button" class="btn btn-outline-light btn-xs" id="btnRefreshSplitPreview">
@@ -1820,9 +1825,16 @@
 <div class="modal fade" id="modalStep3FullPreview" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
         <div class="modal-content">
-            <div class="modal-header bg-dark text-white">
+            <div class="modal-header bg-dark text-white d-flex align-items-center">
                 <h5 class="modal-title font-weight-bold"><i class="fas fa-eye mr-2"></i>Pratinjau Surat Lengkap</h5>
-                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                <div class="ml-auto d-flex align-items-center" style="gap: 8px;">
+                    <div class="wizard-preview-switcher align-items-center" style="display: none; gap: 4px;">
+                        <button type="button" class="btn btn-outline-light btn-xs btn-prev-preview-rec" title="Penerima Sebelumnya"><i class="fas fa-chevron-left"></i></button>
+                        <select class="form-control form-control-sm select-preview-recipient" style="height: 28px; font-size: 12px; max-width: 240px;"></select>
+                        <button type="button" class="btn btn-outline-light btn-xs btn-next-preview-rec" title="Penerima Berikutnya"><i class="fas fa-chevron-right"></i></button>
+                    </div>
+                    <button type="button" class="close text-white ml-2" data-dismiss="modal">&times;</button>
+                </div>
             </div>
             <div class="modal-body p-0" style="background: #525659;">
                 <iframe id="step3FullPreviewIframe" style="width: 100%; height: 78vh; border: none; display: block;"></iframe>
@@ -3024,6 +3036,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             $('#countSelectedRecipients').text(selectedRecipients.length);
             renderSelectedBadges();
+            syncWizardPreviewRecipientSwitcher();
             if (typeof renderTujuanLivePreview === 'function') {
                 renderTujuanLivePreview();
             }
@@ -3170,6 +3183,58 @@ document.addEventListener('DOMContentLoaded', function() {
     // Live Preview HTML (Step 5 & Split View Step 3)
     var splitPreviewActive = false;
     var splitPreviewTimer = null;
+    window.activePreviewRecipientIndex = 0;
+
+    function syncWizardPreviewRecipientSwitcher() {
+        const $wrap = $('.wizard-preview-switcher');
+        const $sel = $('.select-preview-recipient');
+        if (!$wrap.length || !$sel.length) return;
+
+        if (!Array.isArray(selectedRecipients) || selectedRecipients.length <= 1) {
+            window.activePreviewRecipientIndex = 0;
+            $wrap.css('display', 'none');
+            return;
+        }
+
+        if (window.activePreviewRecipientIndex >= selectedRecipients.length) {
+            window.activePreviewRecipientIndex = 0;
+        }
+        let optsHtml = '';
+        selectedRecipients.forEach(function(r, idx) {
+            const label = (idx + 1) + '/' + selectedRecipients.length + ': ' + (r.wali || r.nama || 'Penerima');
+            optsHtml += '<option value="' + idx + '">' + escapeHtml(label) + '</option>';
+        });
+        $sel.html(optsHtml).val(String(window.activePreviewRecipientIndex));
+        $wrap.css('display', 'inline-flex');
+    }
+
+    function refreshAllVisiblePreviewsForRecipientChange() {
+        if (typeof renderTujuanLivePreview === 'function') {
+            renderTujuanLivePreview();
+        }
+        if (splitPreviewActive) {
+            loadSplitPreviewHtml(false);
+        }
+        if ($('#modalStep3FullPreview').hasClass('show')) {
+            fetchSuratPreviewHtml(document.getElementById('step3FullPreviewIframe'), false);
+        }
+    }
+
+    $(document).on('change', '.select-preview-recipient', function() {
+        const idx = parseInt($(this).val(), 10);
+        window.activePreviewRecipientIndex = isNaN(idx) ? 0 : idx;
+        $('.select-preview-recipient').val(String(window.activePreviewRecipientIndex));
+        refreshAllVisiblePreviewsForRecipientChange();
+    });
+
+    $(document).on('click', '.btn-prev-preview-rec, .btn-next-preview-rec', function() {
+        if (!Array.isArray(selectedRecipients) || selectedRecipients.length <= 1) return;
+        const delta = $(this).hasClass('btn-next-preview-rec') ? 1 : -1;
+        const len = selectedRecipients.length;
+        window.activePreviewRecipientIndex = (window.activePreviewRecipientIndex + delta + len) % len;
+        $('.select-preview-recipient').val(String(window.activePreviewRecipientIndex));
+        refreshAllVisiblePreviewsForRecipientChange();
+    });
 
     function fetchSuratPreviewHtml(iframeEl, showSpinner) {
         if (!iframeEl) return;
@@ -3475,16 +3540,16 @@ document.addEventListener('DOMContentLoaded', function() {
         const expectedTipe = (curTab === 'guru') ? 'Guru'
             : ((curTab === 'wali_santri' || curTab === 'santri') ? 'Wali Santri' : 'Master');
 
-        // 1. Jika ada yang sedang dicentang di tab aktif, tampilkan salah satunya
+        // 1. Jika ada multiple penerima terpilih dan indeks preview valid, gunakan penerima tersebut
+        if (selectedRecipients.length > 0) {
+            const idx = Math.max(0, Math.min(selectedRecipients.length - 1, parseInt(window.activePreviewRecipientIndex, 10) || 0));
+            return selectedRecipients[idx];
+        }
+
+        // 2. Jika ada yang sedang dicentang di tab aktif, tampilkan salah satunya
         const $checkedInTab = $('#recipientCheckboxList .chk-recipient[data-type="' + curTab + '"]:checked').first();
         if ($checkedInTab.length) {
             return extractRecipientFromCheckbox($checkedInTab);
-        }
-
-        // 2. Jika ada yang sudah terpilih di selectedRecipients, tampilkan salah satunya
-        if (selectedRecipients.length > 0) {
-            const matchedSelected = selectedRecipients.find(r => r.tipe === expectedTipe);
-            return matchedSelected || selectedRecipients[0];
         }
 
         // 3. Jika belum ada yang dipilih sama sekali, ambil salah satu default dari daftar tab aktif
@@ -3652,6 +3717,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     applyTujuanConfigToUi(currentTujuanConfig);
+    syncWizardPreviewRecipientSwitcher();
     renderTujuanLivePreview();
     updateStep3CardBadges();
 
