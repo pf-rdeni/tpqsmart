@@ -1573,12 +1573,13 @@
                         </div>
                         <div class="row">
                             <div class="col-md-5 form-group">
+                                <input type="hidden" name="IdTujuanMaster" id="inputIdTujuanMaster" value="<?= esc($surat['IdTujuanMaster'] ?? '') ?>">
                                 <label>Nama Penerima / Pejabat <span class="text-danger">*</span></label>
                                 <input type="text" name="TujuanNama" id="inputTujuanNama" class="form-control" value="<?= esc($surat['TujuanNama'] ?? '') ?>" placeholder="Contoh: Sudarno, S.Pd">
                             </div>
                             <div class="col-md-3 form-group">
                                 <label>Jenis Kelamin</label>
-                                <select id="inputTujuanJk" class="form-control tujuan-cfg-input">
+                                <select name="TujuanJenisKelamin" id="inputTujuanJk" class="form-control tujuan-cfg-input">
                                     <option value="">-- Umum (Bapak/Ibu) --</option>
                                     <option value="L">Laki-laki (Bapak)</option>
                                     <option value="P">Perempuan (Ibu)</option>
@@ -2783,6 +2784,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('#selectQuickTujuanMaster').on('change', function() {
         let opt = $(this).find('option:selected');
         if (opt.val()) {
+            $('#inputIdTujuanMaster').val(opt.val());
             $('#inputTujuanNama').val(formatNamaGelarJs(opt.data('nama') || ''));
             $('#inputTujuanJk').val(opt.data('jk') || '');
             $('#inputTujuanJabatan').val(opt.data('jabatan') || '');
@@ -2792,6 +2794,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (typeof renderTujuanLivePreview === 'function') {
                 renderTujuanLivePreview();
             }
+        } else {
+            $('#inputIdTujuanMaster').val('');
         }
     });
 
@@ -3375,6 +3379,9 @@ document.addEventListener('DOMContentLoaded', function() {
         $('#cfgShowAlamat').prop('checked', cfg.show_alamat !== false);
         $('#cfgShowSantri').prop('checked', cfg.show_santri !== false);
         $('#cfgIndentYth').prop('checked', !!cfg.indent_yth);
+        if (cfg.manual_jk && !$('#inputTujuanJk').val()) {
+            $('#inputTujuanJk').val(cfg.manual_jk);
+        }
 
         $('#wrapCfgKedinasan').toggle(cfg.preset === 'kedinasan');
         $('#wrapCfgWali').toggle(cfg.preset === 'lembaga_wali');
@@ -3394,6 +3401,7 @@ document.addEventListener('DOMContentLoaded', function() {
         currentTujuanConfig.show_alamat      = $('#cfgShowAlamat').is(':checked');
         currentTujuanConfig.show_santri      = $('#cfgShowSantri').is(':checked');
         currentTujuanConfig.indent_yth       = $('#cfgIndentYth').is(':checked');
+        currentTujuanConfig.manual_jk        = $('#inputTujuanJk').val() || '';
 
         $('#wrapCfgKedinasan').toggle(currentTujuanConfig.preset === 'kedinasan');
         $('#wrapCfgWali').toggle(currentTujuanConfig.preset === 'lembaga_wali');

@@ -763,9 +763,11 @@ class SuratKeluar extends BaseController
         } else {
             // Jika penerima tunggal dari input text
             if (!empty($suratData['TujuanNama'])) {
+                $idTujuanMasterVal = !empty($suratData['IdTujuanMaster']) ? (int)$suratData['IdTujuanMaster'] : null;
                 $this->penerimaModel->insert([
                     'IdSurat'         => $idSurat,
-                    'TipePenerima'    => 'Manual',
+                    'TipePenerima'    => $idTujuanMasterVal ? 'Master' : 'Manual',
+                    'IdReferensi'     => $idTujuanMasterVal,
                     'NamaPenerima'    => formatNamaGelar($suratData['TujuanNama']),
                     'JabatanPenerima' => $suratData['TujuanJabatan'],
                     'StatusKirim'     => 'Belum',
@@ -2003,12 +2005,24 @@ class SuratKeluar extends BaseController
                     $penerima['alamat']          = $mRow['Alamat'] ?? '';
                     $penerima['kota']            = $mRow['Kota'] ?? '';
                 }
+            } elseif ($tipeP === 'Manual' && !empty($surat['IdTujuanMaster'])) {
+                $mRow = $dbEnrich->table('tbl_surat_tujuan_master')->where('Id', (int)$surat['IdTujuanMaster'])->get()->getRowArray();
+                if ($mRow) {
+                    $jkVal = strtoupper(trim((string)($mRow['JenisKelamin'] ?? '')));
+                    $penerima['jenis_kelamin']   = $jkVal;
+                    $penerima['sapaan_otomatis'] = ($jkVal === 'L') ? 'Bapak' : (($jkVal === 'P') ? 'Ibu' : 'Bapak/Ibu');
+                }
             }
         }
 
         $tujuanConfig = null;
         if (!empty($surat['TujuanConfig'])) {
             $tujuanConfig = is_string($surat['TujuanConfig']) ? json_decode($surat['TujuanConfig'], true) : $surat['TujuanConfig'];
+        }
+        if (empty($penerima['jenis_kelamin']) && is_array($tujuanConfig) && !empty($tujuanConfig['manual_jk'])) {
+            $jkCfg = strtoupper(trim((string)$tujuanConfig['manual_jk']));
+            $penerima['jenis_kelamin']   = $jkCfg;
+            $penerima['sapaan_otomatis'] = ($jkCfg === 'L') ? 'Bapak' : (($jkCfg === 'P') ? 'Ibu' : 'Bapak/Ibu');
         }
 
         // 3. Substitusi Variabel Isi Surat
