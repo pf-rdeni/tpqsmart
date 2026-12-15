@@ -1277,7 +1277,7 @@
                                 <textarea name="IsiSurat" id="inputIsiSurat" class="form-control" rows="10" placeholder="Ketik konten surat atau copy-paste utuh dari MS Word..."><?= esc($surat['IsiSurat'] ?? '') ?></textarea>
                                 <small class="text-muted d-block mt-1">
                                     Tips mengetik: <strong>Enter</strong> = paragraf baru, <strong>Shift+Enter</strong> = baris baru rapat, <strong>Tab</strong> = menjorok ke dalam (<em>indent</em>).
-                                    Placeholder otomatis: <code>{{NAMA_TUJUAN}}</code>, <code>{{NOMOR_SURAT}}</code>, <code>{{TANGGAL_SURAT}}</code>, <code>{{NAMA_SANTRI}}</code>, <code>{{NAMA_GURU}}</code>, <code>{{NAMA_KELAS}}</code>
+                                    Placeholder otomatis: <code>{{SAPAAN}}</code>, <code>{{SAPAAN_NAMA}}</code>, <code>{{NAMA_TUJUAN}}</code>, <code>{{NOMOR_SURAT}}</code>, <code>{{TANGGAL_SURAT}}</code>, <code>{{NAMA_SANTRI}}</code>, <code>{{NAMA_GURU}}</code>, <code>{{NAMA_KELAS}}</code>
                                 </small>
                             </div>
 
@@ -1989,6 +1989,8 @@ document.addEventListener('DOMContentLoaded', function() {
             height: 360,
             placeholderLabel: '{ Variabel }',
             placeholders: [
+                { text: '{{SAPAAN}} - Panggilan (Bapak/Ibu/Ustadz/Ustadzah)', value: '{{SAPAAN}}' },
+                { text: '{{SAPAAN_NAMA}} - Panggilan + Nama Penerima', value: '{{SAPAAN_NAMA}}' },
                 { text: '{{NAMA_TUJUAN}} - Nama Penerima', value: '{{NAMA_TUJUAN}}' },
                 { text: '{{JABATAN_TUJUAN}} - Jabatan Penerima', value: '{{JABATAN_TUJUAN}}' },
                 { text: '{{NOMOR_SURAT}} - Nomor Surat', value: '{{NOMOR_SURAT}}' },
@@ -2012,6 +2014,8 @@ document.addEventListener('DOMContentLoaded', function() {
             height: 360,
             placeholderLabel: '{ Variabel }',
             placeholders: [
+                { text: '{{SAPAAN}} - Panggilan (Bapak/Ibu/Ustadz/Ustadzah)', value: '{{SAPAAN}}' },
+                { text: '{{SAPAAN_NAMA}} - Panggilan + Nama Penerima', value: '{{SAPAAN_NAMA}}' },
                 { text: '{{NOMOR_SURAT}} - Nomor Surat', value: '{{NOMOR_SURAT}}' },
                 { text: '{{TANGGAL_SURAT}} - Tanggal Surat', value: '{{TANGGAL_SURAT}}' },
                 { text: '{{NAMA_TUJUAN}} - Nama Penerima', value: '{{NAMA_TUJUAN}}' }

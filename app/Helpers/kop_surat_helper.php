@@ -354,6 +354,62 @@ if (!function_exists('formatNamaGelar')) {
     }
 }
 
+if (!function_exists('resolveSapaanPenerima')) {
+    /**
+     * Tentukan sapaan penerima (Bapak/Ibu/Ustadz/Ustadzah) secara konsisten untuk header tujuan maupun isi surat.
+     */
+    function resolveSapaanPenerima(array $penerima = [], array $cfg = [], bool $allowEmptyForKedinasan = true): string
+    {
+        $preset      = $cfg['preset'] ?? 'lembaga_umum';
+        $sebutanMode = $cfg['sebutan_mode'] ?? 'auto';
+
+        if ($sebutanMode === 'bapak_ibu') {
+            return 'Bapak/Ibu';
+        }
+        if ($sebutanMode === 'ustadz_ustadzah') {
+            return 'Ustadz/Ustadzah';
+        }
+        if ($sebutanMode === 'bapak') {
+            return 'Bapak';
+        }
+        if ($sebutanMode === 'ibu') {
+            return 'Ibu';
+        }
+        if ($sebutanMode === 'none') {
+            return $allowEmptyForKedinasan ? '' : 'Bapak/Ibu';
+        }
+
+        if ($preset === 'lembaga_guru') {
+            $sebutan = $penerima['sapaan_otomatis'] ?? '';
+            if ($sebutan === '' && !empty($penerima['jenis_kelamin'])) {
+                $jk = strtolower(trim((string)$penerima['jenis_kelamin']));
+                $sebutan = (strpos($jk, 'l') === 0) ? 'Ustadz' : ((strpos($jk, 'p') === 0) ? 'Ustadzah' : 'Ustadz/Ustadzah');
+            }
+            return $sebutan !== '' ? $sebutan : 'Ustadz/Ustadzah';
+        }
+
+        if ($preset === 'lembaga_wali') {
+            return $penerima['sapaan_wali'] ?? 'Bapak/Ibu';
+        }
+
+        $jk = strtoupper(trim((string)($penerima['jenis_kelamin'] ?? '')));
+        if ($jk === 'L') {
+            return 'Bapak';
+        }
+        if ($jk === 'P') {
+            return 'Ibu';
+        }
+        if (!empty($penerima['sapaan_otomatis'])) {
+            return (string)$penerima['sapaan_otomatis'];
+        }
+
+        if ($preset === 'kedinasan' && $allowEmptyForKedinasan) {
+            return '';
+        }
+        return 'Bapak/Ibu';
+    }
+}
+
 if (!function_exists('renderTujuanSuratHtml')) {
     /**
      * Merender blok tujuan surat (Kepada / Yth.) sesuai konfigurasi preset Kedinasan / Lembaga.
@@ -411,40 +467,7 @@ if (!function_exists('renderTujuanSuratHtml')) {
         }
 
         // Tentukan sebutan sebelum nama
-        $sebutan = '';
-        if ($sebutanMode === 'bapak_ibu') {
-            $sebutan = 'Bapak/Ibu';
-        } elseif ($sebutanMode === 'ustadz_ustadzah') {
-            $sebutan = 'Ustadz/Ustadzah';
-        } elseif ($sebutanMode === 'bapak') {
-            $sebutan = 'Bapak';
-        } elseif ($sebutanMode === 'ibu') {
-            $sebutan = 'Ibu';
-        } elseif ($sebutanMode === 'auto') {
-            if ($preset === 'lembaga_guru') {
-                $sebutan = $penerima['sapaan_otomatis'] ?? '';
-                if ($sebutan === '' && !empty($penerima['jenis_kelamin'])) {
-                    $jk = strtolower(trim((string)$penerima['jenis_kelamin']));
-                    $sebutan = (strpos($jk, 'l') === 0) ? 'Ustadz' : ((strpos($jk, 'p') === 0) ? 'Ustadzah' : 'Ustadz/Ustadzah');
-                }
-                if ($sebutan === '') {
-                    $sebutan = 'Ustadz/Ustadzah';
-                }
-            } elseif ($preset === 'lembaga_wali') {
-                $sebutan = $penerima['sapaan_wali'] ?? 'Bapak/Ibu';
-            } elseif ($preset === 'lembaga_umum' || $preset === 'kedinasan') {
-                $jk = strtoupper(trim((string)($penerima['jenis_kelamin'] ?? '')));
-                if ($jk === 'L') {
-                    $sebutan = 'Bapak';
-                } elseif ($jk === 'P') {
-                    $sebutan = 'Ibu';
-                } elseif (!empty($penerima['sapaan_otomatis'])) {
-                    $sebutan = $penerima['sapaan_otomatis'];
-                } else {
-                    $sebutan = ($preset === 'lembaga_umum') ? 'Bapak/Ibu' : '';
-                }
-            }
-        }
+        $sebutan = resolveSapaanPenerima($penerima, $cfg, true);
 
         $namaDenganSebutan = trim(($sebutan !== '' ? ($sebutan . ' ') : '') . $namaFormatted);
         $lines = [];

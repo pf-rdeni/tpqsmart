@@ -2009,11 +2009,17 @@ class SuratKeluar extends BaseController
         $namaTujuanFinal = $penerima['NamaPenerima'] ?? $surat['TujuanNama'] ?? '-';
         $jabatanFinal    = $penerima['JabatanPenerima'] ?? $surat['TujuanJabatan'] ?? '';
 
+        $sapaanUntukIsi = function_exists('resolveSapaanPenerima')
+            ? resolveSapaanPenerima($penerima, is_array($tujuanConfig) ? $tujuanConfig : [], false)
+            : 'Bapak/Ibu';
+
         $placeholders = [
             '{{NOMOR_SURAT}}'   => $surat['NomorSurat'] ?? '-',
             '{{TANGGAL_SURAT}}' => !empty($surat['Tanggal']) ? formatTanggalIndonesia($surat['Tanggal']) : formatTanggalIndonesia(date('Y-m-d')),
             '{{HAL}}'           => $surat['Hal'] ?? '-',
             '{{LAMPIRAN}}'      => $surat['Lampiran'] ?? '-',
+            '{{SAPAAN}}'        => $sapaanUntukIsi,
+            '{{SAPAAN_NAMA}}'   => trim(($sapaanUntukIsi !== '' ? ($sapaanUntukIsi . ' ') : '') . $namaTujuanFinal),
             '{{NAMA_TUJUAN}}'   => $namaTujuanFinal,
             '{{JABATAN_TUJUAN}}'=> $jabatanFinal,
             '{{NAMA_TPQ}}'      => $tpq['NamaTpq'] ?? 'TPQ',
