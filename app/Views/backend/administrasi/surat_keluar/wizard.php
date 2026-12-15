@@ -3003,6 +3003,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
             $('#countSelectedRecipients').text(selectedRecipients.length);
             renderSelectedBadges();
+            if (typeof renderTujuanLivePreview === 'function') {
+                renderTujuanLivePreview();
+            }
         });
     }
 
@@ -3447,15 +3450,25 @@ document.addEventListener('DOMContentLoaded', function() {
         const expectedTipe = (curTab === 'guru') ? 'Guru'
             : ((curTab === 'wali_santri' || curTab === 'santri') ? 'Wali Santri' : 'Master');
 
-        const matchedSelected = selectedRecipients.find(r => r.tipe === expectedTipe);
-        if (matchedSelected) return matchedSelected;
+        // 1. Jika ada yang sedang dicentang di tab aktif, tampilkan salah satunya
+        const $checkedInTab = $('#recipientCheckboxList .chk-recipient[data-type="' + curTab + '"]:checked').first();
+        if ($checkedInTab.length) {
+            return extractRecipientFromCheckbox($checkedInTab);
+        }
 
+        // 2. Jika ada yang sudah terpilih di selectedRecipients, tampilkan salah satunya
+        if (selectedRecipients.length > 0) {
+            const matchedSelected = selectedRecipients.find(r => r.tipe === expectedTipe);
+            return matchedSelected || selectedRecipients[0];
+        }
+
+        // 3. Jika belum ada yang dipilih sama sekali, ambil salah satu default dari daftar tab aktif
         const $firstChk = $('#recipientCheckboxList .chk-recipient[data-type="' + curTab + '"]').first();
         if ($firstChk.length) {
             return extractRecipientFromCheckbox($firstChk);
         }
 
-        return selectedRecipients[0] || { nama: '', kota: 'Tempat' };
+        return { nama: '', kota: 'Tempat' };
     }
 
     function renderTujuanLivePreview() {
