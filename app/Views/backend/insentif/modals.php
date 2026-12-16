@@ -852,3 +852,134 @@
         </div>
     </div>
 </div>
+
+<!-- MODAL: Setting Dinamis Format & Kolom Export Excel -->
+<div class="modal fade" id="modalSettingExcel" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-table"></i> Setting Dinamis Export Excel Peserta Insentif</h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span>&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap" style="gap: 8px;">
+                    <span class="small text-muted">
+                        Atur profil kolom Excel sesuai kebutuhan topik/instansi (misal: Tanda Terima BPR &amp; TMT, atau Rekap Lengkap Matriks Berkas).
+                    </span>
+                    <button type="button" class="btn btn-success btn-xs" id="btnExcelNewPreset">
+                        <i class="fas fa-plus"></i> Profil Export Baru
+                    </button>
+                </div>
+
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered mb-0" style="font-size: 12px;">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Nama Profil Format Excel</th>
+                                <th class="text-center">Jumlah Kolom</th>
+                                <th class="text-center">Tinggi Baris</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-center" style="width: 190px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php $defaultExcelId = $excelConfig['default_preset_id'] ?? ''; ?>
+                            <?php foreach (($excelConfig['presets'] ?? []) as $epId => $ep): ?>
+                                <tr>
+                                    <td class="font-weight-bold"><?= esc($ep['name']) ?></td>
+                                    <td class="text-center"><?= count($ep['columns'] ?? []) ?> kolom</td>
+                                    <td class="text-center"><?= (int) ($ep['row_height_px'] ?? 24) ?> px</td>
+                                    <td class="text-center">
+                                        <?php if ($epId === $defaultExcelId): ?>
+                                            <span class="badge badge-success">Default Global</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-secondary">Tersedia</span>
+                                        <?php endif; ?>
+                                        <?php if (($activeExcelPresetId ?? '') === $epId): ?>
+                                            <span class="badge badge-info">Dipakai List Ini</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        <button type="button" class="btn btn-xs btn-outline-primary btn-edit-excel-preset" data-id="<?= esc($epId) ?>">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </button>
+                                        <?php if ($epId !== $defaultExcelId): ?>
+                                            <button type="button" class="btn btn-xs btn-outline-success btn-default-excel-preset" data-id="<?= esc($epId) ?>">
+                                                Default
+                                            </button>
+                                        <?php endif; ?>
+                                        <?php if (count($excelConfig['presets'] ?? []) > 1): ?>
+                                            <button type="button" class="btn btn-xs btn-outline-danger btn-delete-excel-preset" data-id="<?= esc($epId) ?>">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <form id="formExcelPreset" class="border rounded p-3 bg-light">
+                    <input type="hidden" id="epId" value="">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap" style="gap: 8px;">
+                        <h6 class="font-weight-bold text-success mb-0" id="epFormTitle">Edit Profil Export Excel</h6>
+                        <div class="d-flex" style="gap: 6px;">
+                            <button type="button" class="btn btn-xs btn-outline-primary" id="btnExcelColSelectAll">Pilih Semua</button>
+                            <button type="button" class="btn btn-xs btn-outline-secondary" id="btnExcelColClearAll">Kosongkan</button>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-5 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Nama Profil Format Excel</label>
+                            <input type="text" id="epName" class="form-control form-control-sm" required placeholder="Misal: Format Tanda Terima BPR">
+                        </div>
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Tinggi Baris (px, untuk TTD)</label>
+                            <input type="number" id="epRowHeight" class="form-control form-control-sm" min="18" max="80" value="36">
+                        </div>
+                        <div class="col-md-4 form-group mb-2 d-flex align-items-end" style="gap: 14px;">
+                            <div class="custom-control custom-checkbox mb-1">
+                                <input type="checkbox" class="custom-control-input" id="epShowHeaderTitle" checked>
+                                <label class="custom-control-label small" for="epShowHeaderTitle">Tampilkan Judul List</label>
+                            </div>
+                            <div class="custom-control custom-checkbox mb-1">
+                                <input type="checkbox" class="custom-control-input" id="epSetDefault">
+                                <label class="custom-control-label small" for="epSetDefault">Default Global</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive" style="max-height: 310px; overflow-y: auto; background: #fff;">
+                        <table class="table table-sm table-bordered mb-0" style="font-size: 12px;">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th class="text-center" style="width: 45px;">Pakai</th>
+                                    <th>Kolom Data</th>
+                                    <th style="width: 300px;">Label Header di Excel</th>
+                                    <th class="text-center" style="width: 90px;">Urutan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="excelColumnsBuilderBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap mt-3" style="gap: 8px;">
+                        <span class="small text-muted">
+                            Gunakan tombol <i class="fas fa-arrow-up"></i> / <i class="fas fa-arrow-down"></i> untuk mengatur urutan kolom di Excel.
+                        </span>
+                        <div class="d-flex" style="gap: 6px;">
+                            <button type="button" class="btn btn-sm btn-outline-info" id="btnTestExcelExport">
+                                <i class="fas fa-file-excel"></i> Tes Download Excel
+                            </button>
+                            <button type="submit" class="btn btn-sm btn-success">
+                                <i class="fas fa-save"></i> Simpan Profil Excel
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

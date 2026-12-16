@@ -74,6 +74,9 @@ $statusBadgeMap = [
                     <button type="button" class="btn btn-dark btn-sm" data-toggle="modal" data-target="#modalSettingSurat">
                         <i class="fas fa-envelope-open-text"></i> Setting Surat &amp; Nomor
                     </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" data-toggle="modal" data-target="#modalSettingExcel">
+                        <i class="fas fa-table"></i> Setting Export Excel
+                    </button>
                     <a href="<?= base_url('backend/guru/showBerkasLampiran') ?>" class="btn btn-outline-primary btn-sm">
                         <i class="fas fa-folder-open"></i> Berkas Lampiran Guru
                     </a>
@@ -288,7 +291,15 @@ $statusBadgeMap = [
                             <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalPrintBulkList">
                                 <i class="fas fa-print"></i> Print Bulk PDF / ZIP
                             </button>
-                            <a href="<?= base_url('backend/insentif/export-excel/' . $activeListId) ?>"
+                            <select id="selectActiveListExcelPreset" class="custom-select custom-select-sm d-inline-block" style="width: auto; max-width: 215px;" title="Pilih format kolom Export Excel untuk list ini">
+                                <?php foreach (($excelConfig['presets'] ?? []) as $epId => $ep): ?>
+                                    <option value="<?= esc($epId) ?>" <?= ($activeExcelPresetId ?? '') === $epId ? 'selected' : '' ?>>
+                                        Excel: <?= esc($ep['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <a href="<?= base_url('backend/insentif/export-excel/' . $activeListId . (!empty($activeExcelPresetId) ? '?preset=' . urlencode($activeExcelPresetId) : '')) ?>"
+                               id="btnExportExcelActive"
                                class="btn btn-outline-success btn-sm btn-export-filtered"
                                data-base-url="<?= base_url('backend/insentif/export-excel/' . $activeListId) ?>">
                                 <i class="fas fa-file-excel"></i> Excel
@@ -1044,6 +1055,7 @@ $statusBadgeMap = [
     });
 
     function syncExportLinks() {
+        const excelPresetVal = $('#selectActiveListExcelPreset').length ? ($('#selectActiveListExcelPreset').val() || '') : '';
         $('.btn-export-filtered').each(function() {
             const base = $(this).data('base-url');
             const params = new URLSearchParams();
@@ -1051,6 +1063,9 @@ $statusBadgeMap = [
             if (filterPeranVal) params.set('peran_kat', filterPeranVal);
             if (filterTpqVal) params.set('tpq', filterTpqVal);
             if (filterKelVal) params.set('kelengkapan', filterKelVal);
+            if (excelPresetVal && String(base).indexOf('export-excel') !== -1) {
+                params.set('preset', excelPresetVal);
+            }
             const qs = params.toString();
             $(this).attr('href', qs ? base + '?' + qs : base);
         });
@@ -2514,6 +2529,220 @@ $statusBadgeMap = [
         }
         const presetId = $('#spId').val() || ($('#selectActiveListSuratPreset').val() || '');
         const url = BASE_URL + 'backend/guru/printSuratRekomendasi/' + idGuru + '?idList=' + ACTIVE_LIST_ID + (presetId ? ('&preset=' + encodeURIComponent(presetId)) : '');
+        window.open(url, '_blank');
+    });
+
+    // =========================================================================
+    // SETTING PROFIL EXPORT EXCEL DINAMIS
+    // =========================================================================
+    const EXCEL_CONFIG = <?= json_encode($excelConfig ?? ['default_preset_id' => '', 'presets' => []], JSON_UNESCAPED_UNICODE) ?>;
+    const EXCEL_AVAILABLE_COLS = <?= json_encode($excelAvailableColumns ?? [], JSON_UNESCAPED_UNICODE) ?>;
+
+    function buildExcelColumnRows(selectedCols) {
+        const tbody = $('#excelColumnsBuilderBody');
+        if (!tbody.length) return;
+        tbody.empty();
+
+        const selectedMap = {};
+        const orderedKeys = [];
+        (selectedCols || []).forEach(function(col) {
+            if (col && col.key && EXCEL_AVAILABLE_COLS[col.key] && !selectedMap[col.key]) {
+                selectedMap[col.key] = col.label || EXCEL_AVAILABLE_COLS[col.key].default_label;
+                orderedKeys.push(col.key);
+            }
+        });
+        Object.keys(EXCEL_AVAILABLE_COLS).forEach(function(k) {
+            if (!selectedMap[k]) {
+                orderedKeys.push(k);
+            }
+        });
+
+        orderedKeys.forEach(function(key) {
+            const meta = EXCEL_AVAILABLE_COLS[key];
+            const isChecked = Object.prototype.hasOwnProperty.call(selectedMap, key);
+            const labelVal = isChecked ? selectedMap[key] : meta.default_label;
+            const tr = $('<tr>').attr('data-col-key', key);
+
+            tr.append($('<td class="text-center">').append(
+                $('<input type="checkbox" class="excel-col-check">').prop('checked', isChecked)
+            ));
+            tr.append($('<td>').html(
+                '<span class="font-weight-bold small">' + $('<div>').text(meta.default_label).html() + '</span>' +
+                '<div class="text-muted" style="font-size:11px;">' + $('<div>').text(meta.description || '').html() + '</div>'
+            ));
+            tr.append($('<td>').append(
+                $('<input type="text" class="form-control form-control-sm excel-col-label">').val(labelVal)
+            ));
+            tr.append($('<td class="text-center text-nowrap">').html(
+                '<button type="button" class="btn btn-xs btn-outline-secondary btn-excel-col-up" title="Naikkan urutan"><i class="fas fa-arrow-up"></i></button> ' +
+                '<button type="button" class="btn btn-xs btn-outline-secondary btn-excel-col-down" title="Turunkan urutan"><i class="fas fa-arrow-down"></i></button>'
+            ));
+            tbody.append(tr);
+        });
+    }
+
+    function loadExcelPresetToForm(preset) {
+        if (!preset) return;
+        $('#epId').val(preset.id || '');
+        $('#epName').val(preset.name || '');
+        $('#epRowHeight').val(preset.row_height_px || 30);
+        $('#epShowHeaderTitle').prop('checked', preset.show_header_title !== false);
+        $('#epFormTitle').text(preset.id ? ('Edit Profil: ' + preset.name) : 'Buat Profil Export Excel Baru');
+        buildExcelColumnRows(preset.columns || []);
+    }
+
+    if ($('#excelColumnsBuilderBody').length) {
+        const initExcelId = $('#selectActiveListExcelPreset').val() || EXCEL_CONFIG.default_preset_id;
+        const initExcelPreset = (EXCEL_CONFIG.presets && EXCEL_CONFIG.presets[initExcelId])
+            ? EXCEL_CONFIG.presets[initExcelId]
+            : Object.values(EXCEL_CONFIG.presets || {})[0];
+        if (initExcelPreset) {
+            loadExcelPresetToForm(initExcelPreset);
+        }
+    }
+
+    $('#selectActiveListExcelPreset').on('change', function() {
+        syncExportLinks();
+        const presetId = $(this).val();
+        if (!ACTIVE_LIST_ID || !presetId) return;
+        $.post(BASE_URL + 'backend/insentif/set-list-excel-preset', {
+            id_list: ACTIVE_LIST_ID,
+            preset_id: presetId
+        }).done(function(res) {
+            if (res.success) {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, timer: 1400, showConfirmButton: false });
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-excel-col-up', function() {
+        const row = $(this).closest('tr');
+        const prev = row.prev('tr');
+        if (prev.length) row.insertBefore(prev);
+    });
+
+    $(document).on('click', '.btn-excel-col-down', function() {
+        const row = $(this).closest('tr');
+        const next = row.next('tr');
+        if (next.length) row.insertAfter(next);
+    });
+
+    $('#btnExcelColSelectAll').on('click', function() {
+        $('#excelColumnsBuilderBody .excel-col-check').prop('checked', true);
+    });
+
+    $('#btnExcelColClearAll').on('click', function() {
+        $('#excelColumnsBuilderBody .excel-col-check').prop('checked', false);
+    });
+
+    $('#btnExcelNewPreset').on('click', function() {
+        $('#epId').val('');
+        $('#epName').val('');
+        $('#epRowHeight').val(32);
+        $('#epShowHeaderTitle').prop('checked', true);
+        $('#epSetDefault').prop('checked', false);
+        $('#epFormTitle').text('Buat Profil Export Excel Baru');
+        buildExcelColumnRows([
+            { key: 'no_urut', label: 'No Urut' },
+            { key: 'nama', label: 'Nama' },
+            { key: 'no_rek_bpr', label: 'No Rekening BPR' },
+            { key: 'alamat_lengkap', label: 'Alamat' },
+            { key: 'nama_tpq', label: 'Sekolah Tempat Bertugas (Nama TPQ)' },
+            { key: 'tmt_mengajar', label: 'TMT Mengajar' },
+            { key: 'nik', label: 'No NIK' },
+            { key: 'no_hp', label: 'No HP' },
+            { key: 'tanda_tangan', label: 'Tanda Tangan' }
+        ]);
+    });
+
+    $(document).on('click', '.btn-edit-excel-preset', function() {
+        const id = $(this).data('id');
+        if (EXCEL_CONFIG.presets && EXCEL_CONFIG.presets[id]) {
+            loadExcelPresetToForm(EXCEL_CONFIG.presets[id]);
+        }
+    });
+
+    $(document).on('click', '.btn-default-excel-preset', function() {
+        const id = $(this).data('id');
+        $.post(BASE_URL + 'backend/insentif/set-default-excel-preset', { id: id })
+            .done(function(res) {
+                if (res.success) location.reload();
+                else Swal.fire('Gagal', res.message, 'error');
+            });
+    });
+
+    $(document).on('click', '.btn-delete-excel-preset', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus Profil Export Excel?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/insentif/delete-excel-preset', { id: id })
+                .done(function(res) {
+                    if (res.success) location.reload();
+                    else Swal.fire('Gagal', res.message, 'error');
+                })
+                .fail(function(xhr) {
+                    Swal.fire('Gagal', xhr.responseJSON?.message || 'Tidak dapat menghapus profil.', 'error');
+                });
+        });
+    });
+
+    $('#formExcelPreset').on('submit', function(e) {
+        e.preventDefault();
+        const cols = [];
+        $('#excelColumnsBuilderBody tr').each(function() {
+            const tr = $(this);
+            if (tr.find('.excel-col-check').is(':checked')) {
+                cols.push({
+                    key: tr.attr('data-col-key'),
+                    label: $.trim(tr.find('.excel-col-label').val())
+                });
+            }
+        });
+
+        if (cols.length === 0) {
+            Swal.fire('Belum Ada Kolom', 'Pilih minimal 1 kolom untuk profil export Excel.', 'warning');
+            return;
+        }
+
+        const payload = {
+            id: $('#epId').val(),
+            name: $('#epName').val(),
+            row_height_px: $('#epRowHeight').val(),
+            show_header_title: $('#epShowHeaderTitle').is(':checked') ? 1 : 0,
+            set_as_default: $('#epSetDefault').is(':checked') ? 1 : 0,
+            columns: cols
+        };
+
+        $.ajax({
+            url: BASE_URL + 'backend/insentif/save-excel-preset',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(payload)
+        }).done(function(res) {
+            if (res.success) {
+                Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1200, showConfirmButton: false })
+                    .then(() => location.reload());
+            } else {
+                Swal.fire('Gagal', res.message, 'error');
+            }
+        }).fail(function(xhr) {
+            Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan profil export Excel.', 'error');
+        });
+    });
+
+    $('#btnTestExcelExport').on('click', function() {
+        if (!ACTIVE_LIST_ID) {
+            Swal.fire('Belum Ada List', 'Pilih salah satu list insentif terlebih dahulu.', 'info');
+            return;
+        }
+        const presetId = $('#epId').val() || ($('#selectActiveListExcelPreset').val() || '');
+        const url = BASE_URL + 'backend/insentif/export-excel/' + ACTIVE_LIST_ID + (presetId ? ('?preset=' + encodeURIComponent(presetId)) : '');
         window.open(url, '_blank');
     });
 })(jQuery);

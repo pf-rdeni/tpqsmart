@@ -3,6 +3,7 @@
 namespace App\Controllers\Backend;
 
 use App\Controllers\BaseController;
+use App\Libraries\InsentifExcelConfig;
 use App\Libraries\InsentifSuratConfig;
 use App\Models\FkpqModel;
 use App\Models\GuruModel;
@@ -151,6 +152,11 @@ class InsentifPeserta extends BaseController
             );
         }
 
+        $excelConfig = InsentifExcelConfig::getConfig();
+        $activeExcelPresetId = $activeList !== null
+            ? InsentifExcelConfig::getPresetIdForList((int) $activeList['id'], $excelConfig)
+            : $excelConfig['default_preset_id'];
+
         return view('backend/insentif/index', [
             'page_title'            => 'Daftar Peserta Insentif',
             'lists'                 => $lists,
@@ -177,6 +183,9 @@ class InsentifPeserta extends BaseController
             'activeSuratPresetId'   => $activeSuratPresetId,
             'resolvedPresets'       => $resolvedPresets,
             'fkpqRow'               => $fkpqRow,
+            'excelConfig'           => $excelConfig,
+            'excelAvailableColumns' => InsentifExcelConfig::getAvailableColumns(),
+            'activeExcelPresetId'   => $activeExcelPresetId,
         ]);
     }
 
@@ -1152,7 +1161,7 @@ class InsentifPeserta extends BaseController
     }
 
     /**
-     * Export daftar peserta insentif ke Excel (.xls HTML table dengan format teks untuk NIK/Rekening).
+     * Export daftar peserta insentif ke Excel (.xls HTML table dinamis sesuai profil kolom).
      */
     public function exportExcel($idList)
     {
@@ -1165,11 +1174,13 @@ class InsentifPeserta extends BaseController
             return redirect()->to(base_url('backend/insentif'))->with('error', 'Daftar insentif tidak ditemukan.');
         }
 
-        $list           = $exportData['list'];
-        $rows           = $exportData['rows'];
-        $requiredBerkas = $exportData['requiredBerkas'];
+        $presetId = trim((string) ($this->request->getGet('preset') ?? ''));
+        $preset   = InsentifExcelConfig::getPreset($presetId !== '' ? $presetId : null, (int) $idList);
+        $list     = $exportData['list'];
 
-        $filename = 'Peserta_Insentif_' . url_title($list['NamaList'], '_', true) . '_' . date('Ymd_His') . '.xls';
+        $filename = 'Peserta_Insentif_' . url_title($list['NamaList'], '_', true)
+            . '_' . url_title($preset['id'] ?? 'custom', '_', true)
+            . '_' . date('Ymd_His') . '.xls';
 
         if (ob_get_level()) {
             ob_end_clean();
@@ -1180,6 +1191,39 @@ class InsentifPeserta extends BaseController
         header('Cache-Control: max-age=0');
 
         echo "\xEF\xBB\xBF";
+        echo $this->renderExcelHtml($exportData, $preset);
+        exit;
+    }
+
+    /**
+     * Bangun HTML tabel Excel (.xls) secara dinamis berdasarkan preset kolom aktif.
+     */
+    public function renderExcelHtml(array $exportData, array $preset): string
+    {
+        helper(['text_format', 'nilai']);
+
+        $list           = $exportData['list'];
+        $rows           = $exportData['rows'];
+        $requiredBerkas = $exportData['requiredBerkas'] ?? [];
+        $availableCols  = InsentifExcelConfig::getAvailableColumns();
+        $columns        = $preset['columns'] ?? [];
+        $rowHeightPx    = (int) ($preset['row_height_px'] ?? 24);
+        $showHeader     = !isset($preset['show_header_title']) || (bool) $preset['show_header_title'];
+
+        // Hitung total kolom aktual (termasuk ekspansi berkas_matrix)
+        $totalColSpan = 0;
+        foreach ($columns as $col) {
+            if (($col['key'] ?? '') === 'berkas_matrix') {
+                if (!empty($requiredBerkas)) {
+                    $totalColSpan += count($requiredBerkas) + 1;
+                }
+            } else {
+                $totalColSpan++;
+            }
+        }
+        $totalColSpan = max(1, $totalColSpan);
+
+        ob_start();
         ?>
         <html>
         <head>
@@ -1190,63 +1234,77 @@ class InsentifPeserta extends BaseController
                 th { background-color: #1f4e78; color: #ffffff; text-align: center; font-weight: bold; }
                 .text-cell { mso-number-format: "\@"; }
                 .center { text-align: center; }
+                .left { text-align: left; }
+                .ttd-cell { min-width: 145px; width: 145px; vertical-align: middle; text-align: left; }
                 .ready { color: #155724; background-color: #d4edda; font-weight: bold; }
                 .missing { color: #721c24; background-color: #f8d7da; font-weight: bold; }
             </style>
         </head>
         <body>
-            <h3><?= esc($list['NamaList']) ?> (<?= esc(ucfirst($list['Level'])) ?> - Tahun <?= esc($list['TahunAnggaran']) ?>)</h3>
-            <p>Wilayah: <?= esc(!empty($list['Provinsi']) ? toTitleCase($list['Provinsi']) : '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc(toTitleCase($list['Kabupaten'])) : '' ?> | Total Tampil: <?= count($rows) ?> Peserta | Dicetak: <?= date('d-m-Y H:i') ?></p>
+            <?php if ($showHeader): ?>
+                <h3><?= esc($list['NamaList']) ?> (<?= esc(ucfirst($list['Level'])) ?> - Tahun <?= esc($list['TahunAnggaran']) ?>)</h3>
+                <p>Wilayah: <?= esc(!empty($list['Provinsi']) ? toTitleCase($list['Provinsi']) : '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc(toTitleCase($list['Kabupaten'])) : '' ?> | Format: <?= esc($preset['name'] ?? '-') ?> | Total Tampil: <?= count($rows) ?> Peserta | Dicetak: <?= date('d-m-Y H:i') ?></p>
+            <?php endif; ?>
             <table>
                 <thead>
                     <tr>
-                        <th>No</th>
-                        <th>NIK (IdGuru)</th>
-                        <th>Nama Guru</th>
-                        <th>Lembaga TPQ</th>
-                        <th>Kelurahan/Desa</th>
-                        <th>Status Kepegawaian</th>
-                        <th>Peran / Kategori</th>
-                        <th>No. Rek BPR</th>
-                        <th>No. Rek BRK</th>
-                        <?php foreach ($requiredBerkas as $rb): ?>
-                            <th><?= esc($rb['NamaBerkas']) ?></th>
+                        <?php foreach ($columns as $col): ?>
+                            <?php $key = $col['key'] ?? ''; ?>
+                            <?php if ($key === 'berkas_matrix'): ?>
+                                <?php foreach ($requiredBerkas as $rb): ?>
+                                    <th><?= esc($rb['NamaBerkas']) ?></th>
+                                <?php endforeach; ?>
+                                <?php if (!empty($requiredBerkas)): ?>
+                                    <th>Kelengkapan Berkas</th>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <th><?= esc($col['label'] ?? ($availableCols[$key]['default_label'] ?? $key)) ?></th>
+                            <?php endif; ?>
                         <?php endforeach; ?>
-                        <?php if (!empty($requiredBerkas)): ?>
-                            <th>Kelengkapan Berkas</th>
-                        <?php endif; ?>
-                        <th>Catatan</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($rows)): ?>
                         <tr>
-                            <td colspan="<?= 10 + count($requiredBerkas) + (!empty($requiredBerkas) ? 1 : 0) ?>" class="center">Tidak ada data peserta sesuai filter.</td>
+                            <td colspan="<?= $totalColSpan ?>" class="center">Tidak ada data peserta sesuai filter.</td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($rows as $idx => $r): $g = $r['guru']; ?>
-                            <tr>
-                                <td class="center"><?= $idx + 1 ?></td>
-                                <td class="text-cell"><?= esc($r['IdGuru']) ?></td>
-                                <td><?= esc(formatNamaGuru($g['Nama'] ?? '-')) ?></td>
-                                <td><?= esc($r['NamaTpq']) ?></td>
-                                <td><?= esc($r['KelurahanTpq']) ?></td>
-                                <td class="center"><?= esc($r['namaStatus'] ?: '-') ?></td>
-                                <td class="center"><?= esc($r['namaPeran'] ?: '-') ?></td>
-                                <td class="text-cell"><?= esc($g['NoRekBpr'] ?? '-') ?></td>
-                                <td class="text-cell"><?= esc($g['NoRekRiauKepri'] ?? '-') ?></td>
-                                <?php foreach ($requiredBerkas as $rb): ?>
-                                    <?php $st = $r['berkasStatuses'][(int) $rb['IdBerkasMaster']] ?? ['ready' => false]; ?>
-                                    <td class="center <?= $st['ready'] ? 'ready' : 'missing' ?>">
-                                        <?= $st['ready'] ? 'READY' : 'BELUM' ?>
-                                    </td>
+                        <?php foreach ($rows as $idx => $r): $g = $r['guru'] ?? []; ?>
+                            <tr style="height: <?= $rowHeightPx ?>px;">
+                                <?php foreach ($columns as $col): ?>
+                                    <?php
+                                    $key = $col['key'] ?? '';
+                                    if ($key === 'berkas_matrix'):
+                                        foreach ($requiredBerkas as $rb):
+                                            $st = $r['berkasStatuses'][(int) $rb['IdBerkasMaster']] ?? ['ready' => false];
+                                            ?>
+                                            <td class="center <?= $st['ready'] ? 'ready' : 'missing' ?>">
+                                                <?= $st['ready'] ? 'READY' : 'BELUM' ?>
+                                            </td>
+                                            <?php
+                                        endforeach;
+                                        if (!empty($requiredBerkas)):
+                                            ?>
+                                            <td class="center <?= !empty($r['isComplete']) ? 'ready' : 'missing' ?>">
+                                                <?= !empty($r['isComplete']) ? 'LENGKAP' : (($r['readyCount'] ?? 0) . '/' . ($r['totalRequired'] ?? 0)) ?>
+                                            </td>
+                                            <?php
+                                        endif;
+                                        continue;
+                                    endif;
+
+                                    $cellMeta = $availableCols[$key] ?? ['is_text_number' => false, 'align' => 'left'];
+                                    $classes  = [$cellMeta['align'] ?? 'left'];
+                                    if (!empty($cellMeta['is_text_number'])) {
+                                        $classes[] = 'text-cell';
+                                    }
+                                    if ($key === 'tanda_tangan') {
+                                        $classes[] = 'ttd-cell';
+                                    }
+                                    $val = $this->resolveExcelCellValue($key, $idx, $r, $g);
+                                    ?>
+                                    <td class="<?= esc(implode(' ', $classes)) ?>"><?= esc($val) ?></td>
                                 <?php endforeach; ?>
-                                <?php if (!empty($requiredBerkas)): ?>
-                                    <td class="center <?= $r['isComplete'] ? 'ready' : 'missing' ?>">
-                                        <?= $r['isComplete'] ? 'LENGKAP' : ($r['readyCount'] . '/' . $r['totalRequired']) ?>
-                                    </td>
-                                <?php endif; ?>
-                                <td><?= esc($r['Catatan'] ?? '') ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -1255,7 +1313,93 @@ class InsentifPeserta extends BaseController
         </body>
         </html>
         <?php
-        exit;
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Ambil dan format nilai satu sel Excel sesuai key kolom.
+     */
+    private function resolveExcelCellValue(string $key, int $idx, array $r, array $g): string
+    {
+        switch ($key) {
+            case 'no_urut':
+                return (string) ($idx + 1);
+            case 'nama':
+                return formatNamaGuru($g['Nama'] ?? '-');
+            case 'no_rek_bpr':
+                return !empty($g['NoRekBpr']) ? (string) $g['NoRekBpr'] : '-';
+            case 'no_rek_brk':
+                return !empty($g['NoRekRiauKepri']) ? (string) $g['NoRekRiauKepri'] : '-';
+            case 'alamat_lengkap':
+                $parts = [];
+                if (!empty($g['Alamat'])) {
+                    $parts[] = toTitleCase((string) $g['Alamat']);
+                }
+                $rt = trim((string) ($g['Rt'] ?? ''));
+                $rw = trim((string) ($g['Rw'] ?? ''));
+                if ($rt !== '' || $rw !== '') {
+                    $parts[] = 'RT ' . ($rt !== '' ? $rt : '-') . '/RW ' . ($rw !== '' ? $rw : '-');
+                }
+                if (!empty($g['KelurahanDesa'])) {
+                    $parts[] = 'Kel. ' . toTitleCase((string) $g['KelurahanDesa']);
+                }
+                if (!empty($g['Kecamatan'])) {
+                    $parts[] = 'Kec. ' . toTitleCase((string) $g['Kecamatan']);
+                }
+                return !empty($parts) ? implode(', ', $parts) : '-';
+            case 'alamat_saja':
+                return !empty($g['Alamat']) ? toTitleCase((string) $g['Alamat']) : '-';
+            case 'nama_tpq':
+                if (!empty($r['NamaTpq']) && $r['NamaTpq'] !== '-') {
+                    return (string) $r['NamaTpq'];
+                }
+                return !empty($g['TempatTugas']) ? toTitleCase((string) $g['TempatTugas']) : '-';
+            case 'kelurahan_tpq':
+                if (!empty($r['KelurahanTpq']) && $r['KelurahanTpq'] !== '-') {
+                    return (string) $r['KelurahanTpq'];
+                }
+                return !empty($g['KelurahanDesa']) ? toTitleCase((string) $g['KelurahanDesa']) : '-';
+            case 'tmt_mengajar':
+                $tmt = trim((string) ($g['TanggalMulaiTugas'] ?? ''));
+                if ($tmt === '' || $tmt === '0000-00-00') {
+                    return '-';
+                }
+                return function_exists('formatTanggalIndonesia')
+                    ? (string) formatTanggalIndonesia($tmt, 'd-m-Y')
+                    : $tmt;
+            case 'nik':
+                return (string) ($r['IdGuru'] ?? ($g['IdGuru'] ?? '-'));
+            case 'no_hp':
+                return !empty($g['NoHp']) ? (string) $g['NoHp'] : '-';
+            case 'ttl':
+                $tmp = !empty($g['TempatLahir']) ? toTitleCase((string) $g['TempatLahir']) : '';
+                $tgl = trim((string) ($g['TanggalLahir'] ?? ''));
+                $tglFmt = ($tgl !== '' && $tgl !== '0000-00-00' && function_exists('formatTanggalIndonesia'))
+                    ? (string) formatTanggalIndonesia($tgl, 'd-m-Y')
+                    : '';
+                if ($tmp !== '' && $tglFmt !== '') {
+                    return $tmp . ', ' . $tglFmt;
+                }
+                return $tmp !== '' ? $tmp : ($tglFmt !== '' ? $tglFmt : '-');
+            case 'jenis_kelamin':
+                return !empty($g['JenisKelamin']) ? (string) $g['JenisKelamin'] : '-';
+            case 'pendidikan':
+                return !empty($g['PendidikanTerakhir']) ? (string) $g['PendidikanTerakhir'] : '-';
+            case 'npwp':
+                return !empty($g['Npwp']) ? (string) $g['Npwp'] : '-';
+            case 'no_sk':
+                return !empty($g['NoSk']) ? (string) $g['NoSk'] : '-';
+            case 'status_kepegawaian':
+                return !empty($r['namaStatus']) ? (string) $r['namaStatus'] : '-';
+            case 'peran':
+                return !empty($r['namaPeran']) ? (string) $r['namaPeran'] : '-';
+            case 'catatan':
+                return (string) ($r['Catatan'] ?? '');
+            case 'tanda_tangan':
+                return ($idx + 1) . '.';
+            default:
+                return '-';
+        }
     }
 
     /**
@@ -1664,6 +1808,163 @@ class InsentifPeserta extends BaseController
             'success'  => $ok,
             'resolved' => $resolved,
             'message'  => $ok ? 'Profil surat untuk list berhasil diperbarui.' : 'Gagal menyimpan pilihan profil surat.',
+        ]);
+    }
+
+    /**
+     * Simpan atau perbarui profil setting kolom Export Excel.
+     */
+    public function saveExcelPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $payload = $this->request->getJSON(true);
+        if (!is_array($payload) || empty($payload)) {
+            $payload = $this->request->getPost();
+        }
+
+        $name = trim((string) ($payload['name'] ?? ''));
+        if ($name === '') {
+            return $this->jsonError('Nama profil export Excel wajib diisi.');
+        }
+
+        $rawCols = $payload['columns'] ?? [];
+        if (is_string($rawCols)) {
+            $rawCols = json_decode($rawCols, true);
+        }
+        if (!is_array($rawCols) || empty($rawCols)) {
+            return $this->jsonError('Pilih minimal 1 kolom untuk profil export Excel.');
+        }
+
+        $config = InsentifExcelConfig::getConfig();
+        $presetId = InsentifExcelConfig::sanitizeId((string) ($payload['id'] ?? ''));
+        if ($presetId === '') {
+            $presetId = InsentifExcelConfig::sanitizeId($name);
+            if ($presetId === '') {
+                $presetId = 'preset_' . time();
+            }
+            $baseId = $presetId;
+            $n = 2;
+            while (isset($config['presets'][$presetId])) {
+                $presetId = $baseId . '_' . $n;
+                $n++;
+            }
+        }
+
+        $normalized = InsentifExcelConfig::normalizePreset($presetId, [
+            'id'                => $presetId,
+            'name'              => $name,
+            'show_header_title' => !empty($payload['show_header_title']),
+            'row_height_px'     => (int) ($payload['row_height_px'] ?? 28),
+            'columns'           => $rawCols,
+        ]);
+
+        $config['presets'][$presetId] = $normalized;
+        if (!empty($payload['set_as_default'])) {
+            $config['default_preset_id'] = $presetId;
+        }
+
+        $ok = InsentifExcelConfig::saveConfig($config);
+        return $this->response->setJSON([
+            'success' => $ok,
+            'preset'  => $normalized,
+            'config'  => $config,
+            'message' => $ok ? 'Profil export Excel berhasil disimpan.' : 'Gagal menyimpan profil export Excel.',
+        ]);
+    }
+
+    /**
+     * Hapus profil setting Export Excel (minimal 1 profil tersisa).
+     */
+    public function deleteExcelPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $presetId = InsentifExcelConfig::sanitizeId((string) $this->request->getPost('id'));
+        $config   = InsentifExcelConfig::getConfig();
+
+        if ($presetId === '' || !isset($config['presets'][$presetId])) {
+            return $this->jsonError('Profil export Excel tidak ditemukan.', 404);
+        }
+        if (count($config['presets']) <= 1) {
+            return $this->jsonError('Minimal harus tersisa 1 profil export Excel.');
+        }
+
+        unset($config['presets'][$presetId]);
+        if ($config['default_preset_id'] === $presetId) {
+            $config['default_preset_id'] = array_key_first($config['presets']);
+        }
+        foreach ($config['list_presets'] as $lid => $pid) {
+            if ($pid === $presetId) {
+                unset($config['list_presets'][$lid]);
+            }
+        }
+
+        $ok = InsentifExcelConfig::saveConfig($config);
+        return $this->response->setJSON([
+            'success' => $ok,
+            'config'  => $config,
+            'message' => $ok ? 'Profil export Excel berhasil dihapus.' : 'Gagal menghapus profil export Excel.',
+        ]);
+    }
+
+    /**
+     * Tetapkan profil default global Export Excel.
+     */
+    public function setDefaultExcelPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $presetId = InsentifExcelConfig::sanitizeId((string) $this->request->getPost('id'));
+        $config   = InsentifExcelConfig::getConfig();
+
+        if ($presetId === '' || !isset($config['presets'][$presetId])) {
+            return $this->jsonError('Profil export Excel tidak ditemukan.', 404);
+        }
+
+        $config['default_preset_id'] = $presetId;
+        $ok = InsentifExcelConfig::saveConfig($config);
+
+        return $this->response->setJSON([
+            'success' => $ok,
+            'config'  => $config,
+            'message' => $ok ? 'Profil default export Excel berhasil diperbarui.' : 'Gagal memperbarui profil default.',
+        ]);
+    }
+
+    /**
+     * Tetapkan profil Export Excel spesifik untuk satu list insentif.
+     */
+    public function setListExcelPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idList   = (int) $this->request->getPost('id_list');
+        $presetId = InsentifExcelConfig::sanitizeId((string) $this->request->getPost('preset_id'));
+        $config   = InsentifExcelConfig::getConfig();
+
+        if ($idList <= 0 || !$this->listModel->find($idList)) {
+            return $this->jsonError('Daftar insentif tidak ditemukan.', 404);
+        }
+        if ($presetId === '' || !isset($config['presets'][$presetId])) {
+            return $this->jsonError('Profil export Excel tidak ditemukan.', 404);
+        }
+
+        $config['list_presets'][(string) $idList] = $presetId;
+        $ok = InsentifExcelConfig::saveConfig($config);
+
+        return $this->response->setJSON([
+            'success'   => $ok,
+            'preset_id' => $presetId,
+            'message'   => $ok ? 'Format export Excel untuk list berhasil diperbarui.' : 'Gagal menyimpan format export Excel.',
         ]);
     }
 
