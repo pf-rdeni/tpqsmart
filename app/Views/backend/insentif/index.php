@@ -1001,6 +1001,9 @@ $statusBadgeMap = [
     let pesertaDT       = null;
 
     $(document).ready(function() {
+        // Pindahkan semua modal langsung ke <body> agar tidak terperangkap stacking context AdminLTE (.content-wrapper)
+        $('.modal').appendTo('body');
+
         if ($('#tabelIkhtisarList').length) {
             $('#tabelIkhtisarList').DataTable({
                 responsive: true,
@@ -1513,7 +1516,7 @@ $statusBadgeMap = [
             $('#wrapInlineNoRek').hide();
         }
 
-        $('#modalUploadEditBerkas').modal('show');
+        showModalSafe('#modalUploadEditBerkas');
         if (mode === 'edit' && ueExistingFileUrl) {
             const sep = ueExistingFileUrl.includes('?') ? '&' : '?';
             initInlineCropperWithSrc(ueExistingFileUrl + sep + 't=' + Date.now());
@@ -1758,12 +1761,16 @@ $statusBadgeMap = [
 
             const finalizeSuccess = function() {
                 const sep = String(res.berkas_url || '').includes('?') ? '&' : '?';
-                updateMatrixCellAfterChange(ueTargetCell, {
-                    ready: true,
-                    fileUrl: res.berkas_url + sep + 't=' + Date.now(),
-                    berkasId: res.berkas_id || ueEditBerkasId
-                });
                 hideModalSafe('#modalUploadEditBerkas');
+                try {
+                    updateMatrixCellAfterChange(ueTargetCell, {
+                        ready: true,
+                        fileUrl: res.berkas_url + sep + 't=' + Date.now(),
+                        berkasId: res.berkas_id || ueEditBerkasId
+                    });
+                } catch (err) {
+                    console.error('[updateMatrixCellAfterChange]', err);
+                }
                 if (typeof toastr !== 'undefined') {
                     toastr.success(res.message || 'Berkas berhasil disimpan.');
                 }
@@ -1950,14 +1957,25 @@ $statusBadgeMap = [
     });
 
     // ===== Helper modal aman: cegah backdrop hitam menggantung =====
-    function cleanupStrayBackdrop() {
-        const anyActive = $('.modal').filter(function() {
-            const inst = $(this).data('bs.modal');
-            return $(this).hasClass('show') || (inst && (inst._isShown || inst._isTransitioning));
+    function cleanupStrayBackdrop(forceIfNoVisible) {
+        const anyVisible = $('.modal').filter(function() {
+            const $el = $(this);
+            if ($el.data('force-closing')) return false;
+            return $el.hasClass('show') && $el.is(':visible');
         }).length > 0;
-        if (!anyActive) {
-            $('.modal-backdrop').remove();
-            $('body').removeClass('modal-open').css({ 'padding-right': '', 'overflow': '' });
+
+        if (!anyVisible) {
+            const anyTransitioningOpen = !forceIfNoVisible && $('.modal').filter(function() {
+                const $el = $(this);
+                if ($el.data('force-closing')) return false;
+                const inst = $el.data('bs.modal');
+                return !!(inst && inst._isShown && inst._isTransitioning);
+            }).length > 0;
+
+            if (!anyTransitioningOpen) {
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open').css({ 'padding-right': '', 'overflow': '' });
+            }
         }
     }
     function isModalBusy($m) {
@@ -1966,21 +1984,43 @@ $statusBadgeMap = [
     }
     function showModalSafe(sel) {
         const $m = $(sel);
-        if ($m.hasClass('show') || isModalBusy($m)) return;
-        cleanupStrayBackdrop();
+        $m.data('force-closing', false);
+        const inst = $m.data('bs.modal');
+        if (inst && inst._isTransitioning && !$m.hasClass('show')) {
+            inst._isTransitioning = false;
+            inst._isShown = false;
+        }
+        if ($m.hasClass('show') && $m.is(':visible')) return;
+        cleanupStrayBackdrop(true);
         $m.modal('show');
     }
     function hideModalSafe(sel) {
         const $m = $(sel);
-        const doHide = function() { $m.modal('hide'); setTimeout(cleanupStrayBackdrop, 500); };
-        if (isModalBusy($m)) {
-            $m.one('shown.bs.modal hidden.bs.modal', function() { setTimeout(doHide, 30); });
-        } else {
-            doHide();
+        $m.data('force-closing', true);
+        const inst = $m.data('bs.modal');
+        if (inst && inst._isTransitioning) {
+            // Jangan biarkan flag transisi Bootstrap 4 yang macet menahan modal('hide')
+            inst._isTransitioning = false;
         }
+        $m.modal('hide');
+
+        // Fallback terjamin: jika setelah 380ms modal / backdrop masih nyangkut, paksa bersih
+        setTimeout(function() {
+            if ($m.data('force-closing')) {
+                const curInst = $m.data('bs.modal');
+                if (curInst) {
+                    curInst._isShown = false;
+                    curInst._isTransitioning = false;
+                }
+                $m.removeClass('show').css('display', 'none').attr('aria-hidden', 'true');
+                $m.data('force-closing', false);
+                cleanupStrayBackdrop(true);
+            }
+        }, 380);
     }
     $(document).on('hidden.bs.modal', '.modal', function() {
-        setTimeout(cleanupStrayBackdrop, 120);
+        $(this).data('force-closing', false);
+        setTimeout(function() { cleanupStrayBackdrop(false); }, 100);
     });
 
     $('#btnSaveRekening').on('click', function() {
