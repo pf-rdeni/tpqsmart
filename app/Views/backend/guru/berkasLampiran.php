@@ -17,10 +17,31 @@
         </div>
         <!-- /.card-header -->
         <div class="card-body">
-            <?php if (in_groups('Admin')): ?>
-                <div class="row mb-3">
-                    <div class="col-md-4">
-                        <label for="filterTpq" class="form-label">Filter TPQ</label>
+            <?php
+            $cntGuruAll = count($guruWithBerkas ?? []);
+            $cntGuruAktif = 0;
+            $cntGuruNonAktif = 0;
+            foreach (($guruWithBerkas ?? []) as $_it) {
+                $_stRaw = strtolower(trim((string) ($_it['guru']['Status'] ?? '0')));
+                if ($_stRaw === '1' || $_stRaw === 'aktif') {
+                    $cntGuruAktif++;
+                } else {
+                    $cntGuruNonAktif++;
+                }
+            }
+            ?>
+            <div class="row mb-3 align-items-end">
+                <div class="col-md-3 mb-2 mb-md-0">
+                    <label for="filterStatusGuru" class="form-label mb-1 small font-weight-bold">Filter Status Guru</label>
+                    <select id="filterStatusGuru" class="form-control form-control-sm">
+                        <option value="1" selected>Aktif (<?= $cntGuruAktif ?>)</option>
+                        <option value="0">Tidak Aktif (<?= $cntGuruNonAktif ?>)</option>
+                        <option value="">Semua Status (<?= $cntGuruAll ?>)</option>
+                    </select>
+                </div>
+                <?php if (in_groups('Admin')): ?>
+                    <div class="col-md-5">
+                        <label for="filterTpq" class="form-label mb-1 small font-weight-bold">Filter TPQ</label>
                         <select id="filterTpq" class="form-control form-control-sm" multiple="multiple">
                             <?php if (!empty($tpq)) : foreach ($tpq as $dataTpq): ?>
                                     <option value="<?= esc($dataTpq['IdTpq']) ?>">
@@ -30,8 +51,8 @@
                             endif; ?>
                         </select>
                     </div>
-                </div>
-            <?php endif; ?>
+                <?php endif; ?>
+            </div>
             <table id="tabelBerkasLampiran" class="table table-bordered table-striped">
                 <thead>
                     <tr>
@@ -53,10 +74,16 @@
                         $namaTpq = $item['namaTpq'];
                         $jsIdGuru = esc(json_encode((string)$guru['IdGuru'], JSON_HEX_APOS | JSON_HEX_QUOT), 'attr');
                         $jsNamaGuru = esc(json_encode((string)$guru['Nama'], JSON_HEX_APOS | JSON_HEX_QUOT), 'attr');
+                        $statusGuruRaw = strtolower(trim((string) ($guru['Status'] ?? '0')));
+                        $isGuruAktif = ($statusGuruRaw === '1' || $statusGuruRaw === 'aktif');
                     ?>
-                        <tr data-idtpq="<?= esc($guru['IdTpq'] ?? '') ?>" data-idguru="<?= esc($guru['IdGuru']) ?>">
+                        <tr data-idtpq="<?= esc($guru['IdTpq'] ?? '') ?>" data-idguru="<?= esc($guru['IdGuru']) ?>" data-status-guru="<?= $isGuruAktif ? '1' : '0' ?>">
                             <td>
-                                <?= esc($guru['IdGuru']) ?><br>
+                                <?= esc($guru['IdGuru']) ?>
+                                <?php if (!$isGuruAktif): ?>
+                                    <span class="badge badge-secondary ml-1">Tidak Aktif</span>
+                                <?php endif; ?>
+                                <br>
                                 <strong><?= formatNamaGuru($guru['Nama']) ?></strong><br>
                                 <small style="color: #666;">
                                     BPR:
@@ -1172,15 +1199,53 @@
 
     // Inisialisasi DataTable
     document.addEventListener('DOMContentLoaded', function() {
+        const filterStatusGuru = $('#filterStatusGuru');
+        let selectedStatusGuru = filterStatusGuru.length ? String(filterStatusGuru.val() ?? '1') : '1';
+        let selectedTpqArray = [];
+
+        $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+            if (!settings || !settings.nTable || settings.nTable.id !== 'tabelBerkasLampiran') {
+                return true;
+            }
+            const rowObj = settings.aoData && settings.aoData[dataIndex] ? settings.aoData[dataIndex] : null;
+            const row = rowObj ? rowObj.nTr : null;
+            if (!row) {
+                return true;
+            }
+            const $row = $(row);
+            if (selectedStatusGuru !== '') {
+                const rowStatus = String($row.attr('data-status-guru') || '0');
+                if (rowStatus !== selectedStatusGuru) {
+                    return false;
+                }
+            }
+            if (selectedTpqArray.length > 0) {
+                const rowIdTpq = String($row.attr('data-idtpq') || '');
+                if (selectedTpqArray.indexOf(rowIdTpq) === -1) {
+                    return false;
+                }
+            }
+            return true;
+        });
+
         const table = initializeDataTableScrollX("#tabelBerkasLampiran", [], {
             "pageLength": 25,
             "lengthChange": true
         });
 
+        // Terapkan filter default (Guru Aktif) segera setelah DataTable siap
+        if (table) {
+            table.draw();
+        }
+
+        filterStatusGuru.on('change', function() {
+            selectedStatusGuru = String($(this).val() ?? '');
+            if (table) table.draw();
+        });
+
         <?php if (in_groups('Admin')): ?>
             // Filter TPQ untuk Admin dengan Select2 Multiple
             const filterTpq = $('#filterTpq');
-            let customFilterFunction = null;
             const filterStorageKey = 'berkasLampiran_filter_tpq';
 
             // Inisialisasi Select2 untuk filter TPQ (multiple select)
@@ -1196,7 +1261,6 @@
             // Fungsi untuk menyimpan filter TPQ ke localStorage
             function saveFilterTpq() {
                 const selectedTpq = filterTpq.val() || [];
-                // Simpan sebagai JSON array
                 localStorage.setItem(filterStorageKey, JSON.stringify(selectedTpq));
             }
 
@@ -1207,19 +1271,15 @@
                     if (savedTpqStr !== null && savedTpqStr !== '') {
                         let savedTpq = [];
                         try {
-                            // Coba parse sebagai JSON array
                             savedTpq = JSON.parse(savedTpqStr);
                             if (!Array.isArray(savedTpq)) {
-                                // Jika bukan array, coba sebagai single value (backward compatibility)
                                 savedTpq = savedTpqStr ? [savedTpqStr] : [];
                             }
                         } catch (e) {
-                            // Jika parse gagal, anggap sebagai single value (backward compatibility)
                             savedTpq = savedTpqStr ? [savedTpqStr] : [];
                         }
 
                         if (savedTpq.length > 0) {
-                            // Validasi bahwa semua option ada
                             const validValues = [];
                             savedTpq.forEach(function(value) {
                                 const optionExists = filterTpq.find('option[value="' + value + '"]').length > 0;
@@ -1230,7 +1290,6 @@
 
                             if (validValues.length > 0) {
                                 filterTpq.val(validValues).trigger('change.select2');
-                                // Trigger change event untuk menerapkan filter setelah Select2 siap
                                 setTimeout(function() {
                                     filterTpq.trigger('change');
                                 }, 100);
@@ -1249,51 +1308,9 @@
 
             filterTpq.on('change', function() {
                 const selectedTpq = $(this).val() || [];
-
-                // Simpan filter ke localStorage
+                selectedTpqArray = Array.isArray(selectedTpq) ? selectedTpq : (selectedTpq ? [selectedTpq] : []);
                 saveFilterTpq();
-
-                // Hapus custom filter function yang lama jika ada
-                if (customFilterFunction !== null) {
-                    const searchFunctions = $.fn.dataTable.ext.search;
-                    for (let i = searchFunctions.length - 1; i >= 0; i--) {
-                        if (searchFunctions[i] === customFilterFunction) {
-                            searchFunctions.splice(i, 1);
-                            break;
-                        }
-                    }
-                    customFilterFunction = null;
-                }
-
-                // Jika ada filter yang dipilih
-                if (selectedTpq.length > 0) {
-                    // Pastikan selectedTpq adalah array
-                    const selectedTpqArray = Array.isArray(selectedTpq) ? selectedTpq : [selectedTpq];
-
-                    customFilterFunction = function(settings, data, dataIndex) {
-                        if (!settings || !settings.nTable || settings.nTable.id !== 'tabelBerkasLampiran') {
-                            return true;
-                        }
-
-                        try {
-                            const row = table.row(dataIndex).node();
-                            if (!row) {
-                                return true;
-                            }
-
-                            const rowIdTpq = $(row).attr('data-idtpq') || '';
-                            // Cek apakah rowIdTpq ada dalam array selectedTpqArray
-                            return selectedTpqArray.indexOf(rowIdTpq) !== -1;
-                        } catch (e) {
-                            console.error('Error in custom filter:', e);
-                            return true;
-                        }
-                    };
-
-                    $.fn.dataTable.ext.search.push(customFilterFunction);
-                }
-
-                table.draw();
+                if (table) table.draw();
             });
         <?php endif; ?>
 
