@@ -1761,8 +1761,13 @@
                         <button type="button" class="btn btn-outline-warning text-dark px-3 py-2 font-weight-bold btn-submit-wizard shadow-sm" id="btnSaveDraft" data-status="Draft" title="Simpan sebagai Draft (menampilkan watermark DRAFT)" style="border-radius: 6px;">
                             <i class="fas fa-file-signature mr-1"></i> Simpan Draft
                         </button>
-                        <button type="button" class="btn btn-success <?= !empty($isEdit) ? '' : 'btn-lg' ?> px-4 py-2 font-weight-bold btn-submit-wizard shadow-sm" id="btnSubmitFinal" data-status="Final" title="Simpan Perubahan Surat" style="border-radius: 6px; min-width: 180px;">
-                            <?= !empty($isEdit) ? '<i class="fas fa-save mr-1"></i> Simpan Perubahan (Final)' : '<i class="fas fa-paper-plane mr-2"></i> Finalisasi & Simpan Surat' ?>
+                        <?php if (!empty($isEdit)): ?>
+                            <button type="button" class="btn btn-outline-success px-4 py-2 font-weight-bold btn-submit-wizard shadow-sm" id="btnSaveKeepStatus" title="Simpan perubahan tanpa mengubah status surat saat ini" style="border-radius: 6px;">
+                                <i class="fas fa-save mr-1"></i> Simpan
+                            </button>
+                        <?php endif; ?>
+                        <button type="button" class="btn btn-success <?= !empty($isEdit) ? '' : 'btn-lg' ?> px-4 py-2 font-weight-bold btn-submit-wizard shadow-sm" id="btnSubmitFinal" data-status="Final" title="Simpan Perubahan Surat (Final/Release)" style="border-radius: 6px; min-width: 180px;">
+                            <?= !empty($isEdit) ? '<i class="fas fa-paper-plane mr-1"></i> Simpan Perubahan (Final)' : '<i class="fas fa-paper-plane mr-2"></i> Finalisasi & Simpan Surat' ?>
                         </button>
                     </div>
                 </div>

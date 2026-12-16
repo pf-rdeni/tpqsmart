@@ -730,9 +730,6 @@ class SuratKeluar extends BaseController
                     $urutan
                 );
             }
-
-            // Hapus penerima lama lalu re-insert
-            $this->penerimaModel->where('IdSurat', $idSurat)->delete();
         } else {
             // Jika surat baru dan status Final, sinkronkan counter di tbl_surat_nomor
             if ($status === 'Final') {
@@ -747,7 +744,7 @@ class SuratKeluar extends BaseController
             }
         }
 
-        // Simpan Penerima (Penerima Tunggal atau Penerima Massal)
+        // Simpan / Sinkronkan Penerima tanpa menghapus AccessToken yang sudah terkirim
         $normalizeTipePenerima = static function (?string $raw): string {
             $t = trim((string)$raw);
             if ($t === 'Master' || $t === 'TujuanMaster') return 'TujuanMaster';
@@ -755,31 +752,115 @@ class SuratKeluar extends BaseController
             if (in_array($t, ['Guru', 'Santri', 'Manual'], true)) return $t;
             return 'Manual';
         };
+
+        $desiredRecipients = [];
         if (!empty($penerimaList) && is_array($penerimaList)) {
             foreach ($penerimaList as $p) {
-                $this->penerimaModel->insert([
-                    'IdSurat'         => $idSurat,
+                $desiredRecipients[] = [
                     'TipePenerima'    => $normalizeTipePenerima($p['tipe'] ?? 'Manual'),
                     'IdReferensi'     => $p['id_ref'] ?? null,
                     'NamaPenerima'    => formatNamaGelar($p['nama'] ?? ''),
                     'JabatanPenerima' => $p['jabatan'] ?? '',
-                    'StatusKirim'     => 'Belum',
-                    'AccessToken'     => bin2hex(random_bytes(16)),
-                ]);
+                ];
             }
-        } else {
-            // Jika penerima tunggal dari input text
-            if (!empty($suratData['TujuanNama'])) {
-                $idTujuanMasterVal = !empty($suratData['IdTujuanMaster']) ? (int)$suratData['IdTujuanMaster'] : null;
-                $this->penerimaModel->insert([
+        } elseif (!empty($suratData['TujuanNama'])) {
+            $idTujuanMasterVal = !empty($suratData['IdTujuanMaster']) ? (int)$suratData['IdTujuanMaster'] : null;
+            $desiredRecipients[] = [
+                'TipePenerima'    => $idTujuanMasterVal ? 'TujuanMaster' : 'Manual',
+                'IdReferensi'     => $idTujuanMasterVal,
+                'NamaPenerima'    => formatNamaGelar($suratData['TujuanNama']),
+                'JabatanPenerima' => $suratData['TujuanJabatan'],
+            ];
+        }
+
+        $oldRows = !empty($idSuratEdit)
+            ? $this->penerimaModel->where('IdSurat', $idSurat)->findAll()
+            : [];
+
+        $oldByRefKey  = [];
+        $oldByNameKey = [];
+        foreach ($oldRows as $old) {
+            $oldId = (int) ($old['Id'] ?? 0);
+            if ($oldId <= 0) continue;
+            $oldTipe = $normalizeTipePenerima($old['TipePenerima'] ?? 'Manual');
+            $oldRef  = trim((string) ($old['IdReferensi'] ?? ''));
+            if ($oldRef !== '') {
+                $oldByRefKey[$oldTipe . '|' . $oldRef][] = $old;
+            }
+            $oldNameKey = strtolower(trim((string) ($old['NamaPenerima'] ?? '')));
+            if ($oldNameKey !== '') {
+                $oldByNameKey[$oldNameKey][] = $old;
+            }
+        }
+
+        $keptIds = [];
+        foreach ($desiredRecipients as $des) {
+            $matched = null;
+            $desRef  = trim((string) ($des['IdReferensi'] ?? ''));
+            if ($desRef !== '') {
+                $rk = $des['TipePenerima'] . '|' . $desRef;
+                if (!empty($oldByRefKey[$rk])) {
+                    foreach ($oldByRefKey[$rk] as $cand) {
+                        $cid = (int) $cand['Id'];
+                        if (!in_array($cid, $keptIds, true)) {
+                            $matched = $cand;
+                            break;
+                        }
+                    }
+                }
+            }
+            if ($matched === null) {
+                $nk = strtolower(trim((string) ($des['NamaPenerima'] ?? '')));
+                if ($nk !== '' && !empty($oldByNameKey[$nk])) {
+                    foreach ($oldByNameKey[$nk] as $cand) {
+                        $cid = (int) $cand['Id'];
+                        if (!in_array($cid, $keptIds, true)) {
+                            $matched = $cand;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ($matched !== null) {
+                $matchedId = (int) $matched['Id'];
+                $keptIds[] = $matchedId;
+                $upd = [
+                    'TipePenerima'    => $des['TipePenerima'],
+                    'IdReferensi'     => $des['IdReferensi'],
+                    'NamaPenerima'    => $des['NamaPenerima'],
+                    'JabatanPenerima' => $des['JabatanPenerima'],
+                ];
+                if (empty($matched['AccessToken'])) {
+                    $upd['AccessToken'] = bin2hex(random_bytes(16));
+                }
+                $this->penerimaModel->update($matchedId, $upd);
+            } else {
+                $newPenerimaId = $this->penerimaModel->insert([
                     'IdSurat'         => $idSurat,
-                    'TipePenerima'    => $idTujuanMasterVal ? 'TujuanMaster' : 'Manual',
-                    'IdReferensi'     => $idTujuanMasterVal,
-                    'NamaPenerima'    => formatNamaGelar($suratData['TujuanNama']),
-                    'JabatanPenerima' => $suratData['TujuanJabatan'],
+                    'TipePenerima'    => $des['TipePenerima'],
+                    'IdReferensi'     => $des['IdReferensi'],
+                    'NamaPenerima'    => $des['NamaPenerima'],
+                    'JabatanPenerima' => $des['JabatanPenerima'],
                     'StatusKirim'     => 'Belum',
                     'AccessToken'     => bin2hex(random_bytes(16)),
                 ]);
+                if ($newPenerimaId) {
+                    $keptIds[] = (int) $newPenerimaId;
+                }
+            }
+        }
+
+        if (!empty($oldRows)) {
+            $toDeleteIds = [];
+            foreach ($oldRows as $old) {
+                $oid = (int) ($old['Id'] ?? 0);
+                if ($oid > 0 && !in_array($oid, $keptIds, true)) {
+                    $toDeleteIds[] = $oid;
+                }
+            }
+            if (!empty($toDeleteIds)) {
+                $this->penerimaModel->whereIn('Id', $toDeleteIds)->delete();
             }
         }
 
