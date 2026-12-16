@@ -1,0 +1,1623 @@
+<?= $this->extend('backend/template/template'); ?>
+<?= $this->section('content'); ?>
+<?php
+$activeListId = $activeList ? (int) $activeList['id'] : 0;
+$totalLists   = count($lists ?? []);
+$nonArchivedLists = array_values(array_filter($lists ?? [], static fn($l) => ($l['Status'] ?? '') !== 'arsip'));
+$levelBadgeMap = [
+    'kabupaten' => ['label' => 'Kab',  'class' => 'badge-primary'],
+    'provinsi'  => ['label' => 'Prov', 'class' => 'badge-purple bg-indigo'],
+    'lainnya'   => ['label' => 'List', 'class' => 'badge-secondary'],
+];
+$statusBadgeMap = [
+    'aktif' => 'badge-success',
+    'draft' => 'badge-warning',
+    'arsip' => 'badge-secondary',
+];
+?>
+<style>
+    .insentif-list-tabs .nav-link {
+        font-weight: 500;
+        padding: 0.55rem 0.85rem;
+        white-space: nowrap;
+    }
+    .insentif-list-tabs .nav-link.active {
+        font-weight: 700;
+        border-top: 3px solid #007bff;
+    }
+    .filter-pill-btn {
+        border-radius: 20px;
+        padding: 3px 11px;
+        font-size: 12px;
+        margin-right: 4px;
+        margin-bottom: 4px;
+        transition: all 0.15s ease;
+    }
+    .filter-pill-btn.active {
+        box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.35);
+        font-weight: 700;
+    }
+    .bulk-action-bar {
+        display: none;
+        background: #fff8e1;
+        border: 1px solid #ffe082;
+        border-radius: 6px;
+        padding: 8px 12px;
+    }
+    .berkas-matrix-cell {
+        min-width: 68px;
+        text-align: center;
+        vertical-align: middle !important;
+    }
+</style>
+
+<div class="col-12">
+    <div class="card card-outline card-primary">
+        <div class="card-header">
+            <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
+                <div>
+                    <h3 class="card-title mb-0">
+                        <i class="fas fa-hand-holding-usd text-primary mr-1"></i>
+                        Manajemen Daftar Peserta Insentif (Admin)
+                    </h3>
+                </div>
+                <div class="d-flex flex-wrap" style="gap: 6px;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnOpenNewList">
+                        <i class="fas fa-plus"></i> Buat List Baru
+                    </button>
+                    <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#modalKelolaKategori">
+                        <i class="fas fa-tags"></i> Kelola Kategori
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-toggle="modal" data-target="#modalMasterBerkas">
+                        <i class="fas fa-file-alt"></i> Master Berkas
+                    </button>
+                    <a href="<?= base_url('backend/guru/showBerkasLampiran') ?>" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-folder-open"></i> Berkas Lampiran Guru
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bar Tab Daftar Insentif Dinamis -->
+        <div class="card-header bg-light pb-0 pt-2 border-bottom">
+            <ul class="nav nav-tabs insentif-list-tabs flex-nowrap overflow-auto" role="tablist">
+                <li class="nav-item">
+                    <a class="nav-link <?= $isOverview ? 'active' : '' ?>" href="<?= base_url('backend/insentif?list=overview') ?>">
+                        <i class="fas fa-th-list mr-1"></i> Ikhtisar Semua List
+                        <span class="badge badge-dark ml-1"><?= $totalLists ?></span>
+                    </a>
+                </li>
+                <?php foreach ($nonArchivedLists as $l): ?>
+                    <?php
+                    $lid = (int) $l['id'];
+                    $lvl = $levelBadgeMap[$l['Level']] ?? $levelBadgeMap['lainnya'];
+                    $cnt = $listSummaryMap[$lid]['totalPeserta'] ?? 0;
+                    ?>
+                    <li class="nav-item">
+                        <a class="nav-link <?= (!$isOverview && $activeListId === $lid) ? 'active' : '' ?>"
+                           href="<?= base_url('backend/insentif?list=' . $lid) ?>">
+                            <span class="badge <?= $lvl['class'] ?> mr-1"><?= $lvl['label'] ?></span>
+                            <?= esc($l['NamaList']) ?>
+                            <span class="badge badge-pill badge-secondary ml-1"><?= $cnt ?></span>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+
+        <div class="card-body">
+            <?php if ($isOverview): ?>
+                <!-- ==================== TAB IKHTISAR SEMUA LIST ==================== -->
+                <div class="row mb-3">
+                    <div class="col-md-3 col-sm-6">
+                        <div class="info-box bg-light">
+                            <span class="info-box-icon bg-primary"><i class="fas fa-layer-group"></i></span>
+                            <div class="info-box-content">
+                                <span class="info-box-text">Total Daftar Insentif</span>
+                                <span class="info-box-number"><?= $totalLists ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="info-box bg-light">
+                            <span class="info-box-icon bg-success"><i class="fas fa-users"></i></span>
+                            <div class="info-box-content">
+                                <span class="info-box-text">Total Peserta Terdaftar</span>
+                                <span class="info-box-number"><?= array_sum(array_column($listSummaryMap, 'totalPeserta')) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="info-box bg-light">
+                            <span class="info-box-icon bg-info"><i class="fas fa-check-double"></i></span>
+                            <div class="info-box-content">
+                                <span class="info-box-text">Peserta Berkas Lengkap</span>
+                                <span class="info-box-number"><?= array_sum(array_column($listSummaryMap, 'completeCount')) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="info-box bg-light">
+                            <span class="info-box-icon bg-warning"><i class="fas fa-exclamation-triangle"></i></span>
+                            <div class="info-box-content">
+                                <span class="info-box-text">Berkas Belum Lengkap</span>
+                                <span class="info-box-number"><?= array_sum(array_column($listSummaryMap, 'incompleteCount')) ?></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table id="tabelIkhtisarList" class="table table-bordered table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th width="40" class="text-center">No</th>
+                                <th>Nama Daftar Insentif</th>
+                                <th>Level</th>
+                                <th>Wilayah</th>
+                                <th class="text-center">Tahun</th>
+                                <th class="text-center">Peserta</th>
+                                <th>Progres Kelengkapan Berkas</th>
+                                <th class="text-center">Status</th>
+                                <th width="190" class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($lists as $idx => $l): ?>
+                                <?php
+                                $lid = (int) $l['id'];
+                                $sm  = $listSummaryMap[$lid] ?? ['totalPeserta' => 0, 'completeCount' => 0, 'incompleteCount' => 0, 'requiredCount' => 0];
+                                $tot = $sm['totalPeserta'];
+                                $cmp = $sm['completeCount'];
+                                $pct = $tot > 0 ? round(($cmp / $tot) * 100) : 0;
+                                $lvlBadge = $levelBadgeMap[$l['Level']] ?? $levelBadgeMap['lainnya'];
+                                $stBadge  = $statusBadgeMap[$l['Status']] ?? 'badge-secondary';
+                                ?>
+                                <tr>
+                                    <td class="text-center"><?= $idx + 1 ?></td>
+                                    <td>
+                                        <a href="<?= base_url('backend/insentif?list=' . $lid) ?>" class="font-weight-bold">
+                                            <?= esc($l['NamaList']) ?>
+                                        </a>
+                                        <?php if (!empty($l['Keterangan'])): ?>
+                                            <br><small class="text-muted"><?= esc($l['Keterangan']) ?></small>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <span class="badge <?= $lvlBadge['class'] ?>"><?= esc(ucfirst($l['Level'])) ?></span>
+                                    </td>
+                                    <td>
+                                        <?= esc($l['Provinsi'] ?: '-') ?>
+                                        <?= !empty($l['Kabupaten']) ? '<br><small class="text-muted">' . esc($l['Kabupaten']) . '</small>' : '' ?>
+                                    </td>
+                                    <td class="text-center"><?= esc($l['TahunAnggaran']) ?></td>
+                                    <td class="text-center">
+                                        <span class="badge badge-info badge-pill"><?= $tot ?> Guru</span>
+                                    </td>
+                                    <td>
+                                        <?php if (empty($l['CekBerkas']) || $sm['requiredCount'] === 0): ?>
+                                            <span class="text-muted small"><i class="fas fa-minus-circle"></i> Cek berkas nonaktif / belum diset</span>
+                                        <?php else: ?>
+                                            <div class="d-flex justify-content-between small mb-1">
+                                                <span><?= $cmp ?> / <?= $tot ?> Ready</span>
+                                                <strong><?= $pct ?>%</strong>
+                                            </div>
+                                            <div class="progress progress-xs">
+                                                <div class="progress-bar <?= $pct >= 100 ? 'bg-success' : ($pct >= 50 ? 'bg-info' : 'bg-warning') ?>"
+                                                     style="width: <?= $pct ?>%"></div>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge <?= $stBadge ?>"><?= esc(ucfirst($l['Status'])) ?></span>
+                                    </td>
+                                    <td class="text-center">
+                                        <a href="<?= base_url('backend/insentif?list=' . $lid) ?>" class="btn btn-xs btn-primary" title="Buka List">
+                                            <i class="fas fa-folder-open"></i> Buka
+                                        </a>
+                                        <button type="button" class="btn btn-xs btn-warning btn-edit-list"
+                                                data-list="<?= esc(json_encode($l), 'attr') ?>" title="Edit List">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-xs btn-info btn-duplicate-list"
+                                                data-id="<?= $lid ?>"
+                                                data-nama="<?= esc($l['NamaList']) ?>"
+                                                data-tahun="<?= esc($l['TahunAnggaran']) ?>" title="Duplikasi List">
+                                            <i class="fas fa-copy"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-xs btn-danger btn-delete-list"
+                                                data-id="<?= $lid ?>"
+                                                data-nama="<?= esc($l['NamaList']) ?>" title="Hapus List">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+            <?php elseif ($activeList !== null): ?>
+                <!-- ==================== HALAMAN DETAIL LIST AKTIF ==================== -->
+                <?php
+                $lvlBadge = $levelBadgeMap[$activeList['Level']] ?? $levelBadgeMap['lainnya'];
+                $stBadge  = $statusBadgeMap[$activeList['Status']] ?? 'badge-secondary';
+                ?>
+                <div class="callout callout-info py-2 px-3 mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
+                        <div>
+                            <h5 class="mb-1">
+                                <span class="badge <?= $lvlBadge['class'] ?> mr-1"><?= esc(strtoupper($activeList['Level'])) ?></span>
+                                <strong><?= esc($activeList['NamaList']) ?></strong>
+                                <span class="badge <?= $stBadge ?> ml-1"><?= esc(ucfirst($activeList['Status'])) ?></span>
+                            </h5>
+                            <div class="small text-muted">
+                                <i class="fas fa-map-marker-alt mr-1"></i>
+                                <?= esc($activeList['Provinsi'] ?: 'Semua Provinsi') ?>
+                                <?= !empty($activeList['Kabupaten']) ? ' &bull; ' . esc($activeList['Kabupaten']) : '' ?>
+                                &nbsp;|&nbsp;
+                                <i class="fas fa-calendar-alt mr-1"></i> Tahun <?= esc($activeList['TahunAnggaran']) ?>
+                                <?php if (!empty($activeList['Keterangan'])): ?>
+                                    &nbsp;|&nbsp; <?= esc($activeList['Keterangan']) ?>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap" style="gap: 5px;">
+                            <button type="button" class="btn btn-success btn-sm" id="btnOpenTambahGuru">
+                                <i class="fas fa-user-plus"></i> Pilih / Tambah Guru
+                            </button>
+                            <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalPrintBulkList">
+                                <i class="fas fa-print"></i> Print Bulk PDF / ZIP
+                            </button>
+                            <a href="<?= base_url('backend/insentif/export-excel/' . $activeListId) ?>"
+                               class="btn btn-outline-success btn-sm btn-export-filtered"
+                               data-base-url="<?= base_url('backend/insentif/export-excel/' . $activeListId) ?>">
+                                <i class="fas fa-file-excel"></i> Excel
+                            </a>
+                            <a href="<?= base_url('backend/insentif/export-pdf/' . $activeListId) ?>"
+                               target="_blank"
+                               class="btn btn-outline-danger btn-sm btn-export-filtered"
+                               data-base-url="<?= base_url('backend/insentif/export-pdf/' . $activeListId) ?>">
+                                <i class="fas fa-file-pdf"></i> PDF Rekap
+                            </a>
+                            <button type="button" class="btn btn-outline-info btn-sm btn-duplicate-list"
+                                    data-id="<?= $activeListId ?>"
+                                    data-nama="<?= esc($activeList['NamaList']) ?>"
+                                    data-tahun="<?= esc($activeList['TahunAnggaran']) ?>">
+                                <i class="fas fa-copy"></i> Duplikasi
+                            </button>
+                            <button type="button" class="btn btn-outline-warning btn-sm btn-edit-list"
+                                    data-list="<?= esc(json_encode($activeList), 'attr') ?>">
+                                <i class="fas fa-edit"></i> Edit List
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-Tab Navigasi List -->
+                <ul class="nav nav-pills mb-3" id="listSubTabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link <?= $activeTab === 'peserta' ? 'active' : '' ?>"
+                           data-toggle="pill" href="#tabPeserta" role="tab">
+                            <i class="fas fa-users mr-1"></i> Peserta &amp; Matriks Berkas
+                            <span class="badge badge-light ml-1"><?= $pesertaSummary['totalPeserta'] ?></span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <?= $activeTab === 'berkas' ? 'active' : '' ?>"
+                           data-toggle="pill" href="#tabSettingBerkas" role="tab">
+                            <i class="fas fa-check-square mr-1"></i> Setting Berkas Wajib
+                            <span class="badge badge-light ml-1"><?= count($requiredBerkasIds) ?></span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <?= $activeTab === 'rekap' ? 'active' : '' ?>"
+                           data-toggle="pill" href="#tabRekap" role="tab">
+                            <i class="fas fa-chart-bar mr-1"></i> Rekap &amp; Statistik
+                        </a>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- ========== SUB-TAB 1: PESERTA & MATRIKS BERKAS ========== -->
+                    <div class="tab-pane fade <?= $activeTab === 'peserta' ? 'show active' : '' ?>" id="tabPeserta" role="tabpanel">
+                        <!-- Bar Filter Pills Kategori & Wilayah -->
+                        <div class="border rounded p-2 mb-3 bg-light">
+                            <div class="row align-items-center mb-2">
+                                <div class="col-md-12 mb-1">
+                                    <span class="small font-weight-bold text-muted mr-2">Status Kepegawaian:</span>
+                                    <button type="button" class="btn btn-xs btn-outline-dark filter-pill-btn filter-status-pill active" data-val="">
+                                        Semua <span class="badge badge-dark ml-1" id="cntStatusAll"><?= $pesertaSummary['totalPeserta'] ?></span>
+                                    </button>
+                                    <?php foreach ($kategoriStatusActive as $ks): ?>
+                                        <?php $sid = (int) $ks['id']; ?>
+                                        <button type="button"
+                                                class="btn btn-xs btn-outline-<?= esc($ks['Warna']) ?> filter-pill-btn filter-status-pill"
+                                                data-val="<?= $sid ?>">
+                                            <?= esc($ks['Nama']) ?>
+                                            <span class="badge badge-<?= esc($ks['Warna']) ?> ml-1 cnt-status-badge" data-kat-id="<?= $sid ?>">
+                                                <?= $pesertaSummary['byStatus'][$sid] ?? 0 ?>
+                                            </span>
+                                        </button>
+                                    <?php endforeach; ?>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary filter-pill-btn filter-status-pill" data-val="unassigned">
+                                        Belum Diatur <span class="badge badge-secondary ml-1" id="cntStatusUnassigned"><?= $pesertaSummary['byStatus']['unassigned'] ?? 0 ?></span>
+                                    </button>
+                                </div>
+                                <div class="col-md-12">
+                                    <span class="small font-weight-bold text-muted mr-2">Kategori / Peran:</span>
+                                    <button type="button" class="btn btn-xs btn-outline-dark filter-pill-btn filter-peran-pill active" data-val="">
+                                        Semua <span class="badge badge-dark ml-1" id="cntPeranAll"><?= $pesertaSummary['totalPeserta'] ?></span>
+                                    </button>
+                                    <?php foreach ($kategoriPeranActive as $kp): ?>
+                                        <?php $pid = (int) $kp['id']; ?>
+                                        <button type="button"
+                                                class="btn btn-xs btn-outline-<?= esc($kp['Warna']) ?> filter-pill-btn filter-peran-pill"
+                                                data-val="<?= $pid ?>">
+                                            <?= esc($kp['Nama']) ?>
+                                            <span class="badge badge-<?= esc($kp['Warna']) ?> ml-1 cnt-peran-badge" data-kat-id="<?= $pid ?>">
+                                                <?= $pesertaSummary['byPeran'][$pid] ?? 0 ?>
+                                            </span>
+                                        </button>
+                                    <?php endforeach; ?>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary filter-pill-btn filter-peran-pill" data-val="unassigned">
+                                        Belum Diatur <span class="badge badge-secondary ml-1" id="cntPeranUnassigned"><?= $pesertaSummary['byPeran']['unassigned'] ?? 0 ?></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="row align-items-end">
+                                <div class="col-md-4 mb-1">
+                                    <label class="small mb-0">Filter Lembaga TPQ</label>
+                                    <select id="filterPesertaTpq" class="form-control form-control-sm">
+                                        <option value="">Semua TPQ</option>
+                                        <?php foreach ($pesertaSummary['byTpq'] as $tpqOpt): ?>
+                                            <option value="<?= esc($tpqOpt['IdTpq']) ?>">
+                                                <?= esc($tpqOpt['NamaTpq']) ?> (<?= $tpqOpt['total'] ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <?php if (!empty($requiredBerkas)): ?>
+                                    <div class="col-md-4 mb-1">
+                                        <label class="small mb-0">Filter Kelengkapan Berkas</label>
+                                        <select id="filterPesertaKelengkapan" class="form-control form-control-sm">
+                                            <option value="">Semua Status Berkas</option>
+                                            <option value="lengkap">Sudah Ready / Lengkap (<?= $pesertaSummary['completeCount'] ?>)</option>
+                                            <option value="belum">Belum Lengkap (<?= $pesertaSummary['incompleteCount'] ?>)</option>
+                                        </select>
+                                    </div>
+                                <?php endif; ?>
+                                <div class="col-md-4 mb-1 text-md-right">
+                                    <a href="<?= base_url('backend/insentif?list=' . $activeListId . '&tab=peserta') ?>"
+                                       class="btn btn-sm btn-outline-secondary" title="Baca ulang status berkas terbaru dari tbl_guru_berkas">
+                                        <i class="fas fa-sync-alt"></i> Refresh Status Berkas
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bulk Action Toolbar -->
+                        <div class="bulk-action-bar mb-3" id="bulkActionBar">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 8px;">
+                                <div>
+                                    <strong id="bulkSelectedCount">0</strong> peserta dipilih
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                                    <select id="bulkStatusSelect" class="form-control form-control-sm" style="width: auto;">
+                                        <option value="">-- Set Status Kepegawaian --</option>
+                                        <?php foreach ($kategoriStatusActive as $ks): ?>
+                                            <option value="<?= (int) $ks['id'] ?>"><?= esc($ks['Nama']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <button type="button" class="btn btn-xs btn-primary" id="btnBulkSetStatus">Terapkan Status</button>
+
+                                    <select id="bulkPeranSelect" class="form-control form-control-sm ml-2" style="width: auto;">
+                                        <option value="">-- Set Peran / Kategori --</option>
+                                        <?php foreach ($kategoriPeranActive as $kp): ?>
+                                            <option value="<?= (int) $kp['id'] ?>"><?= esc($kp['Nama']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <button type="button" class="btn btn-xs btn-info" id="btnBulkSetPeran">Terapkan Peran</button>
+
+                                    <button type="button" class="btn btn-xs btn-danger ml-2" id="btnBulkRemove">
+                                        <i class="fas fa-trash"></i> Keluarkan dari List
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tabel Peserta & Matriks Berkas -->
+                        <div class="table-responsive">
+                            <table id="tabelPesertaInsentif" class="table table-bordered table-striped table-sm w-100">
+                                <thead>
+                                    <tr>
+                                        <th width="28" class="text-center">
+                                            <input type="checkbox" id="checkAllPeserta" title="Pilih Semua yang Tampil">
+                                        </th>
+                                        <th width="35" class="text-center">No</th>
+                                        <th>NIK / Nama Guru / TPQ</th>
+                                        <th width="145">Status Kepegawaian</th>
+                                        <th width="155">Peran / Kategori</th>
+                                        <?php foreach ($requiredBerkas as $rb): ?>
+                                            <th class="berkas-matrix-cell"><?= esc($rb['NamaBerkas']) ?></th>
+                                        <?php endforeach; ?>
+                                        <?php if (!empty($requiredBerkas)): ?>
+                                            <th width="95" class="text-center">Kelengkapan</th>
+                                        <?php endif; ?>
+                                        <th width="215" class="text-center">Cetak &amp; Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($pesertaRows as $idx => $row): ?>
+                                        <?php
+                                        $g = $row['guru'];
+                                        $idPeserta = $row['id'];
+                                        $idGuru    = $row['IdGuru'];
+                                        $missingAttr = esc(json_encode($row['missingLabels']), 'attr');
+                                        $peranLabel = $row['namaPeran'] !== '' ? $row['namaPeran'] : ($g['JenisPenerimaInsentif'] ?? '');
+                                        ?>
+                                        <tr data-id-peserta="<?= $idPeserta ?>"
+                                            data-id-guru="<?= esc($idGuru) ?>"
+                                            data-idtpq="<?= esc($row['IdTpq']) ?>"
+                                            data-kat-status="<?= $row['IdKategoriStatus'] !== null ? $row['IdKategoriStatus'] : 'unassigned' ?>"
+                                            data-kat-peran="<?= $row['IdKategoriPeran'] !== null ? $row['IdKategoriPeran'] : 'unassigned' ?>"
+                                            data-lengkap="<?= $row['isComplete'] ? '1' : '0' ?>">
+                                            <td class="text-center align-middle">
+                                                <input type="checkbox" class="row-check-peserta" value="<?= $idPeserta ?>">
+                                            </td>
+                                            <td class="text-center align-middle"><?= $idx + 1 ?></td>
+                                            <td class="align-middle">
+                                                <div class="small text-muted"><?= esc($idGuru) ?></div>
+                                                <strong><?= esc(function_exists('formatNamaGuru') ? formatNamaGuru($g['Nama'] ?? '') : ($g['Nama'] ?? '-')) ?></strong>
+                                                <div class="small text-secondary">
+                                                    <i class="fas fa-mosque mr-1"></i><?= esc($row['NamaTpq']) ?>
+                                                    <span class="text-muted">(<?= esc($row['KelurahanTpq']) ?>)</span>
+                                                </div>
+                                                <div class="small mt-1">
+                                                    <span class="mr-2">
+                                                        BPR: <strong class="<?= !empty($g['NoRekBpr']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekBpr'] ?: '-') ?></strong>
+                                                    </span>
+                                                    <span>
+                                                        BRK: <strong class="<?= !empty($g['NoRekRiauKepri']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekRiauKepri'] ?: '-') ?></strong>
+                                                    </span>
+                                                    <button type="button" class="btn btn-link btn-xs p-0 ml-1 btn-edit-rekening"
+                                                            data-id-guru="<?= esc($idGuru) ?>"
+                                                            data-nama="<?= esc($g['Nama'] ?? '') ?>"
+                                                            data-bpr="<?= esc($g['NoRekBpr'] ?? '') ?>"
+                                                            data-brk="<?= esc($g['NoRekRiauKepri'] ?? '') ?>"
+                                                            title="Ubah No. Rekening">
+                                                        <i class="fas fa-pen text-muted"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            <td class="align-middle">
+                                                <select class="form-control form-control-sm select-peserta-kategori"
+                                                        data-id-peserta="<?= $idPeserta ?>"
+                                                        data-field="status">
+                                                    <option value="">-- Pilih Status --</option>
+                                                    <?php foreach ($kategoriStatusActive as $ks): ?>
+                                                        <option value="<?= (int) $ks['id'] ?>"
+                                                            <?= (int) $row['IdKategoriStatus'] === (int) $ks['id'] ? 'selected' : '' ?>>
+                                                            <?= esc($ks['Nama']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </td>
+                                            <td class="align-middle">
+                                                <select class="form-control form-control-sm select-peserta-kategori select-peran-inline"
+                                                        data-id-peserta="<?= $idPeserta ?>"
+                                                        data-field="peran">
+                                                    <option value="">-- Pilih Peran --</option>
+                                                    <?php foreach ($kategoriPeranActive as $kp): ?>
+                                                        <option value="<?= (int) $kp['id'] ?>"
+                                                            <?= (int) $row['IdKategoriPeran'] === (int) $kp['id'] ? 'selected' : '' ?>>
+                                                            <?= esc($kp['Nama']) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </td>
+                                            <?php foreach ($requiredBerkas as $rb): ?>
+                                                <?php $st = $row['berkasStatuses'][(int) $rb['IdBerkasMaster']] ?? ['ready' => false]; ?>
+                                                <td class="berkas-matrix-cell">
+                                                    <?php if ($st['ready']): ?>
+                                                        <?php if (!empty($st['fileExists'])): ?>
+                                                            <button type="button"
+                                                                    class="btn btn-xs btn-outline-success btn-preview-berkas"
+                                                                    data-title="<?= esc(($g['Nama'] ?? '') . ' - ' . $rb['NamaBerkas']) ?>"
+                                                                    data-url="<?= esc($st['fileUrl']) ?>"
+                                                                    title="Berkas Ready (klik untuk pratinjau)">
+                                                                <i class="fas fa-check-circle text-success"></i> Ready
+                                                            </button>
+                                                        <?php else: ?>
+                                                            <span class="badge badge-success" title="Tercatat aktif di tbl_guru_berkas (<?= esc($st['namaFile'] ?? '') ?>)">
+                                                                <i class="fas fa-check-circle"></i> Ready
+                                                            </span>
+                                                        <?php endif; ?>
+                                                    <?php else: ?>
+                                                        <span class="badge badge-danger" title="Belum diupload / tidak aktif">
+                                                            <i class="fas fa-times-circle"></i> Belum
+                                                        </span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            <?php endforeach; ?>
+                                            <?php if (!empty($requiredBerkas)): ?>
+                                                <td class="text-center align-middle">
+                                                    <?php if ($row['isComplete']): ?>
+                                                        <span class="badge badge-success">Lengkap</span>
+                                                    <?php else: ?>
+                                                        <span class="badge badge-warning"><?= $row['readyCount'] ?>/<?= $row['totalRequired'] ?></span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            <?php endif; ?>
+                                            <td class="text-center align-middle">
+                                                <div class="btn-group btn-group-sm mb-1" role="group">
+                                                    <button type="button" class="btn btn-info btn-xs btn-print-all"
+                                                            data-id-guru="<?= esc($idGuru) ?>"
+                                                            data-nama-guru="<?= esc($g['Nama'] ?? '') ?>"
+                                                            data-penerima-insentif="<?= esc($peranLabel) ?>"
+                                                            data-missing-lampiran="<?= $missingAttr ?>"
+                                                            title="Print Semua Dokumen dalam 1 PDF">
+                                                        <i class="fas fa-file-pdf"></i> Semua
+                                                    </button>
+                                                    <a href="<?= base_url('backend/guru/printSuratPernyataanAsn/' . $idGuru) ?>"
+                                                       class="btn btn-primary btn-xs btn-pdf-action" target="_blank" title="Surat Pernyataan ASN">ASN</a>
+                                                    <a href="<?= base_url('backend/guru/printSuratPernyataanInsentif/' . $idGuru) ?>"
+                                                       class="btn btn-secondary btn-xs btn-pdf-action" target="_blank" title="Surat Pernyataan Insentif">Insentif</a>
+                                                    <a href="<?= base_url('backend/guru/printSuratRekomendasi/' . $idGuru) ?>"
+                                                       class="btn btn-success btn-xs btn-pdf-action btn-rekomendasi"
+                                                       data-penerima-insentif="<?= esc($peranLabel) ?>"
+                                                       target="_blank" title="Surat Rekomendasi (Khusus Guru Ngaji)">Rekom</a>
+                                                    <a href="<?= base_url('backend/guru/printLampiran/' . $idGuru) ?>"
+                                                       class="btn btn-warning btn-xs btn-lampiran"
+                                                       data-id-guru="<?= esc($idGuru) ?>"
+                                                       target="_blank" title="Print Lampiran Berkas">Lamp</a>
+                                                </div>
+                                                <div>
+                                                    <button type="button" class="btn btn-outline-danger btn-xs btn-remove-peserta"
+                                                            data-id-peserta="<?= $idPeserta ?>"
+                                                            data-nama="<?= esc($g['Nama'] ?? '') ?>"
+                                                            title="Keluarkan dari list">
+                                                        <i class="fas fa-user-minus"></i> Keluarkan
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- ========== SUB-TAB 2: SETTING BERKAS WAJIB ========== -->
+                    <div class="tab-pane fade <?= $activeTab === 'berkas' ? 'show active' : '' ?>" id="tabSettingBerkas" role="tabpanel">
+                        <div class="card card-outline card-secondary">
+                            <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-tasks mr-1"></i> Setting Persyaratan Berkas untuk: <strong><?= esc($activeList['NamaList']) ?></strong>
+                                </h5>
+                                <div class="d-flex" style="gap: 6px;">
+                                    <button type="button" class="btn btn-sm btn-secondary" data-toggle="modal" data-target="#modalMasterBerkas">
+                                        <i class="fas fa-plus"></i> Kelola Master Berkas
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="custom-control custom-switch mb-3">
+                                    <input type="checkbox" class="custom-control-input" id="switchCekBerkasList"
+                                           <?= !empty($activeList['CekBerkas']) ? 'checked' : '' ?>>
+                                    <label class="custom-control-label font-weight-bold" for="switchCekBerkasList">
+                                        Aktifkan Matriks Pengecekan Berkas pada List Ini (disarankan untuk Insentif Kabupaten)
+                                    </label>
+                                    <div class="small text-muted">
+                                        Status <strong>Ready</strong> atau <strong>Belum</strong> dibaca otomatis dari data unggahan aktif guru (<code>tbl_guru_berkas</code>). Jenis berkas baru dari halaman <em>Berkas Lampiran</em> atau <em>Master Berkas</em> otomatis muncul pada daftar pilihan di bawah; centang yang diperlukan lalu simpan.
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-sm">
+                                        <thead class="thead-light">
+                                            <tr>
+                                                <th width="50" class="text-center">Wajib</th>
+                                                <th>Nama Berkas (Kolom Matriks)</th>
+                                                <th>Mapping Sumber di <code>tbl_guru_berkas</code></th>
+                                                <th>Keterangan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($berkasMasterActive as $bm): ?>
+                                                <?php $bmId = (int) $bm['id']; ?>
+                                                <tr>
+                                                    <td class="text-center align-middle">
+                                                        <input type="checkbox" class="chk-berkas-setting"
+                                                               value="<?= $bmId ?>"
+                                                               <?= in_array($bmId, $requiredBerkasIds, true) ? 'checked' : '' ?>>
+                                                    </td>
+                                                    <td class="align-middle font-weight-bold"><?= esc($bm['NamaBerkas']) ?></td>
+                                                    <td class="align-middle">
+                                                        <code><?= esc($bm['MapNamaBerkas']) ?></code>
+                                                        <?= !empty($bm['MapDataBerkas']) ? ' &rarr; <code>' . esc($bm['MapDataBerkas']) . '</code>' : '' ?>
+                                                    </td>
+                                                    <td class="align-middle text-muted small"><?= esc($bm['Keterangan'] ?? '-') ?></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <button type="button" class="btn btn-primary" id="btnSaveBerkasSetting" data-id-list="<?= $activeListId ?>">
+                                    <i class="fas fa-save"></i> Simpan Setting Berkas Wajib
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========== SUB-TAB 3: REKAP & STATISTIK ========== -->
+                    <div class="tab-pane fade <?= $activeTab === 'rekap' ? 'show active' : '' ?>" id="tabRekap" role="tabpanel">
+                        <div class="row">
+                            <div class="col-lg-3 col-6">
+                                <div class="small-box bg-info">
+                                    <div class="inner">
+                                        <h3><?= $pesertaSummary['totalPeserta'] ?></h3>
+                                        <p>Total Peserta</p>
+                                    </div>
+                                    <div class="icon"><i class="fas fa-users"></i></div>
+                                </div>
+                            </div>
+                            <div class="col-lg-3 col-6">
+                                <div class="small-box bg-success">
+                                    <div class="inner">
+                                        <h3><?= $pesertaSummary['completeCount'] ?></h3>
+                                        <p>Berkas Lengkap</p>
+                                    </div>
+                                    <div class="icon"><i class="fas fa-check-circle"></i></div>
+                                </div>
+                            </div>
+                            <div class="col-lg-3 col-6">
+                                <div class="small-box bg-warning">
+                                    <div class="inner">
+                                        <h3><?= $pesertaSummary['incompleteCount'] ?></h3>
+                                        <p>Berkas Belum Lengkap</p>
+                                    </div>
+                                    <div class="icon"><i class="fas fa-exclamation-circle"></i></div>
+                                </div>
+                            </div>
+                            <div class="col-lg-3 col-6">
+                                <div class="small-box bg-primary">
+                                    <div class="inner">
+                                        <h3><?= count($pesertaSummary['byTpq']) ?></h3>
+                                        <p>Lembaga TPQ Terlibat</p>
+                                    </div>
+                                    <div class="icon"><i class="fas fa-mosque"></i></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="card card-outline card-primary">
+                                    <div class="card-header"><h6 class="card-title mb-0">Rekap Status Kepegawaian</h6></div>
+                                    <div class="card-body p-0">
+                                        <table class="table table-sm mb-0">
+                                            <tbody>
+                                                <?php foreach ($kategoriStatusActive as $ks): ?>
+                                                    <tr>
+                                                        <td><span class="badge badge-<?= esc($ks['Warna']) ?>"><?= esc($ks['Nama']) ?></span></td>
+                                                        <td class="text-right font-weight-bold"><?= $pesertaSummary['byStatus'][(int) $ks['id']] ?? 0 ?></td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                                <tr>
+                                                    <td><span class="badge badge-secondary">Belum Diatur</span></td>
+                                                    <td class="text-right font-weight-bold"><?= $pesertaSummary['byStatus']['unassigned'] ?? 0 ?></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="card card-outline card-info">
+                                    <div class="card-header"><h6 class="card-title mb-0">Rekap Kategori / Peran</h6></div>
+                                    <div class="card-body p-0">
+                                        <table class="table table-sm mb-0">
+                                            <tbody>
+                                                <?php foreach ($kategoriPeranActive as $kp): ?>
+                                                    <tr>
+                                                        <td><span class="badge badge-<?= esc($kp['Warna']) ?>"><?= esc($kp['Nama']) ?></span></td>
+                                                        <td class="text-right font-weight-bold"><?= $pesertaSummary['byPeran'][(int) $kp['id']] ?? 0 ?></td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                                <tr>
+                                                    <td><span class="badge badge-secondary">Belum Diatur</span></td>
+                                                    <td class="text-right font-weight-bold"><?= $pesertaSummary['byPeran']['unassigned'] ?? 0 ?></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="card card-outline card-success">
+                                    <div class="card-header"><h6 class="card-title mb-0">Rekap Ketersediaan Berkas Wajib</h6></div>
+                                    <div class="card-body p-0">
+                                        <table class="table table-sm mb-0">
+                                            <tbody>
+                                                <?php if (empty($pesertaSummary['byBerkas'])): ?>
+                                                    <tr><td class="text-muted p-2">Cek berkas tidak diaktifkan atau belum dipilih.</td></tr>
+                                                <?php else: ?>
+                                                    <?php foreach ($pesertaSummary['byBerkas'] as $bmStat): ?>
+                                                        <tr>
+                                                            <td><?= esc($bmStat['NamaBerkas']) ?></td>
+                                                            <td class="text-right">
+                                                                <span class="badge badge-success"><?= $bmStat['ready'] ?> Ready</span>
+                                                                <span class="badge badge-danger"><?= $bmStat['missing'] ?> Belum</span>
+                                                            </td>
+                                                        </tr>
+                                                    <?php endforeach; ?>
+                                                <?php endif; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card card-outline card-secondary">
+                            <div class="card-header"><h6 class="card-title mb-0">Rekap Peserta per Lembaga TPQ</h6></div>
+                            <div class="card-body p-0 table-responsive">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Lembaga TPQ</th>
+                                            <th>Kelurahan/Desa</th>
+                                            <th class="text-center">Jumlah Peserta</th>
+                                            <?php if (!empty($requiredBerkas)): ?>
+                                                <th class="text-center">Berkas Lengkap</th>
+                                            <?php endif; ?>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($pesertaSummary['byTpq'] as $tpqRow): ?>
+                                            <tr>
+                                                <td><?= esc($tpqRow['NamaTpq']) ?></td>
+                                                <td><?= esc($tpqRow['KelurahanDesa']) ?></td>
+                                                <td class="text-center"><?= $tpqRow['total'] ?></td>
+                                                <?php if (!empty($requiredBerkas)): ?>
+                                                    <td class="text-center">
+                                                        <span class="badge <?= $tpqRow['complete'] === $tpqRow['total'] ? 'badge-success' : 'badge-warning' ?>">
+                                                            <?= $tpqRow['complete'] ?> / <?= $tpqRow['total'] ?>
+                                                        </span>
+                                                    </td>
+                                                <?php endif; ?>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<?= $this->include('backend/insentif/modals'); ?>
+<?= $this->endSection(); ?>
+
+<?= $this->section('scripts'); ?>
+<script>
+(function($) {
+    const BASE_URL = '<?= rtrim(base_url(), '/') ?>/';
+    const ACTIVE_LIST_ID = <?= (int) $activeListId ?>;
+
+    let filterStatusVal = '';
+    let filterPeranVal  = '';
+    let filterTpqVal    = '';
+    let filterKelVal    = '';
+    let pesertaDT       = null;
+
+    $(document).ready(function() {
+        if ($('#tabelIkhtisarList').length) {
+            $('#tabelIkhtisarList').DataTable({
+                responsive: true,
+                autoWidth: false,
+                pageLength: 25,
+                language: { search: 'Cari list:' }
+            });
+        }
+
+        if ($('#tabelPesertaInsentif').length) {
+            $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+                if (!settings.nTable || settings.nTable.id !== 'tabelPesertaInsentif') {
+                    return true;
+                }
+                const rowObj = settings.aoData && settings.aoData[dataIndex] ? settings.aoData[dataIndex] : null;
+                if (!rowObj || !rowObj.nTr) {
+                    return true;
+                }
+                const tr  = $(rowObj.nTr);
+                const st  = String(tr.attr('data-kat-status') || '');
+                const pr  = String(tr.attr('data-kat-peran') || '');
+                const tpq = String(tr.attr('data-idtpq') || '');
+                const lng = String(tr.attr('data-lengkap') || '');
+
+                if (filterStatusVal !== '' && st !== filterStatusVal) return false;
+                if (filterPeranVal !== '' && pr !== filterPeranVal) return false;
+                if (filterTpqVal !== '' && tpq !== filterTpqVal) return false;
+                if (filterKelVal === 'lengkap' && lng !== '1') return false;
+                if (filterKelVal === 'belum' && lng !== '0') return false;
+                return true;
+            });
+
+            pesertaDT = $('#tabelPesertaInsentif').DataTable({
+                responsive: false,
+                autoWidth: false,
+                pageLength: 25,
+                order: [[1, 'asc']],
+                columnDefs: [
+                    { orderable: false, targets: [0, -1] }
+                ],
+                language: {
+                    search: 'Cari nama / NIK / TPQ:',
+                    lengthMenu: 'Tampilkan _MENU_ peserta',
+                    info: 'Menampilkan _START_ - _END_ dari _TOTAL_ peserta',
+                    zeroRecords: 'Tidak ada peserta sesuai filter'
+                }
+            });
+        }
+
+        if ($('#bulkListFilterTpq').length) {
+            $('#bulkListFilterTpq').select2({
+                placeholder: 'Semua TPQ dalam list ini',
+                allowClear: true,
+                width: '100%',
+                dropdownParent: $('#modalPrintBulkList')
+            });
+        }
+    });
+
+    function syncExportLinks() {
+        $('.btn-export-filtered').each(function() {
+            const base = $(this).data('base-url');
+            const params = new URLSearchParams();
+            if (filterStatusVal) params.set('status_kat', filterStatusVal);
+            if (filterPeranVal) params.set('peran_kat', filterPeranVal);
+            if (filterTpqVal) params.set('tpq', filterTpqVal);
+            if (filterKelVal) params.set('kelengkapan', filterKelVal);
+            const qs = params.toString();
+            $(this).attr('href', qs ? base + '?' + qs : base);
+        });
+    }
+
+    function recomputePillCounters() {
+        if (!pesertaDT) return;
+        const statusCounts = { unassigned: 0 };
+        const peranCounts  = { unassigned: 0 };
+        let total = 0;
+
+        pesertaDT.rows().every(function() {
+            const tr = $(this.node());
+            total++;
+            const st = String(tr.attr('data-kat-status') || 'unassigned');
+            const pr = String(tr.attr('data-kat-peran') || 'unassigned');
+            statusCounts[st] = (statusCounts[st] || 0) + 1;
+            peranCounts[pr]  = (peranCounts[pr] || 0) + 1;
+        });
+
+        $('#cntStatusAll, #cntPeranAll').text(total);
+        $('#cntStatusUnassigned').text(statusCounts.unassigned || 0);
+        $('#cntPeranUnassigned').text(peranCounts.unassigned || 0);
+        $('.cnt-status-badge').each(function() {
+            const id = String($(this).data('kat-id'));
+            $(this).text(statusCounts[id] || 0);
+        });
+        $('.cnt-peran-badge').each(function() {
+            const id = String($(this).data('kat-id'));
+            $(this).text(peranCounts[id] || 0);
+        });
+    }
+
+    // Filter pills & dropdowns
+    $(document).on('click', '.filter-status-pill', function() {
+        $('.filter-status-pill').removeClass('active');
+        $(this).addClass('active');
+        filterStatusVal = String($(this).data('val') || '');
+        if (pesertaDT) pesertaDT.draw();
+        syncExportLinks();
+    });
+
+    $(document).on('click', '.filter-peran-pill', function() {
+        $('.filter-peran-pill').removeClass('active');
+        $(this).addClass('active');
+        filterPeranVal = String($(this).data('val') || '');
+        if (pesertaDT) pesertaDT.draw();
+        syncExportLinks();
+    });
+
+    $('#filterPesertaTpq').on('change', function() {
+        filterTpqVal = $(this).val() || '';
+        if (pesertaDT) pesertaDT.draw();
+        syncExportLinks();
+    });
+
+    $('#filterPesertaKelengkapan').on('change', function() {
+        filterKelVal = $(this).val() || '';
+        if (pesertaDT) pesertaDT.draw();
+        syncExportLinks();
+    });
+
+    // Inline category dropdown update
+    $(document).on('focus', '.select-peserta-kategori', function() {
+        $(this).data('prev-val', $(this).val());
+    });
+
+    $(document).on('change', '.select-peserta-kategori', function() {
+        const sel       = $(this);
+        const idPeserta = sel.data('id-peserta');
+        const field     = sel.data('field');
+        const value     = sel.val();
+        const prevVal   = sel.data('prev-val');
+
+        sel.prop('disabled', true);
+        $.post(BASE_URL + 'backend/insentif/update-peserta-kategori', {
+            idPeserta: idPeserta,
+            field: field,
+            value: value
+        }).done(function(res) {
+            if (res.success) {
+                const tr = sel.closest('tr');
+                if (field === 'status') {
+                    tr.attr('data-kat-status', value || 'unassigned');
+                } else if (field === 'peran') {
+                    tr.attr('data-kat-peran', value || 'unassigned');
+                    const peranLabel = value ? sel.find('option:selected').text().trim() : '';
+                    tr.find('.btn-rekomendasi, .btn-print-all').attr('data-penerima-insentif', peranLabel);
+                }
+                recomputePillCounters();
+                if (pesertaDT) pesertaDT.draw(false);
+                if (typeof toastr !== 'undefined') {
+                    toastr.success(res.message);
+                }
+            } else {
+                sel.val(prevVal);
+                Swal.fire('Gagal', res.message || 'Gagal memperbarui kategori.', 'error');
+            }
+        }).fail(function(xhr) {
+            sel.val(prevVal);
+            const msg = xhr.responseJSON?.message || 'Terjadi kesalahan jaringan.';
+            Swal.fire('Error', msg, 'error');
+        }).always(function() {
+            sel.prop('disabled', false);
+        });
+    });
+
+    // Checkbox & Bulk Action Bar
+    function refreshBulkBar() {
+        const checked = $('.row-check-peserta:checked').length;
+        $('#bulkSelectedCount').text(checked);
+        if (checked > 0) {
+            $('#bulkActionBar').slideDown(120);
+        } else {
+            $('#bulkActionBar').slideUp(120);
+        }
+    }
+
+    $(document).on('change', '#checkAllPeserta', function() {
+        const isChecked = $(this).is(':checked');
+        if (pesertaDT) {
+            $(pesertaDT.rows({ search: 'applied' }).nodes()).find('.row-check-peserta').prop('checked', isChecked);
+        } else {
+            $('.row-check-peserta').prop('checked', isChecked);
+        }
+        refreshBulkBar();
+    });
+
+    $(document).on('change', '.row-check-peserta', refreshBulkBar);
+
+    function getSelectedPesertaIds() {
+        const ids = [];
+        $('.row-check-peserta:checked').each(function() {
+            ids.push($(this).val());
+        });
+        return ids;
+    }
+
+    $('#btnBulkSetStatus, #btnBulkSetPeran').on('click', function() {
+        const isStatus = this.id === 'btnBulkSetStatus';
+        const field = isStatus ? 'status' : 'peran';
+        const val   = isStatus ? $('#bulkStatusSelect').val() : $('#bulkPeranSelect').val();
+        const ids   = getSelectedPesertaIds();
+        if (!ids.length) return;
+        if (!val) {
+            Swal.fire('Pilih Nilai', 'Silakan pilih kategori yang ingin diterapkan secara massal.', 'warning');
+            return;
+        }
+        $.post(BASE_URL + 'backend/insentif/update-peserta-kategori', {
+            pesertaIds: ids,
+            field: field,
+            value: val
+        }).done(function(res) {
+            if (res.success) {
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1200, showConfirmButton: false })
+                    .then(() => location.reload());
+            } else {
+                Swal.fire('Gagal', res.message, 'error');
+            }
+        }).fail(function(xhr) {
+            Swal.fire('Error', xhr.responseJSON?.message || 'Gagal memproses pembaruan massal.', 'error');
+        });
+    });
+
+    $('#btnBulkRemove').on('click', function() {
+        const ids = getSelectedPesertaIds();
+        if (!ids.length) return;
+        Swal.fire({
+            icon: 'warning',
+            title: 'Keluarkan ' + ids.length + ' peserta?',
+            text: 'Guru akan dikeluarkan dari daftar ini (data master guru tetap aman).',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Keluarkan',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/insentif/remove-peserta', { pesertaIds: ids })
+                .done(function(res) {
+                    if (res.success) location.reload();
+                    else Swal.fire('Gagal', res.message, 'error');
+                });
+        });
+    });
+
+    $(document).on('click', '.btn-remove-peserta', function() {
+        const idPeserta = $(this).data('id-peserta');
+        const nama      = $(this).data('nama');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Keluarkan dari list?',
+            html: 'Guru <strong>' + $('<div>').text(nama).html() + '</strong> akan dikeluarkan dari daftar insentif ini.',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Keluarkan',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/insentif/remove-peserta', { idPeserta: idPeserta })
+                .done(function(res) {
+                    if (res.success) location.reload();
+                    else Swal.fire('Gagal', res.message, 'error');
+                });
+        });
+    });
+
+    // Save Berkas Setting
+    $('#btnSaveBerkasSetting').on('click', function() {
+        const idList    = $(this).data('id-list');
+        const cekBerkas = $('#switchCekBerkasList').is(':checked') ? 1 : 0;
+        const berkasIds = [];
+        $('.chk-berkas-setting:checked').each(function() {
+            berkasIds.push($(this).val());
+        });
+
+        $.post(BASE_URL + 'backend/insentif/save-berkas-setting', {
+            idList: idList,
+            cekBerkas: cekBerkas,
+            berkasIds: berkasIds
+        }).done(function(res) {
+            if (res.success) {
+                Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1300, showConfirmButton: false })
+                    .then(() => {
+                        window.location.href = BASE_URL + 'backend/insentif?list=' + idList + '&tab=peserta';
+                    });
+            } else {
+                Swal.fire('Gagal', res.message, 'error');
+            }
+        }).fail(function(xhr) {
+            Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan setting berkas.', 'error');
+        });
+    });
+
+    // Preview Berkas
+    $(document).on('click', '.btn-preview-berkas', function() {
+        const title = $(this).data('title');
+        const url   = $(this).data('url');
+        $('#previewBerkasTitle').text(title);
+        $('#previewBerkasOpenTab').attr('href', url);
+        const lower = String(url).toLowerCase();
+        if (lower.endsWith('.pdf')) {
+            $('#previewBerkasBody').html('<iframe src="' + url + '" style="width:100%;height:70vh;border:0;"></iframe>');
+        } else {
+            $('#previewBerkasBody').html('<img src="' + url + '" class="img-fluid rounded shadow-sm" alt="Berkas">');
+        }
+        $('#modalPreviewBerkas').modal('show');
+    });
+
+    // Print PDF Single Actions (ASN, Insentif, Rekomendasi, Lampiran, Semua)
+    $(document).on('click', '.btn-pdf-action', function(e) {
+        const btn = $(this);
+        const tr  = btn.closest('tr');
+        const peran = tr.find('.select-peran-inline option:selected').text().trim();
+        const peranVal = tr.find('.select-peran-inline').val();
+
+        if (!peranVal) {
+            e.preventDefault();
+            Swal.fire('Peran Belum Dipilih', 'Silakan pilih Peran / Kategori peserta terlebih dahulu sebelum mencetak surat.', 'warning');
+            return false;
+        }
+        if (btn.hasClass('btn-rekomendasi') && peran !== 'Guru Ngaji') {
+            e.preventDefault();
+            Swal.fire('Informasi', 'Surat Rekomendasi hanya berlaku untuk kategori Peran <strong>Guru Ngaji</strong>.', 'info');
+            return false;
+        }
+    });
+
+    $(document).on('click', '.btn-lampiran', function(e) {
+        e.preventDefault();
+        const idGuru = $(this).data('id-guru');
+        const href   = $(this).attr('href');
+        $.post(BASE_URL + 'backend/guru/checkBerkasLampiran', { IdGuru: idGuru })
+            .done(function(res) {
+                if (!res.success) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Berkas Belum Lengkap',
+                        html: '<p>' + res.message + '</p>',
+                        showCancelButton: true,
+                        confirmButtonText: res.uploadUrl ? 'Ke Halaman Upload Berkas' : 'Mengerti',
+                        cancelButtonText: 'Tutup'
+                    }).then(function(r) {
+                        if (r.isConfirmed && res.uploadUrl) {
+                            window.location.href = res.uploadUrl;
+                        }
+                    });
+                } else {
+                    window.open(href, '_blank');
+                }
+            })
+            .fail(function() {
+                window.open(href, '_blank');
+            });
+    });
+
+    $(document).on('click', '.btn-print-all', function() {
+        const btn     = $(this);
+        const idGuru  = btn.data('id-guru');
+        const tr      = btn.closest('tr');
+        const peranVal = tr.find('.select-peran-inline').val();
+        const missing = btn.data('missing-lampiran') || [];
+
+        if (!peranVal) {
+            Swal.fire('Peran Belum Dipilih', 'Silakan pilih Peran / Kategori peserta terlebih dahulu sebelum mencetak.', 'warning');
+            return;
+        }
+
+        const openAllPdf = function() {
+            window.open(BASE_URL + 'backend/guru/printAllDocuments/' + idGuru, '_blank');
+        };
+
+        if (Array.isArray(missing) && missing.length > 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Berkas Belum Lengkap',
+                html: 'Berkas berikut belum tersedia: <strong>' + missing.join(', ') + '</strong>.<br>Lanjutkan cetak dokumen yang tersedia?',
+                showCancelButton: true,
+                confirmButtonText: 'Tetap Cetak',
+                cancelButtonText: 'Batal'
+            }).then(function(r) {
+                if (r.isConfirmed) openAllPdf();
+            });
+        } else {
+            openAllPdf();
+        }
+    });
+
+    // Edit No Rekening Modal
+    $(document).on('click', '.btn-edit-rekening', function() {
+        $('#rekIdGuru').val($(this).data('id-guru'));
+        $('#rekNamaGuru').text($(this).data('nama'));
+        $('#rekNoBpr').val($(this).data('bpr'));
+        $('#rekNoBrk').val($(this).data('brk'));
+        $('#modalEditRekening').modal('show');
+    });
+
+    $('#btnSaveRekening').on('click', function() {
+        const idGuru = $('#rekIdGuru').val();
+        const noBpr  = $('#rekNoBpr').val().trim();
+        const noBrk  = $('#rekNoBrk').val().trim();
+
+        $.when(
+            $.post(BASE_URL + 'backend/guru/updateNoRekening', { IdGuru: idGuru, BankType: 'BPR', NoRek: noBpr }),
+            $.post(BASE_URL + 'backend/guru/updateNoRekening', { IdGuru: idGuru, BankType: 'BRK', NoRek: noBrk })
+        ).done(function(resBpr, resBrk) {
+            const ok1 = resBpr[0]?.success;
+            const ok2 = resBrk[0]?.success;
+            if (ok1 && ok2) {
+                Swal.fire({ icon: 'success', title: 'Tersimpan', text: 'Nomor rekening diperbarui.', timer: 1200, showConfirmButton: false })
+                    .then(() => location.reload());
+            } else {
+                Swal.fire('Perhatian', resBpr[0]?.message || resBrk[0]?.message || 'Periksa panjang digit rekening (BPR 11 digit, BRK 10 digit).', 'warning');
+            }
+        }).fail(function() {
+            Swal.fire('Error', 'Gagal menyimpan nomor rekening.', 'error');
+        });
+    });
+
+    // Form Buat / Edit List
+    function toggleListWilayahFields() {
+        const lvl = $('#listLevel').val();
+        if (lvl === 'provinsi') {
+            $('#wrapListKabupaten').hide();
+        } else {
+            $('#wrapListKabupaten').show();
+        }
+    }
+    $('#listLevel').on('change', function() {
+        toggleListWilayahFields();
+        if (!$('#listId').val()) {
+            $('#listCekBerkas').prop('checked', $(this).val() === 'kabupaten');
+        }
+    });
+
+    $('#btnOpenNewList').on('click', function() {
+        $('#modalFormListTitle').text('Buat Daftar Insentif Baru');
+        $('#formList')[0].reset();
+        $('#listId').val('');
+        $('#listTahunAnggaran').val('<?= date('Y') ?>');
+        $('#listCekBerkas').prop('checked', true);
+        toggleListWilayahFields();
+        $('#modalFormList').modal('show');
+    });
+
+    $(document).on('click', '.btn-edit-list', function() {
+        const l = $(this).data('list');
+        $('#modalFormListTitle').text('Edit Daftar Insentif');
+        $('#listId').val(l.id);
+        $('#listNamaList').val(l.NamaList);
+        $('#listLevel').val(l.Level);
+        $('#listProvinsi').val(l.Provinsi || '');
+        $('#listKabupaten').val(l.Kabupaten || '');
+        $('#listTahunAnggaran').val(l.TahunAnggaran);
+        $('#listStatus').val(l.Status);
+        $('#listUrutan').val(l.Urutan || 0);
+        $('#listKeterangan').val(l.Keterangan || '');
+        $('#listCekBerkas').prop('checked', parseInt(l.CekBerkas, 10) === 1);
+        toggleListWilayahFields();
+        $('#modalFormList').modal('show');
+    });
+
+    $('#formList').on('submit', function(e) {
+        e.preventDefault();
+        $.post(BASE_URL + 'backend/insentif/save-list', $(this).serialize())
+            .done(function(res) {
+                if (res.success) {
+                    window.location.href = BASE_URL + 'backend/insentif?list=' + res.id;
+                } else {
+                    Swal.fire('Gagal', res.message, 'error');
+                }
+            })
+            .fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan daftar insentif.', 'error');
+            });
+    });
+
+    // Duplikasi & Hapus List
+    $(document).on('click', '.btn-duplicate-list', function() {
+        $('#dupSourceId').val($(this).data('id'));
+        $('#dupNamaList').val($(this).data('nama') + ' (Salinan)');
+        $('#dupTahunAnggaran').val($(this).data('tahun'));
+        $('#dupCopyPeserta').prop('checked', true);
+        $('#modalDuplicateList').modal('show');
+    });
+
+    $('#formDuplicateList').on('submit', function(e) {
+        e.preventDefault();
+        const sourceId = $('#dupSourceId').val();
+        $.post(BASE_URL + 'backend/insentif/duplicate-list/' + sourceId, $(this).serialize())
+            .done(function(res) {
+                if (res.success) {
+                    window.location.href = BASE_URL + 'backend/insentif?list=' + res.id;
+                } else {
+                    Swal.fire('Gagal', res.message, 'error');
+                }
+            })
+            .fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menduplikasi list.', 'error');
+            });
+    });
+
+    $(document).on('click', '.btn-delete-list', function() {
+        const id   = $(this).data('id');
+        const nama = $(this).data('nama');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Hapus Daftar Insentif?',
+            html: 'Daftar <strong>' + $('<div>').text(nama).html() + '</strong> beserta seluruh peserta & setting berkas di dalamnya akan dihapus permanen.',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/insentif/delete-list/' + id, {})
+                .done(function(res) {
+                    if (res.success) {
+                        window.location.href = BASE_URL + 'backend/insentif?list=overview';
+                    } else {
+                        Swal.fire('Gagal', res.message, 'error');
+                    }
+                });
+        });
+    });
+
+    // Modal Pilih & Tambah Guru
+    function loadGuruCandidates() {
+        $('#candTableBody').html('<tr><td colspan="5" class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin"></i> Memuat kandidat guru...</td></tr>');
+        $.get(BASE_URL + 'backend/insentif/guru-candidates', {
+            idList: ACTIVE_LIST_ID,
+            provinsi: $('#candProvinsi').val(),
+            kabupaten: $('#candKabupaten').val(),
+            kelurahan: $('#candKelurahan').val(),
+            idTpq: $('#candTpq').val(),
+            onlyUnassigned: $('#candOnlyUnassigned').is(':checked') ? 1 : 0,
+            includeInactive: $('#candIncludeInactive').is(':checked') ? 1 : 0,
+            search: $('#candSearch').val()
+        }).done(function(res) {
+            const rows = res.candidates || [];
+            if (!rows.length) {
+                $('#candTableBody').html('<tr><td colspan="5" class="text-center text-muted py-3">Tidak ada guru yang cocok dengan filter.</td></tr>');
+                $('#candSelectedInfo').text('0 dipilih');
+                return;
+            }
+            let html = '';
+            rows.forEach(function(g) {
+                const disabledAttr = g.alreadyInList ? 'disabled' : '';
+                const badgeIn = g.alreadyInList ? ' <span class="badge badge-secondary">Sudah Masuk</span>' : '';
+                const peranBadge = g.JenisPenerimaInsentif ? '<span class="badge badge-info">' + $('<div>').text(g.JenisPenerimaInsentif).html() + '</span>' : '<span class="text-muted">-</span>';
+                html += '<tr>' +
+                    '<td class="text-center"><input type="checkbox" class="cand-check" value="' + $('<div>').text(g.IdGuru).html() + '" ' + disabledAttr + '></td>' +
+                    '<td><div class="small text-muted">' + $('<div>').text(g.IdGuru).html() + '</div><strong>' + $('<div>').text(g.Nama).html() + '</strong>' + badgeIn + '</td>' +
+                    '<td>' + $('<div>').text(g.NamaTpq).html() + '</td>' +
+                    '<td class="small">' + $('<div>').text(g.KelurahanDesa).html() + ', ' + $('<div>').text(g.Kabupaten).html() + '</td>' +
+                    '<td class="text-center">' + peranBadge + '</td>' +
+                    '</tr>';
+            });
+            $('#candTableBody').html(html);
+            $('#candCheckAll').prop('checked', false);
+            $('#candSelectedInfo').text('0 dipilih dari ' + rows.length + ' kandidat');
+        });
+    }
+
+    $('#btnOpenTambahGuru').on('click', function() {
+        $('#modalTambahGuru').modal('show');
+        loadGuruCandidates();
+    });
+
+    $('#candProvinsi, #candKabupaten, #candKelurahan, #candTpq, #candOnlyUnassigned, #candIncludeInactive').on('change', loadGuruCandidates);
+    let candTimer = null;
+    $('#candSearch').on('input', function() {
+        clearTimeout(candTimer);
+        candTimer = setTimeout(loadGuruCandidates, 280);
+    });
+
+    $('#candCheckAll').on('change', function() {
+        $('.cand-check:not(:disabled)').prop('checked', $(this).is(':checked'));
+        $('#candSelectedInfo').text($('.cand-check:checked').length + ' dipilih');
+    });
+
+    $(document).on('change', '.cand-check', function() {
+        $('#candSelectedInfo').text($('.cand-check:checked').length + ' dipilih');
+    });
+
+    $('#btnSubmitTambahGuru').on('click', function() {
+        const guruIds = [];
+        $('.cand-check:checked').each(function() {
+            guruIds.push($(this).val());
+        });
+        if (!guruIds.length) {
+            Swal.fire('Pilih Guru', 'Centang minimal satu guru untuk ditambahkan.', 'warning');
+            return;
+        }
+        $.post(BASE_URL + 'backend/insentif/add-peserta', {
+            idList: ACTIVE_LIST_ID,
+            guruIds: guruIds,
+            defaultKategoriStatus: $('#candDefaultStatus').val(),
+            defaultKategoriPeran: $('#candDefaultPeran').val()
+        }).done(function(res) {
+            if (res.success) {
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1300, showConfirmButton: false })
+                    .then(() => location.reload());
+            } else {
+                Swal.fire('Gagal', res.message, 'error');
+            }
+        }).fail(function(xhr) {
+            Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menambahkan guru.', 'error');
+        });
+    });
+
+    // Kelola Kategori CRUD
+    $('#formKategori').on('submit', function(e) {
+        e.preventDefault();
+        $.post(BASE_URL + 'backend/insentif/save-kategori', $(this).serialize())
+            .done(function(res) {
+                if (res.success) location.reload();
+                else Swal.fire('Gagal', res.message, 'error');
+            })
+            .fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan kategori.', 'error');
+            });
+    });
+
+    $(document).on('click', '.btn-edit-kategori', function() {
+        const k = $(this).data('kat');
+        $('#katId').val(k.id);
+        $('#katNama').val(k.Nama);
+        $('#katGrup').val(k.Grup);
+        $('#katWarna').val(k.Warna);
+        $('#katUrutan').val(k.Urutan);
+        $('#btnCancelEditKategori').show();
+    });
+
+    $('#btnCancelEditKategori').on('click', function() {
+        $('#formKategori')[0].reset();
+        $('#katId').val('');
+        $(this).hide();
+    });
+
+    $(document).on('click', '.btn-toggle-kategori', function() {
+        $.post(BASE_URL + 'backend/insentif/toggle-kategori', { id: $(this).data('id') })
+            .done(() => location.reload());
+    });
+
+    $(document).on('click', '.btn-delete-kategori', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Hapus Kategori?',
+            showCancelButton: true,
+            confirmButtonText: 'Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/insentif/delete-kategori', { id: id })
+                .done(function(res) {
+                    if (res.success) location.reload();
+                    else Swal.fire('Gagal', res.message, 'error');
+                })
+                .fail(function(xhr) {
+                    Swal.fire('Gagal', xhr.responseJSON?.message || 'Tidak bisa menghapus kategori.', 'error');
+                });
+        });
+    });
+
+    // Master Berkas CRUD
+    $('#formMasterBerkas').on('submit', function(e) {
+        e.preventDefault();
+        $.post(BASE_URL + 'backend/insentif/save-berkas-master', $(this).serialize())
+            .done(function(res) {
+                if (res.success) location.reload();
+                else Swal.fire('Gagal', res.message, 'error');
+            })
+            .fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan master berkas.', 'error');
+            });
+    });
+
+    $(document).on('click', '.btn-edit-bm', function() {
+        const b = $(this).data('bm');
+        $('#bmId').val(b.id);
+        $('#bmNamaBerkas').val(b.NamaBerkas);
+        $('#bmMapNamaBerkas').val(b.MapNamaBerkas);
+        $('#bmMapDataBerkas').val(b.MapDataBerkas || '');
+        $('#bmKeterangan').val(b.Keterangan || '');
+        $('#bmUrutan').val(b.Urutan || 0);
+        $('#btnCancelEditBm').show();
+    });
+
+    $('#btnCancelEditBm').on('click', function() {
+        $('#formMasterBerkas')[0].reset();
+        $('#bmId').val('');
+        $(this).hide();
+    });
+
+    $(document).on('click', '.btn-toggle-bm', function() {
+        $.post(BASE_URL + 'backend/insentif/toggle-berkas-master', { id: $(this).data('id') })
+            .done(() => location.reload());
+    });
+
+    $(document).on('click', '.btn-delete-bm', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Hapus Master Berkas?',
+            showCancelButton: true,
+            confirmButtonText: 'Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/insentif/delete-berkas-master', { id: id })
+                .done(function(res) {
+                    if (res.success) location.reload();
+                    else Swal.fire('Gagal', res.message, 'error');
+                })
+                .fail(function(xhr) {
+                    Swal.fire('Gagal', xhr.responseJSON?.message || 'Tidak bisa menghapus master berkas.', 'error');
+                });
+        });
+    });
+
+    // Print Bulk PDF / ZIP untuk List Aktif
+    $('#btnSubmitPrintBulkList').on('click', function() {
+        const fileTypes = [];
+        $('input[name="bulkListFileTypes[]"]:checked').each(function() {
+            fileTypes.push($(this).val());
+        });
+        if (!fileTypes.length) {
+            Swal.fire('Pilih Dokumen', 'Silakan pilih minimal satu jenis dokumen untuk dicetak.', 'warning');
+            return;
+        }
+
+        const params = new URLSearchParams();
+        params.set('idList', String(ACTIVE_LIST_ID));
+        params.set('fileTypes', fileTypes.join(','));
+        if ($('#bulkListKatStatus').val()) params.set('idKategoriStatus', $('#bulkListKatStatus').val());
+        if ($('#bulkListKatPeran').val()) params.set('idKategoriPeran', $('#bulkListKatPeran').val());
+        if ($('#bulkListOnlyComplete').is(':checked')) params.set('onlyCompleteBerkas', '1');
+        if ($('#bulkListSingleZip').is(':checked')) params.set('singleZip', '1');
+        const tpqs = $('#bulkListFilterTpq').val() || [];
+        tpqs.forEach((t) => params.append('filterTpq[]', t));
+
+        Swal.fire({
+            title: 'Memvalidasi...',
+            html: 'Memeriksa peserta yang siap dicetak...',
+            allowOutsideClick: false,
+            didOpen: () => Swal.showLoading()
+        });
+
+        fetch(BASE_URL + 'backend/guru/checkBulkInsentifData?' + params.toString(), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then((r) => r.json()).then((chk) => {
+            if (!chk.success) {
+                Swal.fire('Data Kosong', chk.message, 'warning');
+                return;
+            }
+            $('#modalPrintBulkList').modal('hide');
+            Swal.fire({
+                title: 'Membuat File ZIP...',
+                html: 'Sedang merender PDF untuk <strong>' + chk.count + '</strong> peserta, mohon tunggu...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            return fetch(BASE_URL + 'backend/guru/printBulkInsentif?' + params.toString(), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then((resp) => {
+                const ct = resp.headers.get('content-type') || '';
+                if (ct.includes('application/json')) {
+                    return resp.json().then((d) => { throw new Error(d.message || 'Gagal memproses bulk PDF'); });
+                }
+                if (!resp.ok) {
+                    throw new Error('HTTP ' + resp.status);
+                }
+                let filename = 'Peserta_Insentif_Bulk_' + Date.now() + '.zip';
+                const disp = resp.headers.get('content-disposition') || '';
+                const m = disp.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                if (m && m[1]) filename = m[1].replace(/['"]/g, '');
+                return resp.blob().then((blob) => ({ blob, filename }));
+            }).then((res) => {
+                const url = window.URL.createObjectURL(res.blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = res.filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: 'File ZIP berhasil diunduh.', timer: 2000, showConfirmButton: false });
+            });
+        }).catch((err) => {
+            Swal.fire('Error', err.message || 'Gagal membuat bulk PDF.', 'error');
+        });
+    });
+})(jQuery);
+</script>
+<?= $this->endSection(); ?>

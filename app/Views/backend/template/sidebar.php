@@ -811,12 +811,14 @@
                                     <p>Daftar Guru</p>
                                 </a>
                             </li>
-                            <li class="nav-item">
-                                <a href=<?php echo base_url('backend/guru/pengajuanInsentif') ?> class="nav-link">
-                                    <i class="fas fa-money-bill-wave nav-icon text-warning"></i>
-                                    <p>Pengajuan Insentif</p>
-                                </a>
-                            </li>
+                            <?php if (in_groups('Admin')): ?>
+                                <li class="nav-item">
+                                    <a href=<?php echo base_url('backend/insentif') ?> class="nav-link">
+                                        <i class="fas fa-money-bill-wave nav-icon text-warning"></i>
+                                        <p>Peserta Insentif</p>
+                                    </a>
+                                </li>
+                            <?php endif; ?>
                             <li class="nav-item">
                                 <a href=<?php echo base_url('backend/guru/showBerkasLampiran') ?> class="nav-link">
                                     <i class="fas fa-folder-open nav-icon text-warning"></i>

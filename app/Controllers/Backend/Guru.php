@@ -350,45 +350,15 @@ class Guru extends BaseController
         }
     }
 
-    // Halaman Pengajuan Insentif
+    // Halaman Pengajuan Insentif (dialihkan ke fitur baru Peserta Insentif khusus Admin)
     public function pengajuanInsentif()
     {
-        // ambil IdTpq dari session
-        $IdTpq = session()->get('IdTpq');
-        // query data guru berdasarkan IdTpq jika idtpq tidak ada maka akan menampilkan semua data guru
-        if ($IdTpq == null) {
-            $guruList = $this->DataModels->findAll();
-        } else {
-            $guruList = $this->DataModels->where('IdTpq', $IdTpq)->findAll();
+        if (in_groups('Admin')) {
+            return redirect()->to(base_url('backend/insentif'));
         }
 
-        $printCfg = $this->getLampiranPrintConfig();
-        $customLampiranPrint = array_values(array_filter($this->getCustomLampiranSettings(true), static function ($item) {
-            return !empty($item['include_in_print']);
-        }));
-
-        // Cek status berkas untuk setiap guru secara dinamis sesuai pengaturan cetak Admin
-        $guruWithBerkasStatus = [];
-        foreach ($guruList as $guru) {
-            $eval = $this->evaluateGuruLampiranStatus($guru['IdGuru'], $printCfg, $customLampiranPrint);
-            $guruWithBerkasStatus[] = [
-                'guru' => $guru,
-                'hasKtp' => $eval['hasKtp'],
-                'hasBpr' => $eval['hasBpr'],
-                'hasKk' => $eval['hasKk'],
-                'lampiranStatuses' => $eval['statuses'],
-                'missingLampiran' => $eval['missing'],
-            ];
-        }
-
-        $data = [
-            'page_title' => 'Pengajuan Insentif Guru',
-            'guru' => $guruWithBerkasStatus,
-            'tpq' => $this->helpFunction->getDataTpq(),
-            'lampiranPrintConfig' => $printCfg,
-            'customLampiranPrint' => $customLampiranPrint,
-        ];
-        return view('backend/guru/pengajuanInsentif', $data);
+        return redirect()->to(base_url('/'))
+            ->with('error', 'Halaman Peserta Insentif hanya dapat diakses oleh Admin.');
     }
 
     /**
@@ -563,8 +533,14 @@ class Guru extends BaseController
                 ]);
             }
 
-            // Validasi pilihan
+            // Validasi pilihan (termasuk kategori peran dinamis)
             $validOptions = ['Guru Ngaji', 'Mubaligh', 'Fardu Kifayah'];
+            $katModel = new \App\Models\InsentifKategoriModel();
+            foreach ($katModel->getByGrup('peran', true) as $kp) {
+                if (!empty($kp['Nama']) && !in_array($kp['Nama'], $validOptions, true)) {
+                    $validOptions[] = $kp['Nama'];
+                }
+            }
             if (!empty($JenisPenerimaInsentif) && !in_array($JenisPenerimaInsentif, $validOptions)) {
                 return $this->response->setJSON([
                     'success' => false,
@@ -1615,6 +1591,16 @@ class Guru extends BaseController
             ]);
         }
 
+        // Otomatis sinkronkan ke Master Berkas Peserta Insentif
+        $bmModel = new \App\Models\InsentifBerkasMasterModel();
+        if ($updated && $oldNama !== null && $oldNama !== $nama) {
+            $bmModel->where('MapNamaBerkas', $oldNama)
+                ->where('IsDefault', 0)
+                ->set(['NamaBerkas' => $nama, 'MapNamaBerkas' => $nama])
+                ->update();
+        }
+        $bmModel->autoSyncFromLampiranAndBerkas();
+
         return $this->response->setJSON([
             'success' => true,
             'message' => $updated ? 'Pengaturan lampiran berhasil diperbarui' : 'Lampiran baru berhasil ditambahkan',
@@ -1637,9 +1623,13 @@ class Guru extends BaseController
         $kode = trim((string)$this->request->getPost('kode'));
         $items = $this->getCustomLampiranSettings(false);
         $found = false;
+        $toggledNama = null;
+        $toggledAktif = 1;
         foreach ($items as $idx => $item) {
             if ($item['kode'] === $kode) {
                 $items[$idx]['aktif'] = !$item['aktif'];
+                $toggledNama = $item['nama'];
+                $toggledAktif = $items[$idx]['aktif'] ? 1 : 0;
                 $found = true;
                 break;
             }
@@ -1653,6 +1643,13 @@ class Guru extends BaseController
         }
 
         $this->saveCustomLampiranSettings($items);
+        if ($toggledNama !== null) {
+            (new \App\Models\InsentifBerkasMasterModel())
+                ->where('MapNamaBerkas', $toggledNama)
+                ->where('IsDefault', 0)
+                ->set(['Aktif' => $toggledAktif])
+                ->update();
+        }
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Status lampiran berhasil diperbarui',
@@ -1674,6 +1671,13 @@ class Guru extends BaseController
 
         $kode = trim((string)$this->request->getPost('kode'));
         $items = $this->getCustomLampiranSettings(false);
+        $deletedNama = null;
+        foreach ($items as $item) {
+            if ($item['kode'] === $kode) {
+                $deletedNama = $item['nama'];
+                break;
+            }
+        }
         $filtered = array_values(array_filter($items, static function ($item) use ($kode) {
             return $item['kode'] !== $kode;
         }));
@@ -1686,6 +1690,19 @@ class Guru extends BaseController
         }
 
         $this->saveCustomLampiranSettings($filtered);
+        if ($deletedNama !== null) {
+            $bmModel = new \App\Models\InsentifBerkasMasterModel();
+            $bmRow = $bmModel->where('MapNamaBerkas', $deletedNama)->where('IsDefault', 0)->first();
+            if ($bmRow) {
+                $usedInList = (new \App\Models\InsentifListBerkasModel())->where('IdBerkasMaster', (int) $bmRow['id'])->countAllResults() > 0;
+                $hasUploads = $this->guruBerkasModel->where('NamaBerkas', $deletedNama)->countAllResults() > 0;
+                if ($usedInList || $hasUploads) {
+                    $bmModel->update((int) $bmRow['id'], ['Aktif' => 0]);
+                } else {
+                    $bmModel->delete((int) $bmRow['id']);
+                }
+            }
+        }
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Jenis lampiran berhasil dihapus dari pengaturan',
@@ -2495,20 +2512,13 @@ class Guru extends BaseController
             }
 
             // Ambil parameter
+            $idList = (int) ($this->request->getGet('idList') ?? 0);
             $jenisPenerimaInsentif = $this->request->getGet('jenisPenerimaInsentif');
             $filterTpq = $this->request->getGet('filterTpq'); // Bisa array atau single value
 
             // Override filterTpq untuk Operator
             if ($isOperator) {
                 $filterTpq = [$operatorIdTpq];
-            }
-
-            // Validasi: Jenis Penerima Insentif wajib dipilih
-            if (empty($jenisPenerimaInsentif)) {
-                return $this->response->setStatusCode(400)->setJSON([
-                    'success' => false,
-                    'message' => 'Jenis Penerima Insentif wajib dipilih'
-                ]);
             }
 
             // Handle multiple TPQ filter
@@ -2519,6 +2529,45 @@ class Guru extends BaseController
                 } else {
                     $filterTpqArray = [$filterTpq];
                 }
+            }
+
+            // Mode List Dinamis (khusus Admin dari halaman Peserta Insentif)
+            if ($idList > 0) {
+                if (!in_groups('Admin')) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Akses bulk print per list hanya untuk Admin.'
+                    ]);
+                }
+                $resolved = $this->resolveBulkInsentifByList($idList, $filterTpqArray);
+                if ($resolved === null) {
+                    return $this->response->setStatusCode(404)->setJSON([
+                        'success' => false,
+                        'message' => 'Daftar insentif tidak ditemukan.'
+                    ]);
+                }
+                $count = count($resolved['listGuru']);
+                if ($count === 0) {
+                    return $this->response->setJSON([
+                        'success' => false,
+                        'message' => 'Tidak ada peserta pada list <strong>' . esc($resolved['list']['NamaList']) . '</strong> yang sesuai filter yang dipilih.',
+                        'count' => 0
+                    ]);
+                }
+                return $this->response->setJSON([
+                    'success' => true,
+                    'message' => "Ditemukan {$count} peserta yang siap dicetak.",
+                    'count' => $count,
+                    'filter' => $resolved['filterInfo']
+                ]);
+            }
+
+            // Validasi: Jenis Penerima Insentif wajib dipilih (mode lama)
+            if (empty($jenisPenerimaInsentif)) {
+                return $this->response->setStatusCode(400)->setJSON([
+                    'success' => false,
+                    'message' => 'Jenis Penerima Insentif wajib dipilih'
+                ]);
             }
 
             // Ambil data guru berdasarkan filter
@@ -2639,6 +2688,7 @@ class Guru extends BaseController
             }
 
             // Ambil parameter
+            $idList = (int) ($this->request->getGet('idList') ?? 0);
             $fileTypes = $this->request->getGet('fileTypes');
             $jenisPenerimaInsentif = $this->request->getGet('jenisPenerimaInsentif');
             $filterTpq = $this->request->getGet('filterTpq'); // Bisa array atau single value
@@ -2647,15 +2697,6 @@ class Guru extends BaseController
             // Override filterTpq untuk Operator
             if ($isOperator) {
                 $filterTpq = [$operatorIdTpq];
-            }
-
-            // Validasi: Jenis Penerima Insentif wajib dipilih
-            if (empty($jenisPenerimaInsentif)) {
-                log_message('warning', 'Guru: printBulkInsentif - Jenis Penerima Insentif tidak dipilih');
-                return $this->response->setStatusCode(400)->setJSON([
-                    'success' => false,
-                    'message' => 'Jenis Penerima Insentif wajib dipilih'
-                ]);
             }
 
             // Handle multiple TPQ filter
@@ -2668,8 +2709,6 @@ class Guru extends BaseController
                 }
             }
 
-            log_message('info', "Guru: printBulkInsentif - Request: fileTypes={$fileTypes}, jenisPenerimaInsentif={$jenisPenerimaInsentif}, singleZip={$singleZip}, filterTpq=" . json_encode($filterTpqArray));
-
             if (empty($fileTypes)) {
                 log_message('warning', 'Guru: printBulkInsentif - File types kosong');
                 return $this->response->setStatusCode(400)->setJSON([
@@ -2679,6 +2718,36 @@ class Guru extends BaseController
             }
 
             $fileTypesArray = explode(',', $fileTypes);
+
+            // Mode List Dinamis (khusus Admin dari halaman Peserta Insentif)
+            if ($idList > 0) {
+                if (!in_groups('Admin')) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Akses bulk print per list hanya untuk Admin.'
+                    ]);
+                }
+                $resolved = $this->resolveBulkInsentifByList($idList, $filterTpqArray);
+                if ($resolved === null || empty($resolved['listGuru'])) {
+                    return $this->response->setStatusCode(404)->setJSON([
+                        'success' => false,
+                        'message' => 'Tidak ada peserta pada list yang sesuai dengan filter yang dipilih.'
+                    ]);
+                }
+                log_message('info', "Guru: printBulkInsentif (idList={$idList}) - Memproses " . count($resolved['listGuru']) . " peserta");
+                return $this->printBulkInsentifZip($resolved['listGuru'], $fileTypesArray, $filterTpqArray, $singleZip);
+            }
+
+            // Validasi: Jenis Penerima Insentif wajib dipilih (mode lama)
+            if (empty($jenisPenerimaInsentif)) {
+                log_message('warning', 'Guru: printBulkInsentif - Jenis Penerima Insentif tidak dipilih');
+                return $this->response->setStatusCode(400)->setJSON([
+                    'success' => false,
+                    'message' => 'Jenis Penerima Insentif wajib dipilih'
+                ]);
+            }
+
+            log_message('info', "Guru: printBulkInsentif - Request: fileTypes={$fileTypes}, jenisPenerimaInsentif={$jenisPenerimaInsentif}, singleZip={$singleZip}, filterTpq=" . json_encode($filterTpqArray));
             log_message('info', "Guru: printBulkInsentif - File types array: " . json_encode($fileTypesArray));
 
             // Ambil data guru berdasarkan filter
@@ -2763,6 +2832,65 @@ class Guru extends BaseController
 
             return redirect()->back()->with('error', 'Gagal membuat PDF bulk: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Helper: Resolve peserta dari tbl_insentif_peserta untuk bulk print PDF/ZIP.
+     */
+    private function resolveBulkInsentifByList(int $idList, array $filterTpqArray): ?array
+    {
+        $listModel = new \App\Models\InsentifListModel();
+        $list = $listModel->find($idList);
+        if (!$list) {
+            return null;
+        }
+
+        $listBerkasModel = new \App\Models\InsentifListBerkasModel();
+        $pesertaModel    = new \App\Models\InsentifPesertaModel();
+
+        $requiredBerkas = !empty($list['CekBerkas'])
+            ? $listBerkasModel->getBerkasForList($idList)
+            : [];
+
+        $hydrated = $pesertaModel->getHydratedPesertaByList($idList, $requiredBerkas);
+
+        $idKategoriStatus   = (string) ($this->request->getGet('idKategoriStatus') ?? '');
+        $idKategoriPeran    = (string) ($this->request->getGet('idKategoriPeran') ?? '');
+        $jenisPenerima      = trim((string) ($this->request->getGet('jenisPenerimaInsentif') ?? ''));
+        $onlyCompleteBerkas = (string) ($this->request->getGet('onlyCompleteBerkas') ?? '0') === '1';
+
+        $filteredGuru = [];
+        foreach ($hydrated['rows'] as $row) {
+            if (!empty($filterTpqArray) && !in_array((string) ($row['IdTpq'] ?? ''), $filterTpqArray, true)) {
+                continue;
+            }
+            if ($idKategoriStatus !== '' && (string) ($row['IdKategoriStatus'] ?? '') !== $idKategoriStatus) {
+                continue;
+            }
+            if ($idKategoriPeran !== '' && (string) ($row['IdKategoriPeran'] ?? '') !== $idKategoriPeran) {
+                continue;
+            }
+            if ($jenisPenerima !== '' && strcasecmp((string) ($row['namaPeran'] ?? ''), $jenisPenerima) !== 0) {
+                continue;
+            }
+            if ($onlyCompleteBerkas && !$row['isComplete']) {
+                continue;
+            }
+            $guru = $row['guru'];
+            if (!empty($row['namaPeran'])) {
+                $guru['JenisPenerimaInsentif'] = $row['namaPeran'];
+            }
+            $filteredGuru[] = $guru;
+        }
+
+        return [
+            'list'       => $list,
+            'listGuru'   => $filteredGuru,
+            'filterInfo' => [
+                'list' => $list['NamaList'],
+                'tpq'  => empty($filterTpqArray) ? 'Semua TPQ' : count($filterTpqArray) . ' TPQ',
+            ],
+        ];
     }
 
     /**

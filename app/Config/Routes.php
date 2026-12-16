@@ -804,6 +804,26 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('guru/toggle-lampiran-setting', 'Guru::toggleLampiranSetting');
     $routes->post('guru/delete-lampiran-setting', 'Guru::deleteLampiranSetting');
     $routes->post('guru/save-lampiran-print-config', 'Guru::saveLampiranPrintConfig');
+
+    // Daftar Peserta Insentif Dinamis (Admin Only)
+    $routes->get('insentif', 'InsentifPeserta::index');
+    $routes->post('insentif/save-list', 'InsentifPeserta::saveList');
+    $routes->post('insentif/duplicate-list/(:num)', 'InsentifPeserta::duplicateList/$1');
+    $routes->post('insentif/delete-list/(:num)', 'InsentifPeserta::deleteList/$1');
+    $routes->get('insentif/guru-candidates', 'InsentifPeserta::guruCandidates');
+    $routes->post('insentif/add-peserta', 'InsentifPeserta::addPeserta');
+    $routes->post('insentif/update-peserta-kategori', 'InsentifPeserta::updatePesertaKategori');
+    $routes->post('insentif/remove-peserta', 'InsentifPeserta::removePeserta');
+    $routes->post('insentif/save-berkas-setting', 'InsentifPeserta::saveBerkasSetting');
+    $routes->post('insentif/save-berkas-master', 'InsentifPeserta::saveBerkasMaster');
+    $routes->post('insentif/toggle-berkas-master', 'InsentifPeserta::toggleBerkasMaster');
+    $routes->post('insentif/delete-berkas-master', 'InsentifPeserta::deleteBerkasMaster');
+    $routes->post('insentif/sync-berkas-master', 'InsentifPeserta::syncBerkasMaster');
+    $routes->post('insentif/save-kategori', 'InsentifPeserta::saveKategori');
+    $routes->post('insentif/toggle-kategori', 'InsentifPeserta::toggleKategori');
+    $routes->post('insentif/delete-kategori', 'InsentifPeserta::deleteKategori');
+    $routes->get('insentif/export-excel/(:num)', 'InsentifPeserta::exportExcel/$1');
+    $routes->get('insentif/export-pdf/(:num)', 'InsentifPeserta::exportPdf/$1');
     
     // Absensi Link Management
     $routes->get('absensi/link', 'Absensi::linkIndex');

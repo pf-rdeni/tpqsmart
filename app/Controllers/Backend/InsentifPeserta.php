@@ -1,0 +1,1354 @@
+<?php
+
+namespace App\Controllers\Backend;
+
+use App\Controllers\BaseController;
+use App\Models\GuruModel;
+use App\Models\HelpFunctionModel;
+use App\Models\InsentifBerkasMasterModel;
+use App\Models\InsentifKategoriModel;
+use App\Models\InsentifListBerkasModel;
+use App\Models\InsentifListModel;
+use App\Models\InsentifPesertaModel;
+use App\Models\ToolsModel;
+use Dompdf\Dompdf;
+use Dompdf\Options;
+
+/**
+ * Controller Admin untuk pengelolaan Daftar Peserta Insentif Guru Dinamis
+ * (Provinsi / Kabupaten / Lainnya), Kategori Dinamis, dan Cek Kelengkapan Berkas.
+ */
+class InsentifPeserta extends BaseController
+{
+    protected InsentifListModel $listModel;
+    protected InsentifKategoriModel $kategoriModel;
+    protected InsentifPesertaModel $pesertaModel;
+    protected InsentifBerkasMasterModel $berkasMasterModel;
+    protected InsentifListBerkasModel $listBerkasModel;
+    protected GuruModel $guruModel;
+    protected HelpFunctionModel $helpFunction;
+    protected ToolsModel $toolsModel;
+
+    public function __construct()
+    {
+        $this->listModel         = new InsentifListModel();
+        $this->kategoriModel     = new InsentifKategoriModel();
+        $this->pesertaModel      = new InsentifPesertaModel();
+        $this->berkasMasterModel = new InsentifBerkasMasterModel();
+        $this->listBerkasModel   = new InsentifListBerkasModel();
+        $this->guruModel         = new GuruModel();
+        $this->helpFunction      = new HelpFunctionModel();
+        $this->toolsModel        = new ToolsModel();
+    }
+
+    /**
+     * Halaman utama Daftar Peserta Insentif (khusus Admin).
+     */
+    public function index()
+    {
+        if ($deny = $this->guardAdmin(false)) {
+            return $deny;
+        }
+
+        // Otomatis sinkronkan jenis berkas baru dari Lampiran Guru & tbl_guru_berkas
+        $this->berkasMasterModel->autoSyncFromLampiranAndBerkas();
+
+        $lists = $this->listModel->getAllListsOrdered();
+        $listSummaryMap = $this->pesertaModel->getListSummaryMap($lists);
+
+        $requestedList = (string) ($this->request->getGet('list') ?? '');
+        $activeList = null;
+        $isOverview = false;
+
+        if ($requestedList === 'overview' || empty($lists)) {
+            $isOverview = true;
+        } elseif ($requestedList !== '' && ctype_digit($requestedList)) {
+            $reqId = (int) $requestedList;
+            foreach ($lists as $l) {
+                if ((int) $l['id'] === $reqId) {
+                    $activeList = $l;
+                    break;
+                }
+            }
+            if ($activeList === null) {
+                $isOverview = true;
+            }
+        } else {
+            // Default: buka list aktif pertama
+            foreach ($lists as $l) {
+                if (($l['Status'] ?? '') === 'aktif') {
+                    $activeList = $l;
+                    break;
+                }
+            }
+            if ($activeList === null) {
+                $activeList = $lists[0];
+            }
+        }
+
+        $activeTab = (string) ($this->request->getGet('tab') ?? 'peserta');
+        if (!in_array($activeTab, ['peserta', 'berkas', 'rekap'], true)) {
+            $activeTab = 'peserta';
+        }
+
+        $requiredBerkas = [];
+        $requiredBerkasIds = [];
+        $hydrated = [
+            'rows'    => [],
+            'summary' => [
+                'totalPeserta'    => 0,
+                'completeCount'   => 0,
+                'incompleteCount' => 0,
+                'byStatus'        => ['unassigned' => 0],
+                'byPeran'         => ['unassigned' => 0],
+                'byBerkas'        => [],
+                'byTpq'           => [],
+            ],
+        ];
+
+        if ($activeList !== null) {
+            $idList = (int) $activeList['id'];
+            $allSelectedBerkas = $this->listBerkasModel->getBerkasForList($idList);
+            $requiredBerkasIds = array_map(static fn($r) => (int) $r['IdBerkasMaster'], $allSelectedBerkas);
+            $requiredBerkas = !empty($activeList['CekBerkas']) ? $allSelectedBerkas : [];
+            $hydrated = $this->pesertaModel->getHydratedPesertaByList($idList, $requiredBerkas);
+        }
+
+        $kategoriActiveGrouped = $this->kategoriModel->getAllGrouped(true);
+        $kategoriAllGrouped    = $this->kategoriModel->getAllGrouped(false);
+        $berkasMasterAll       = $this->berkasMasterModel->getAllOrdered(false);
+        $berkasMasterActive    = $this->berkasMasterModel->getAllOrdered(true);
+
+        // Distinct wilayah dari tbl_guru untuk filter & form list
+        $wilayah = $this->getDistinctWilayah();
+        $tpqList = $this->helpFunction->getDataTpq();
+
+        // Info pengaturan cetak lampiran PDF lama untuk ditampilkan di modal bulk print
+        $printCfg = $this->getLampiranPrintConfig();
+        $customLampiranPrint = array_values(array_filter(
+            $this->getCustomLampiranSettings(true),
+            static fn($item) => !empty($item['include_in_print'])
+        ));
+
+        return view('backend/insentif/index', [
+            'page_title'            => 'Daftar Peserta Insentif',
+            'lists'                 => $lists,
+            'listSummaryMap'        => $listSummaryMap,
+            'activeList'            => $activeList,
+            'isOverview'            => $isOverview,
+            'activeTab'             => $activeTab,
+            'pesertaRows'           => $hydrated['rows'],
+            'pesertaSummary'        => $hydrated['summary'],
+            'requiredBerkas'        => $requiredBerkas,
+            'requiredBerkasIds'     => $requiredBerkasIds,
+            'kategoriStatusActive'  => $kategoriActiveGrouped['status_kepegawaian'] ?? [],
+            'kategoriPeranActive'   => $kategoriActiveGrouped['peran'] ?? [],
+            'kategoriAllGrouped'    => $kategoriAllGrouped,
+            'berkasMasterAll'       => $berkasMasterAll,
+            'berkasMasterActive'    => $berkasMasterActive,
+            'wilayah'               => $wilayah,
+            'tpqList'               => $tpqList,
+            'lampiranPrintConfig'   => $printCfg,
+            'customLampiranPrint'   => $customLampiranPrint,
+        ]);
+    }
+
+    /**
+     * Buat atau perbarui daftar (list) insentif.
+     */
+    public function saveList()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id            = (int) ($this->request->getPost('id') ?? 0);
+        $namaList      = trim((string) $this->request->getPost('NamaList'));
+        $level         = (string) ($this->request->getPost('Level') ?? 'kabupaten');
+        $provinsi      = trim((string) $this->request->getPost('Provinsi'));
+        $kabupaten     = trim((string) $this->request->getPost('Kabupaten'));
+        $tahunAnggaran = trim((string) ($this->request->getPost('TahunAnggaran') ?? date('Y')));
+        $cekBerkas     = $this->request->getPost('CekBerkas') ? 1 : 0;
+        $keterangan    = trim((string) $this->request->getPost('Keterangan'));
+        $status        = (string) ($this->request->getPost('Status') ?? 'aktif');
+        $urutan        = (int) ($this->request->getPost('Urutan') ?? 0);
+
+        if ($namaList === '') {
+            return $this->jsonError('Nama list insentif wajib diisi.');
+        }
+        if (!in_array($level, ['kabupaten', 'provinsi', 'lainnya'], true)) {
+            return $this->jsonError('Level insentif tidak valid.');
+        }
+        if (!in_array($status, ['draft', 'aktif', 'arsip'], true)) {
+            return $this->jsonError('Status list tidak valid.');
+        }
+        if ($tahunAnggaran === '') {
+            $tahunAnggaran = date('Y');
+        }
+
+        $payload = [
+            'NamaList'      => $namaList,
+            'Level'         => $level,
+            'Provinsi'      => $provinsi !== '' ? $provinsi : null,
+            'Kabupaten'     => ($level === 'provinsi') ? null : ($kabupaten !== '' ? $kabupaten : null),
+            'TahunAnggaran' => $tahunAnggaran,
+            'CekBerkas'     => $cekBerkas,
+            'Keterangan'    => $keterangan !== '' ? $keterangan : null,
+            'Status'        => $status,
+            'Urutan'        => $urutan,
+        ];
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            if ($id > 0) {
+                $existing = $this->listModel->find($id);
+                if (!$existing) {
+                    $db->transRollback();
+                    return $this->jsonError('Data list tidak ditemukan.', 404);
+                }
+                $this->listModel->update($id, $payload);
+                $savedId = $id;
+                $msg = 'Daftar insentif berhasil diperbarui.';
+            } else {
+                $payload['CreatedBy'] = function_exists('user') && user() ? (string) (user()->username ?? user()->id) : 'admin';
+                $this->listModel->insert($payload);
+                $savedId = (int) $this->listModel->getInsertID();
+
+                // Auto-seed berkas wajib awal sesuai level saat membuat list baru
+                $defaultCodes = [];
+                if ($level === 'kabupaten' && $cekBerkas === 1) {
+                    $defaultCodes = ['ktp', 'kk', 'rek_bpr'];
+                } elseif ($level === 'provinsi' && $cekBerkas === 1) {
+                    $defaultCodes = ['ktp', 'kk', 'rek_brk'];
+                }
+
+                if (!empty($defaultCodes)) {
+                    $bmRows = $this->berkasMasterModel
+                        ->whereIn('Kode', $defaultCodes)
+                        ->where('Aktif', 1)
+                        ->orderBy('Urutan', 'ASC')
+                        ->findAll();
+                    $ord = 1;
+                    foreach ($bmRows as $bm) {
+                        $this->listBerkasModel->insert([
+                            'IdList'         => $savedId,
+                            'IdBerkasMaster' => (int) $bm['id'],
+                            'Urutan'         => $ord++,
+                        ]);
+                    }
+                }
+
+                $msg = 'Daftar insentif baru berhasil dibuat.';
+            }
+
+            $db->transCommit();
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => $msg,
+                'id'      => $savedId,
+            ]);
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'InsentifPeserta::saveList error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menyimpan daftar insentif: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Duplikasi list beserta setting berkas dan opsional peserta di dalamnya.
+     */
+    public function duplicateList($id)
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $source = $this->listModel->find((int) $id);
+        if (!$source) {
+            return $this->jsonError('List sumber tidak ditemukan.', 404);
+        }
+
+        $namaBaru     = trim((string) $this->request->getPost('NamaList'));
+        $tahunBaru    = trim((string) ($this->request->getPost('TahunAnggaran') ?? $source['TahunAnggaran']));
+        $copyPeserta  = (int) ($this->request->getPost('CopyPeserta') ?? 1) === 1;
+
+        if ($namaBaru === '') {
+            $namaBaru = $source['NamaList'] . ' (Salinan)';
+        }
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            $this->listModel->insert([
+                'NamaList'      => $namaBaru,
+                'Level'         => $source['Level'],
+                'Provinsi'      => $source['Provinsi'],
+                'Kabupaten'     => $source['Kabupaten'],
+                'TahunAnggaran' => $tahunBaru !== '' ? $tahunBaru : date('Y'),
+                'CekBerkas'     => (int) $source['CekBerkas'],
+                'Keterangan'    => $source['Keterangan'],
+                'Status'        => 'aktif',
+                'Urutan'        => (int) $source['Urutan'],
+                'CreatedBy'     => function_exists('user') && user() ? (string) (user()->username ?? user()->id) : 'admin',
+            ]);
+            $newListId = (int) $this->listModel->getInsertID();
+
+            // Salin setting berkas
+            $sourceBerkas = $this->listBerkasModel->where('IdList', (int) $id)->findAll();
+            foreach ($sourceBerkas as $sb) {
+                $this->listBerkasModel->insert([
+                    'IdList'         => $newListId,
+                    'IdBerkasMaster' => (int) $sb['IdBerkasMaster'],
+                    'Urutan'         => (int) $sb['Urutan'],
+                ]);
+            }
+
+            // Salin peserta jika diminta
+            $copiedCount = 0;
+            if ($copyPeserta) {
+                $sourcePeserta = $this->pesertaModel->where('IdList', (int) $id)->findAll();
+                foreach ($sourcePeserta as $sp) {
+                    $this->pesertaModel->insert([
+                        'IdList'           => $newListId,
+                        'IdGuru'           => $sp['IdGuru'],
+                        'IdTpq'            => $sp['IdTpq'],
+                        'IdKategoriStatus' => $sp['IdKategoriStatus'],
+                        'IdKategoriPeran'  => $sp['IdKategoriPeran'],
+                        'Catatan'          => $sp['Catatan'],
+                    ]);
+                    $copiedCount++;
+                }
+            }
+
+            $db->transCommit();
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'List berhasil diduplikasi' . ($copyPeserta ? " ({$copiedCount} peserta disalin)." : '.'),
+                'id'      => $newListId,
+            ]);
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'InsentifPeserta::duplicateList error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menduplikasi list: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Hapus list beserta peserta dan setting berkasnya dalam satu transaksi.
+     */
+    public function deleteList($id)
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idList = (int) $id;
+        $existing = $this->listModel->find($idList);
+        if (!$existing) {
+            return $this->jsonError('Daftar insentif tidak ditemukan.', 404);
+        }
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            $this->pesertaModel->where('IdList', $idList)->delete();
+            $this->listBerkasModel->where('IdList', $idList)->delete();
+            $this->listModel->delete($idList);
+            $db->transCommit();
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Daftar insentif "' . $existing['NamaList'] . '" berhasil dihapus.',
+            ]);
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'InsentifPeserta::deleteList error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menghapus daftar insentif: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Ambil kandidat guru untuk modal pemilihan peserta (filter wilayah, TPQ, dan pencarian).
+     */
+    public function guruCandidates()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idList          = (int) ($this->request->getGet('idList') ?? 0);
+        $provinsi        = trim((string) ($this->request->getGet('provinsi') ?? ''));
+        $kabupaten       = trim((string) ($this->request->getGet('kabupaten') ?? ''));
+        $kelurahan       = trim((string) ($this->request->getGet('kelurahan') ?? ''));
+        $idTpq           = trim((string) ($this->request->getGet('idTpq') ?? ''));
+        $onlyUnassigned  = (string) ($this->request->getGet('onlyUnassigned') ?? '1') === '1';
+        $includeInactive = (string) ($this->request->getGet('includeInactive') ?? '0') === '1';
+        $search          = trim((string) ($this->request->getGet('search') ?? ''));
+
+        $db = \Config\Database::connect();
+        $builder = $db->table('tbl_guru');
+        if (!$includeInactive) {
+            $builder->where('Status', '1');
+        }
+        $allGuru = $builder->orderBy('Nama', 'ASC')->get()->getResultArray();
+
+        $tpqMap = [];
+        foreach ($db->table('tbl_tpq')->get()->getResultArray() as $t) {
+            $tpqMap[$t['IdTpq']] = $t;
+        }
+
+        $existingInList = [];
+        if ($idList > 0) {
+            foreach ($this->pesertaModel->where('IdList', $idList)->findAll() as $p) {
+                $existingInList[$p['IdGuru']] = true;
+            }
+        }
+
+        $candidates = [];
+        foreach ($allGuru as $g) {
+            $alreadyInList = isset($existingInList[$g['IdGuru']]);
+            if ($onlyUnassigned && $alreadyInList) {
+                continue;
+            }
+
+            if ($provinsi !== '' && strcasecmp(trim((string) ($g['Provinsi'] ?? '')), $provinsi) !== 0) {
+                continue;
+            }
+            if ($kabupaten !== '' && strcasecmp(trim((string) ($g['Kabupaten'] ?? '')), $kabupaten) !== 0) {
+                continue;
+            }
+
+            $tpq = $tpqMap[$g['IdTpq'] ?? ''] ?? null;
+            $gKel = trim((string) ($g['KelurahanDesa'] ?? ($tpq['KelurahanDesa'] ?? '')));
+            if ($kelurahan !== '' && strcasecmp($gKel, $kelurahan) !== 0) {
+                continue;
+            }
+
+            if ($idTpq !== '' && (string) ($g['IdTpq'] ?? '') !== $idTpq) {
+                continue;
+            }
+
+            $namaTpq = $tpq['NamaTpq'] ?? ($g['TempatTugas'] ?? '-');
+            if ($search !== '') {
+                $haystack = strtolower($g['IdGuru'] . ' ' . ($g['Nama'] ?? '') . ' ' . $namaTpq . ' ' . $gKel);
+                if (strpos($haystack, strtolower($search)) === false) {
+                    continue;
+                }
+            }
+
+            $candidates[] = [
+                'IdGuru'                => $g['IdGuru'],
+                'Nama'                  => $g['Nama'],
+                'IdTpq'                 => $g['IdTpq'],
+                'NamaTpq'               => $namaTpq,
+                'KelurahanDesa'         => $gKel !== '' ? $gKel : '-',
+                'Kabupaten'             => $g['Kabupaten'] ?? '-',
+                'Provinsi'              => $g['Provinsi'] ?? '-',
+                'JenisPenerimaInsentif' => $g['JenisPenerimaInsentif'] ?? '',
+                'Status'                => $g['Status'] ?? '0',
+                'alreadyInList'         => $alreadyInList,
+            ];
+        }
+
+        return $this->response->setJSON([
+            'success'    => true,
+            'candidates' => $candidates,
+            'total'      => count($candidates),
+        ]);
+    }
+
+    /**
+     * Tambahkan satu atau banyak guru terpilih ke sebuah list insentif.
+     */
+    public function addPeserta()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idList          = (int) ($this->request->getPost('idList') ?? 0);
+        $guruIds         = $this->request->getPost('guruIds');
+        $defaultStatusId = (int) ($this->request->getPost('defaultKategoriStatus') ?? 0);
+        $defaultPeranId  = (int) ($this->request->getPost('defaultKategoriPeran') ?? 0);
+
+        if ($idList <= 0 || !$this->listModel->find($idList)) {
+            return $this->jsonError('Daftar insentif tidak valid.', 404);
+        }
+        if (empty($guruIds) || !is_array($guruIds)) {
+            return $this->jsonError('Pilih minimal satu guru.');
+        }
+
+        $guruIds = array_values(array_unique(array_filter(array_map('trim', $guruIds))));
+        if (empty($guruIds)) {
+            return $this->jsonError('Data guru yang dipilih kosong.');
+        }
+
+        // Map existing peserta di list ini untuk mencegah duplikasi
+        $existingMap = [];
+        foreach ($this->pesertaModel->where('IdList', $idList)->findAll() as $p) {
+            $existingMap[$p['IdGuru']] = true;
+        }
+
+        // Ambil data guru terpilih
+        $guruRows = $this->guruModel->whereIn('IdGuru', $guruIds)->findAll();
+        $guruMap = [];
+        foreach ($guruRows as $g) {
+            $guruMap[$g['IdGuru']] = $g;
+        }
+
+        // Siapkan fallback kategori peran berdasarkan JenisPenerimaInsentif dan kategori default status
+        $peranByName = [];
+        foreach ($this->kategoriModel->getByGrup('peran', false) as $kp) {
+            $peranByName[strtolower(trim($kp['Nama']))] = (int) $kp['id'];
+        }
+
+        $fallbackStatusId = $defaultStatusId > 0 ? $defaultStatusId : null;
+        if ($fallbackStatusId === null) {
+            $nonPns = $this->kategoriModel->where('Kode', 'non_pns_p3k')->first();
+            $fallbackStatusId = $nonPns ? (int) $nonPns['id'] : null;
+        }
+
+        // Ambil histori kategori terakhir guru dari list lain jika ada
+        $prevKategoriByGuru = [];
+        $prevRows = $this->pesertaModel
+            ->whereIn('IdGuru', $guruIds)
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        foreach ($prevRows as $pr) {
+            if (!isset($prevKategoriByGuru[$pr['IdGuru']])) {
+                $prevKategoriByGuru[$pr['IdGuru']] = $pr;
+            }
+        }
+
+        $addedCount   = 0;
+        $skippedCount = 0;
+        $syncPeranGuru = [];
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            foreach ($guruIds as $idGuru) {
+                if (isset($existingMap[$idGuru]) || !isset($guruMap[$idGuru])) {
+                    $skippedCount++;
+                    continue;
+                }
+
+                $guru = $guruMap[$idGuru];
+                $prev = $prevKategoriByGuru[$idGuru] ?? null;
+
+                $statusToUse = $defaultStatusId > 0
+                    ? $defaultStatusId
+                    : (!empty($prev['IdKategoriStatus']) ? (int) $prev['IdKategoriStatus'] : $fallbackStatusId);
+
+                $peranToUse = $defaultPeranId > 0 ? $defaultPeranId : null;
+                if ($peranToUse === null) {
+                    $jenisLama = strtolower(trim((string) ($guru['JenisPenerimaInsentif'] ?? '')));
+                    if ($jenisLama !== '' && isset($peranByName[$jenisLama])) {
+                        $peranToUse = $peranByName[$jenisLama];
+                    } elseif (!empty($prev['IdKategoriPeran'])) {
+                        $peranToUse = (int) $prev['IdKategoriPeran'];
+                    }
+                }
+
+                $this->pesertaModel->insert([
+                    'IdList'           => $idList,
+                    'IdGuru'           => $idGuru,
+                    'IdTpq'            => $guru['IdTpq'] ?? null,
+                    'IdKategoriStatus' => $statusToUse,
+                    'IdKategoriPeran'  => $peranToUse,
+                    'Catatan'          => null,
+                ]);
+                $addedCount++;
+
+                if ($peranToUse !== null) {
+                    $syncPeranGuru[$peranToUse][] = $idGuru;
+                }
+            }
+
+            foreach ($syncPeranGuru as $katId => $gIds) {
+                $this->syncGuruJenisPenerimaInsentif($gIds, (int) $katId);
+            }
+
+            $db->transCommit();
+            return $this->response->setJSON([
+                'success'      => true,
+                'addedCount'   => $addedCount,
+                'skippedCount' => $skippedCount,
+                'message'      => "{$addedCount} guru berhasil ditambahkan" . ($skippedCount > 0 ? " ({$skippedCount} sudah terdaftar/dilewati)." : '.'),
+            ]);
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'InsentifPeserta::addPeserta error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menambahkan peserta: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Perbarui kategori (Status Kepegawaian / Peran) atau catatan peserta (inline maupun massal).
+     */
+    public function updatePesertaKategori()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idPeserta  = (int) ($this->request->getPost('idPeserta') ?? 0);
+        $pesertaIds = $this->request->getPost('pesertaIds');
+        $field      = (string) ($this->request->getPost('field') ?? '');
+        $value      = $this->request->getPost('value');
+
+        $targetIds = [];
+        if (is_array($pesertaIds) && !empty($pesertaIds)) {
+            $targetIds = array_values(array_unique(array_filter(array_map('intval', $pesertaIds))));
+        } elseif ($idPeserta > 0) {
+            $targetIds = [$idPeserta];
+        }
+
+        if (empty($targetIds)) {
+            return $this->jsonError('Peserta tidak dipilih.');
+        }
+
+        $rows = $this->pesertaModel->whereIn('id', $targetIds)->findAll();
+        if (empty($rows)) {
+            return $this->jsonError('Data peserta tidak ditemukan.', 404);
+        }
+
+        $updateData = [];
+        $syncPeranId = null;
+        $shouldSyncPeran = false;
+
+        if ($field === 'status') {
+            $katId = ($value === '' || $value === null) ? null : (int) $value;
+            if ($katId !== null && !$this->kategoriModel->where('id', $katId)->where('Grup', 'status_kepegawaian')->first()) {
+                return $this->jsonError('Kategori status kepegawaian tidak valid.');
+            }
+            $updateData['IdKategoriStatus'] = $katId;
+        } elseif ($field === 'peran') {
+            $katId = ($value === '' || $value === null) ? null : (int) $value;
+            if ($katId !== null && !$this->kategoriModel->where('id', $katId)->where('Grup', 'peran')->first()) {
+                return $this->jsonError('Kategori peran tidak valid.');
+            }
+            $updateData['IdKategoriPeran'] = $katId;
+            $syncPeranId = $katId;
+            $shouldSyncPeran = true;
+        } elseif ($field === 'catatan') {
+            $updateData['Catatan'] = trim((string) $value) !== '' ? trim((string) $value) : null;
+        } else {
+            return $this->jsonError('Field pembaruan tidak dikenal.');
+        }
+
+        try {
+            $this->pesertaModel->whereIn('id', $targetIds)->set($updateData)->update();
+
+            if ($shouldSyncPeran) {
+                $guruIds = array_values(array_unique(array_column($rows, 'IdGuru')));
+                $this->syncGuruJenisPenerimaInsentif($guruIds, $syncPeranId);
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => count($targetIds) > 1
+                    ? count($targetIds) . ' peserta berhasil diperbarui.'
+                    : 'Data peserta berhasil diperbarui.',
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'InsentifPeserta::updatePesertaKategori error: ' . $e->getMessage());
+            return $this->jsonError('Gagal memperbarui peserta: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Hapus satu atau banyak peserta dari sebuah list (data master guru tetap aman).
+     */
+    public function removePeserta()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idPeserta  = (int) ($this->request->getPost('idPeserta') ?? 0);
+        $pesertaIds = $this->request->getPost('pesertaIds');
+
+        $targetIds = [];
+        if (is_array($pesertaIds) && !empty($pesertaIds)) {
+            $targetIds = array_values(array_unique(array_filter(array_map('intval', $pesertaIds))));
+        } elseif ($idPeserta > 0) {
+            $targetIds = [$idPeserta];
+        }
+
+        if (empty($targetIds)) {
+            return $this->jsonError('Pilih peserta yang akan dihapus dari list.');
+        }
+
+        try {
+            $this->pesertaModel->whereIn('id', $targetIds)->delete();
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => count($targetIds) . ' peserta berhasil dikeluarkan dari list.',
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'InsentifPeserta::removePeserta error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menghapus peserta: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Simpan centang setting berkas wajib untuk sebuah list.
+     */
+    public function saveBerkasSetting()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idList    = (int) ($this->request->getPost('idList') ?? 0);
+        $cekBerkas = (int) ($this->request->getPost('cekBerkas') ?? 0) === 1 ? 1 : 0;
+        $berkasIds = $this->request->getPost('berkasIds');
+
+        if ($idList <= 0 || !$this->listModel->find($idList)) {
+            return $this->jsonError('Daftar insentif tidak ditemukan.', 404);
+        }
+
+        $cleanIds = [];
+        if (is_array($berkasIds)) {
+            $cleanIds = array_values(array_unique(array_filter(array_map('intval', $berkasIds))));
+        }
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            $this->listModel->update($idList, ['CekBerkas' => $cekBerkas]);
+            $this->listBerkasModel->where('IdList', $idList)->delete();
+
+            $ord = 1;
+            foreach ($cleanIds as $bmId) {
+                if ($this->berkasMasterModel->find($bmId)) {
+                    $this->listBerkasModel->insert([
+                        'IdList'         => $idList,
+                        'IdBerkasMaster' => $bmId,
+                        'Urutan'         => $ord++,
+                    ]);
+                }
+            }
+
+            $db->transCommit();
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Pengaturan berkas wajib berhasil disimpan (' . count($cleanIds) . ' berkas dipilih).',
+            ]);
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'InsentifPeserta::saveBerkasSetting error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menyimpan pengaturan berkas: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Tambah atau ubah master jenis berkas.
+     */
+    public function saveBerkasMaster()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id            = (int) ($this->request->getPost('id') ?? 0);
+        $namaBerkas    = trim((string) $this->request->getPost('NamaBerkas'));
+        $mapNamaBerkas = trim((string) $this->request->getPost('MapNamaBerkas'));
+        $mapDataBerkas = trim((string) $this->request->getPost('MapDataBerkas'));
+        $keterangan    = trim((string) $this->request->getPost('Keterangan'));
+        $urutan        = (int) ($this->request->getPost('Urutan') ?? 0);
+
+        if ($namaBerkas === '') {
+            return $this->jsonError('Nama berkas wajib diisi.');
+        }
+        if ($mapNamaBerkas === '') {
+            $mapNamaBerkas = $namaBerkas;
+        }
+
+        $kode = url_title($namaBerkas . ($mapDataBerkas !== '' ? '_' . $mapDataBerkas : ''), '_', true);
+        if ($kode === '') {
+            $kode = 'berkas_' . time();
+        }
+
+        $payload = [
+            'NamaBerkas'    => $namaBerkas,
+            'MapNamaBerkas' => $mapNamaBerkas,
+            'MapDataBerkas' => $mapDataBerkas !== '' ? $mapDataBerkas : null,
+            'Keterangan'    => $keterangan !== '' ? $keterangan : null,
+            'Urutan'        => $urutan,
+        ];
+
+        try {
+            if ($id > 0) {
+                $existing = $this->berkasMasterModel->find($id);
+                if (!$existing) {
+                    return $this->jsonError('Master berkas tidak ditemukan.', 404);
+                }
+                $this->berkasMasterModel->update($id, $payload);
+                $msg = 'Master berkas berhasil diperbarui.';
+            } else {
+                // Pastikan kode unik
+                $baseKode = $kode;
+                $suffix = 1;
+                while ($this->berkasMasterModel->where('Kode', $kode)->first()) {
+                    $kode = $baseKode . '_' . $suffix++;
+                }
+                $payload['Kode'] = $kode;
+                $payload['IsDefault'] = 0;
+                $payload['Aktif'] = 1;
+                $this->berkasMasterModel->insert($payload);
+                $msg = 'Master berkas baru berhasil ditambahkan.';
+            }
+
+            return $this->response->setJSON(['success' => true, 'message' => $msg]);
+        } catch (\Throwable $e) {
+            log_message('error', 'InsentifPeserta::saveBerkasMaster error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menyimpan master berkas: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Aktif/nonaktifkan master berkas.
+     */
+    public function toggleBerkasMaster()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id = (int) ($this->request->getPost('id') ?? 0);
+        $row = $this->berkasMasterModel->find($id);
+        if (!$row) {
+            return $this->jsonError('Master berkas tidak ditemukan.', 404);
+        }
+
+        $newAktif = ((int) $row['Aktif'] === 1) ? 0 : 1;
+        $this->berkasMasterModel->update($id, ['Aktif' => $newAktif]);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'aktif'   => $newAktif,
+            'message' => $newAktif === 1 ? 'Master berkas diaktifkan.' : 'Master berkas dinonaktifkan.',
+        ]);
+    }
+
+    /**
+     * Hapus master berkas custom yang tidak terpakai di list.
+     */
+    public function deleteBerkasMaster()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id = (int) ($this->request->getPost('id') ?? 0);
+        $row = $this->berkasMasterModel->find($id);
+        if (!$row) {
+            return $this->jsonError('Master berkas tidak ditemukan.', 404);
+        }
+        if ((int) ($row['IsDefault'] ?? 0) === 1) {
+            return $this->jsonError('Berkas bawaan sistem tidak dapat dihapus (bisa dinonaktifkan).');
+        }
+        if ($this->listBerkasModel->where('IdBerkasMaster', $id)->countAllResults() > 0) {
+            return $this->jsonError('Berkas ini sedang dipakai di salah satu list. Lepaskan dari setting list terlebih dahulu.');
+        }
+
+        $this->berkasMasterModel->delete($id);
+        return $this->response->setJSON(['success' => true, 'message' => 'Master berkas berhasil dihapus.']);
+    }
+
+    /**
+     * Sinkronisasi otomatis master berkas dari Berkas Lampiran Custom & jenis berkas aktual di tbl_guru_berkas.
+     */
+    public function syncBerkasMaster()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $added = $this->berkasMasterModel->autoSyncFromLampiranAndBerkas();
+
+        return $this->response->setJSON([
+            'success' => true,
+            'added'   => $added,
+            'message' => $added > 0
+                ? "{$added} jenis berkas baru berhasil disinkronkan ke Master Berkas."
+                : 'Semua jenis berkas sudah tersinkron.',
+        ]);
+    }
+
+    /**
+     * Tambah atau ubah kategori dinamis (Status Kepegawaian / Peran).
+     */
+    public function saveKategori()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id     = (int) ($this->request->getPost('id') ?? 0);
+        $nama   = trim((string) $this->request->getPost('Nama'));
+        $grup   = (string) ($this->request->getPost('Grup') ?? 'peran');
+        $warna  = (string) ($this->request->getPost('Warna') ?? 'secondary');
+        $urutan = (int) ($this->request->getPost('Urutan') ?? 0);
+
+        if ($nama === '') {
+            return $this->jsonError('Nama kategori wajib diisi.');
+        }
+        if (!in_array($grup, ['status_kepegawaian', 'peran'], true)) {
+            return $this->jsonError('Grup kategori tidak valid.');
+        }
+        if (!in_array($warna, ['primary', 'secondary', 'success', 'info', 'warning', 'danger', 'dark'], true)) {
+            $warna = 'secondary';
+        }
+
+        try {
+            if ($id > 0) {
+                $existing = $this->kategoriModel->find($id);
+                if (!$existing) {
+                    return $this->jsonError('Kategori tidak ditemukan.', 404);
+                }
+
+                $this->kategoriModel->update($id, [
+                    'Nama'   => $nama,
+                    'Grup'   => $grup,
+                    'Warna'  => $warna,
+                    'Urutan' => $urutan,
+                ]);
+
+                // Jika nama kategori Peran berubah, sinkronkan ke tbl_guru peserta terkait
+                if ($grup === 'peran' && $existing['Nama'] !== $nama) {
+                    $affected = $this->pesertaModel->where('IdKategoriPeran', $id)->findAll();
+                    if (!empty($affected)) {
+                        $guruIds = array_values(array_unique(array_column($affected, 'IdGuru')));
+                        $this->syncGuruJenisPenerimaInsentif($guruIds, $id);
+                    }
+                }
+
+                $msg = 'Kategori berhasil diperbarui.';
+            } else {
+                $kode = url_title($nama, '_', true);
+                $baseKode = $kode !== '' ? $kode : 'kat';
+                $suffix = 1;
+                while ($this->kategoriModel->where('Kode', $kode)->first()) {
+                    $kode = $baseKode . '_' . $suffix++;
+                }
+
+                $this->kategoriModel->insert([
+                    'Kode'      => $kode,
+                    'Nama'      => $nama,
+                    'Grup'      => $grup,
+                    'Warna'     => $warna,
+                    'Urutan'    => $urutan,
+                    'IsDefault' => 0,
+                    'Aktif'     => 1,
+                ]);
+                $msg = 'Kategori baru berhasil ditambahkan.';
+            }
+
+            return $this->response->setJSON(['success' => true, 'message' => $msg]);
+        } catch (\Throwable $e) {
+            log_message('error', 'InsentifPeserta::saveKategori error: ' . $e->getMessage());
+            return $this->jsonError('Gagal menyimpan kategori: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Aktif/nonaktifkan kategori.
+     */
+    public function toggleKategori()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id = (int) ($this->request->getPost('id') ?? 0);
+        $row = $this->kategoriModel->find($id);
+        if (!$row) {
+            return $this->jsonError('Kategori tidak ditemukan.', 404);
+        }
+
+        $newAktif = ((int) $row['Aktif'] === 1) ? 0 : 1;
+        $this->kategoriModel->update($id, ['Aktif' => $newAktif]);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'aktif'   => $newAktif,
+            'message' => $newAktif === 1 ? 'Kategori diaktifkan.' : 'Kategori dinonaktifkan.',
+        ]);
+    }
+
+    /**
+     * Hapus kategori custom yang belum dipakai peserta.
+     */
+    public function deleteKategori()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id = (int) ($this->request->getPost('id') ?? 0);
+        $row = $this->kategoriModel->find($id);
+        if (!$row) {
+            return $this->jsonError('Kategori tidak ditemukan.', 404);
+        }
+        if ((int) ($row['IsDefault'] ?? 0) === 1) {
+            return $this->jsonError('Kategori bawaan sistem tidak dapat dihapus (bisa dinonaktifkan).');
+        }
+
+        $usedCount = $this->pesertaModel
+            ->groupStart()
+            ->where('IdKategoriStatus', $id)
+            ->orWhere('IdKategoriPeran', $id)
+            ->groupEnd()
+            ->countAllResults();
+
+        if ($usedCount > 0) {
+            return $this->jsonError("Kategori sedang dipakai oleh {$usedCount} peserta. Ubah peserta terlebih dahulu atau nonaktifkan kategori.");
+        }
+
+        $this->kategoriModel->delete($id);
+        return $this->response->setJSON(['success' => true, 'message' => 'Kategori berhasil dihapus.']);
+    }
+
+    /**
+     * Export daftar peserta insentif ke Excel (.xls HTML table dengan format teks untuk NIK/Rekening).
+     */
+    public function exportExcel($idList)
+    {
+        if ($deny = $this->guardAdmin(false)) {
+            return $deny;
+        }
+
+        $exportData = $this->prepareExportData((int) $idList);
+        if ($exportData === null) {
+            return redirect()->to(base_url('backend/insentif'))->with('error', 'Daftar insentif tidak ditemukan.');
+        }
+
+        $list           = $exportData['list'];
+        $rows           = $exportData['rows'];
+        $requiredBerkas = $exportData['requiredBerkas'];
+
+        $filename = 'Peserta_Insentif_' . url_title($list['NamaList'], '_', true) . '_' . date('Ymd_His') . '.xls';
+
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
+
+        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        echo "\xEF\xBB\xBF";
+        ?>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <style>
+                table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; font-size: 11px; }
+                th, td { border: 1px solid #333; padding: 5px 7px; vertical-align: middle; }
+                th { background-color: #1f4e78; color: #ffffff; text-align: center; font-weight: bold; }
+                .text-cell { mso-number-format: "\@"; }
+                .center { text-align: center; }
+                .ready { color: #155724; background-color: #d4edda; font-weight: bold; }
+                .missing { color: #721c24; background-color: #f8d7da; font-weight: bold; }
+            </style>
+        </head>
+        <body>
+            <h3><?= esc($list['NamaList']) ?> (<?= esc(ucfirst($list['Level'])) ?> - Tahun <?= esc($list['TahunAnggaran']) ?>)</h3>
+            <p>Wilayah: <?= esc($list['Provinsi'] ?? '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc($list['Kabupaten']) : '' ?> | Total Tampil: <?= count($rows) ?> Peserta | Dicetak: <?= date('d-m-Y H:i') ?></p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>NIK (IdGuru)</th>
+                        <th>Nama Guru</th>
+                        <th>Lembaga TPQ</th>
+                        <th>Kelurahan/Desa</th>
+                        <th>Status Kepegawaian</th>
+                        <th>Peran / Kategori</th>
+                        <th>No. Rek BPR</th>
+                        <th>No. Rek BRK</th>
+                        <?php foreach ($requiredBerkas as $rb): ?>
+                            <th><?= esc($rb['NamaBerkas']) ?></th>
+                        <?php endforeach; ?>
+                        <?php if (!empty($requiredBerkas)): ?>
+                            <th>Kelengkapan Berkas</th>
+                        <?php endif; ?>
+                        <th>Catatan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($rows)): ?>
+                        <tr>
+                            <td colspan="<?= 10 + count($requiredBerkas) + (!empty($requiredBerkas) ? 1 : 0) ?>" class="center">Tidak ada data peserta sesuai filter.</td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($rows as $idx => $r): $g = $r['guru']; ?>
+                            <tr>
+                                <td class="center"><?= $idx + 1 ?></td>
+                                <td class="text-cell"><?= esc($r['IdGuru']) ?></td>
+                                <td><?= esc($g['Nama'] ?? '-') ?></td>
+                                <td><?= esc($r['NamaTpq']) ?></td>
+                                <td><?= esc($r['KelurahanTpq']) ?></td>
+                                <td class="center"><?= esc($r['namaStatus'] ?: '-') ?></td>
+                                <td class="center"><?= esc($r['namaPeran'] ?: '-') ?></td>
+                                <td class="text-cell"><?= esc($g['NoRekBpr'] ?? '-') ?></td>
+                                <td class="text-cell"><?= esc($g['NoRekRiauKepri'] ?? '-') ?></td>
+                                <?php foreach ($requiredBerkas as $rb): ?>
+                                    <?php $st = $r['berkasStatuses'][(int) $rb['IdBerkasMaster']] ?? ['ready' => false]; ?>
+                                    <td class="center <?= $st['ready'] ? 'ready' : 'missing' ?>">
+                                        <?= $st['ready'] ? 'READY' : 'BELUM' ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <?php if (!empty($requiredBerkas)): ?>
+                                    <td class="center <?= $r['isComplete'] ? 'ready' : 'missing' ?>">
+                                        <?= $r['isComplete'] ? 'LENGKAP' : ($r['readyCount'] . '/' . $r['totalRequired']) ?>
+                                    </td>
+                                <?php endif; ?>
+                                <td><?= esc($r['Catatan'] ?? '') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </body>
+        </html>
+        <?php
+        exit;
+    }
+
+    /**
+     * Export rekap & daftar peserta insentif ke PDF (Dompdf A4 Landscape).
+     */
+    public function exportPdf($idList)
+    {
+        if ($deny = $this->guardAdmin(false)) {
+            return $deny;
+        }
+
+        $exportData = $this->prepareExportData((int) $idList);
+        if ($exportData === null) {
+            return redirect()->to(base_url('backend/insentif'))->with('error', 'Daftar insentif tidak ditemukan.');
+        }
+
+        $html = view('backend/insentif/pdf_export', $exportData);
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('isJavascriptEnabled', false);
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
+
+        $filename = 'Rekap_Peserta_' . url_title($exportData['list']['NamaList'], '_', true) . '_' . date('Ymd') . '.pdf';
+
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+            ->setBody($dompdf->output());
+    }
+
+    /**
+     * Siapkan data & filter untuk keperluan export Excel / PDF.
+     */
+    private function prepareExportData(int $idList): ?array
+    {
+        $list = $this->listModel->find($idList);
+        if (!$list) {
+            return null;
+        }
+
+        $requiredBerkas = !empty($list['CekBerkas'])
+            ? $this->listBerkasModel->getBerkasForList($idList)
+            : [];
+
+        $hydrated = $this->pesertaModel->getHydratedPesertaByList($idList, $requiredBerkas);
+        $rows = $hydrated['rows'];
+
+        $filterStatus      = (string) ($this->request->getGet('status_kat') ?? '');
+        $filterPeran       = (string) ($this->request->getGet('peran_kat') ?? '');
+        $filterTpq         = (string) ($this->request->getGet('tpq') ?? '');
+        $filterKelengkapan = (string) ($this->request->getGet('kelengkapan') ?? '');
+
+        $filtered = array_values(array_filter($rows, static function (array $r) use ($filterStatus, $filterPeran, $filterTpq, $filterKelengkapan): bool {
+            if ($filterStatus !== '') {
+                if ($filterStatus === 'unassigned' && $r['IdKategoriStatus'] !== null) {
+                    return false;
+                }
+                if ($filterStatus !== 'unassigned' && (string) ($r['IdKategoriStatus'] ?? '') !== $filterStatus) {
+                    return false;
+                }
+            }
+            if ($filterPeran !== '') {
+                if ($filterPeran === 'unassigned' && $r['IdKategoriPeran'] !== null) {
+                    return false;
+                }
+                if ($filterPeran !== 'unassigned' && (string) ($r['IdKategoriPeran'] ?? '') !== $filterPeran) {
+                    return false;
+                }
+            }
+            if ($filterTpq !== '' && (string) ($r['IdTpq'] ?? '') !== $filterTpq) {
+                return false;
+            }
+            if ($filterKelengkapan === 'lengkap' && !$r['isComplete']) {
+                return false;
+            }
+            if ($filterKelengkapan === 'belum' && $r['isComplete']) {
+                return false;
+            }
+            return true;
+        }));
+
+        return [
+            'list'           => $list,
+            'rows'           => $filtered,
+            'summary'        => $hydrated['summary'],
+            'requiredBerkas' => $requiredBerkas,
+            'filters'        => [
+                'status_kat'  => $filterStatus,
+                'peran_kat'   => $filterPeran,
+                'tpq'         => $filterTpq,
+                'kelengkapan' => $filterKelengkapan,
+            ],
+        ];
+    }
+
+    /**
+     * Sinkronkan kolom legacy tbl_guru.JenisPenerimaInsentif agar cetak PDF lama tetap sesuai.
+     */
+    private function syncGuruJenisPenerimaInsentif(array $guruIds, ?int $idKategoriPeran): void
+    {
+        if (empty($guruIds)) {
+            return;
+        }
+
+        $namaPeran = null;
+        if ($idKategoriPeran !== null && $idKategoriPeran > 0) {
+            $kat = $this->kategoriModel->find($idKategoriPeran);
+            if ($kat && ($kat['Grup'] ?? '') === 'peran') {
+                $namaPeran = $kat['Nama'];
+            }
+        }
+
+        $db = \Config\Database::connect();
+        $db->table('tbl_guru')
+            ->whereIn('IdGuru', $guruIds)
+            ->update(['JenisPenerimaInsentif' => $namaPeran]);
+    }
+
+    /**
+     * Ambil nilai distinct wilayah dari tbl_guru untuk dropdown dinamis.
+     */
+    private function getDistinctWilayah(): array
+    {
+        $db = \Config\Database::connect();
+        $rows = $db->table('tbl_guru')
+            ->select('Provinsi, Kabupaten, KelurahanDesa')
+            ->get()
+            ->getResultArray();
+
+        $provinsi = [];
+        $kabupaten = [];
+        $kelurahan = [];
+
+        foreach ($rows as $r) {
+            $p = trim((string) ($r['Provinsi'] ?? ''));
+            $k = trim((string) ($r['Kabupaten'] ?? ''));
+            $kl = trim((string) ($r['KelurahanDesa'] ?? ''));
+            if ($p !== '') {
+                $provinsi[strtoupper($p)] = $p;
+            }
+            if ($k !== '') {
+                $kabupaten[strtoupper($k)] = $k;
+            }
+            if ($kl !== '') {
+                $kelurahan[strtolower($kl)] = ucwords(strtolower($kl));
+            }
+        }
+
+        ksort($provinsi);
+        ksort($kabupaten);
+        asort($kelurahan);
+
+        return [
+            'provinsi'  => array_values($provinsi),
+            'kabupaten' => array_values($kabupaten),
+            'kelurahan' => array_values($kelurahan),
+        ];
+    }
+
+    private function getLampiranPrintConfig(): array
+    {
+        $defaults = ['ktp' => true, 'bpr' => true, 'brk' => false, 'kk' => true];
+        $saved = $this->toolsModel->getSetting('default', 'guru_berkas_print_config');
+        if (!is_array($saved)) {
+            return $defaults;
+        }
+        return [
+            'ktp' => isset($saved['ktp']) ? (bool) $saved['ktp'] : true,
+            'bpr' => isset($saved['bpr']) ? (bool) $saved['bpr'] : true,
+            'brk' => isset($saved['brk']) ? (bool) $saved['brk'] : false,
+            'kk'  => isset($saved['kk']) ? (bool) $saved['kk'] : true,
+        ];
+    }
+
+    private function getCustomLampiranSettings(bool $activeOnly = false): array
+    {
+        $raw = $this->toolsModel->getSetting('default', 'guru_berkas_lampiran_custom');
+        if (!is_array($raw)) {
+            return [];
+        }
+        $items = [];
+        foreach ($raw as $row) {
+            if (!is_array($row) || empty($row['nama'])) {
+                continue;
+            }
+            $aktif = isset($row['aktif']) ? (bool) $row['aktif'] : true;
+            if ($activeOnly && !$aktif) {
+                continue;
+            }
+            $items[] = [
+                'kode'             => (string) ($row['kode'] ?? url_title((string) $row['nama'], '_', true)),
+                'nama'             => trim((string) $row['nama']),
+                'deskripsi'        => trim((string) ($row['deskripsi'] ?? '')),
+                'include_in_print' => isset($row['include_in_print']) ? (bool) $row['include_in_print'] : false,
+                'aktif'            => $aktif,
+            ];
+        }
+        return $items;
+    }
+
+    /**
+     * Pastikan hanya Admin yang dapat mengakses semua aksi di controller ini.
+     */
+    private function guardAdmin(bool $isJson)
+    {
+        if (function_exists('in_groups') && in_groups('Admin')) {
+            return null;
+        }
+
+        if ($isJson || $this->request->isAJAX()) {
+            return $this->jsonError('Akses ditolak. Fitur ini khusus Admin.', 403);
+        }
+
+        return redirect()->to(base_url('/'))->with('error', 'Akses ditolak. Halaman ini khusus Admin.');
+    }
+
+    private function jsonError(string $message, int $status = 400)
+    {
+        return $this->response->setStatusCode($status)->setJSON([
+            'success' => false,
+            'message' => $message,
+        ]);
+    }
+}
