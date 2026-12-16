@@ -1951,7 +1951,11 @@ $statusBadgeMap = [
 
     // ===== Helper modal aman: cegah backdrop hitam menggantung =====
     function cleanupStrayBackdrop() {
-        if ($('.modal.show').length === 0) {
+        const anyActive = $('.modal').filter(function() {
+            const inst = $(this).data('bs.modal');
+            return $(this).hasClass('show') || (inst && (inst._isShown || inst._isTransitioning));
+        }).length > 0;
+        if (!anyActive) {
             $('.modal-backdrop').remove();
             $('body').removeClass('modal-open').css({ 'padding-right': '', 'overflow': '' });
         }
