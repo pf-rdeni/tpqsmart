@@ -1019,3 +1019,27 @@
         </div>
     </div>
 </div>
+
+<!-- MODAL: Aksi per Peserta -->
+<div class="modal fade" id="modalAksiPeserta" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title font-weight-bold"><i class="fas fa-bolt text-primary"></i> Aksi: <span id="aksiPesertaNama"></span></h6>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span>&times;</span></button>
+            </div>
+            <div class="modal-body p-2">
+                <div class="small text-muted px-2 mb-1">Cetak Dokumen</div>
+                <button type="button" class="btn btn-info btn-block btn-sm text-left aksi-pop-btn" data-target=".btn-print-all"><i class="fas fa-file-pdf fa-fw"></i> Cetak Semua Dokumen (1 PDF)</button>
+                <button type="button" class="btn btn-outline-primary btn-block btn-sm text-left aksi-pop-btn" data-target='a[href*="printSuratPernyataanAsn"]'><i class="fas fa-file-alt fa-fw"></i> Surat Pernyataan ASN</button>
+                <button type="button" class="btn btn-outline-secondary btn-block btn-sm text-left aksi-pop-btn" data-target='a[href*="printSuratPernyataanInsentif"]'><i class="fas fa-file-alt fa-fw"></i> Surat Pernyataan Insentif</button>
+                <button type="button" class="btn btn-outline-success btn-block btn-sm text-left aksi-pop-btn" data-target='a[href*="printSuratRekomendasi"]'><i class="fas fa-file-signature fa-fw"></i> Surat Rekomendasi</button>
+                <button type="button" class="btn btn-outline-warning btn-block btn-sm text-left aksi-pop-btn" data-target=".btn-lampiran"><i class="fas fa-paperclip fa-fw"></i> Lampiran Berkas</button>
+                <div class="small text-muted px-2 mt-2 mb-1">Data &amp; Peserta</div>
+                <button type="button" class="btn btn-outline-dark btn-block btn-sm text-left aksi-pop-rek" data-focus="BPR"><i class="fas fa-pen fa-fw"></i> Edit No. Rekening BPR</button>
+                <button type="button" class="btn btn-outline-dark btn-block btn-sm text-left aksi-pop-rek" data-focus="BRK"><i class="fas fa-pen fa-fw"></i> Edit No. Rekening BRK</button>
+                <button type="button" class="btn btn-outline-danger btn-block btn-sm text-left aksi-pop-btn" data-target=".btn-remove-peserta"><i class="fas fa-user-minus fa-fw"></i> Keluarkan dari List</button>
+            </div>
+        </div>
+    </div>
+</div>

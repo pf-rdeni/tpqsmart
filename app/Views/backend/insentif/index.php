@@ -509,18 +509,18 @@ $statusBadgeMap = [
                                                 <div class="small mt-1">
                                                     <span class="mr-2">
                                                         BPR: <strong class="row-rek-bpr <?= !empty($g['NoRekBpr']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekBpr'] ?: '-') ?></strong>
+                                                        <button type="button" class="btn btn-link btn-xs p-0 ml-1 btn-edit-rekening" data-focus="BPR"
+                                                                data-id-guru="<?= esc($idGuru) ?>" data-nama="<?= esc($g['Nama'] ?? '') ?>" title="Ubah No. Rekening BPR">
+                                                            <i class="fas fa-pen text-muted"></i>
+                                                        </button>
                                                     </span>
                                                     <span>
                                                         BRK: <strong class="row-rek-brk <?= !empty($g['NoRekRiauKepri']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekRiauKepri'] ?: '-') ?></strong>
+                                                        <button type="button" class="btn btn-link btn-xs p-0 ml-1 btn-edit-rekening" data-focus="BRK"
+                                                                data-id-guru="<?= esc($idGuru) ?>" data-nama="<?= esc($g['Nama'] ?? '') ?>" title="Ubah No. Rekening BRK">
+                                                            <i class="fas fa-pen text-muted"></i>
+                                                        </button>
                                                     </span>
-                                                    <button type="button" class="btn btn-link btn-xs p-0 ml-1 btn-edit-rekening"
-                                                            data-id-guru="<?= esc($idGuru) ?>"
-                                                            data-nama="<?= esc($g['Nama'] ?? '') ?>"
-                                                            data-bpr="<?= esc($g['NoRekBpr'] ?? '') ?>"
-                                                            data-brk="<?= esc($g['NoRekRiauKepri'] ?? '') ?>"
-                                                            title="Ubah No. Rekening">
-                                                        <i class="fas fa-pen text-muted"></i>
-                                                    </button>
                                                 </div>
                                             </td>
                                             <td class="align-middle">
@@ -576,7 +576,7 @@ $statusBadgeMap = [
                                                                 </span>
                                                             <?php endif; ?>
                                                             <button type="button"
-                                                                    class="btn btn-xs btn-outline-warning btn-open-upload-berkas"
+                                                                    class="btn btn-xs btn-outline-warning btn-open-upload-berkas d-none"
                                                                     data-mode="edit"
                                                                     data-berkas-id="<?= (int) ($st['berkasId'] ?? 0) ?>"
                                                                     data-file-url="<?= !empty($st['fileExists']) ? esc($st['fileUrl']) : '' ?>"
@@ -606,6 +606,11 @@ $statusBadgeMap = [
                                                 </td>
                                             <?php endif; ?>
                                             <td class="text-center align-middle">
+                                                <button type="button" class="btn btn-primary btn-sm btn-aksi-peserta"
+                                                        data-nama="<?= esc(function_exists('formatNamaGuru') ? formatNamaGuru($g['Nama'] ?? '') : ($g['Nama'] ?? '')) ?>">
+                                                    <i class="fas fa-ellipsis-v"></i> Aksi
+                                                </button>
+                                                <div class="d-none aksi-hidden-source">
                                                 <div class="btn-group btn-group-sm mb-1" role="group">
                                                     <button type="button" class="btn btn-info btn-xs btn-print-all"
                                                             data-id-guru="<?= esc($idGuru) ?>"
@@ -638,6 +643,7 @@ $statusBadgeMap = [
                                                             title="Keluarkan dari list">
                                                         <i class="fas fa-user-minus"></i> Keluarkan
                                                     </button>
+                                                </div>
                                                 </div>
                                             </td>
                                         </tr>
@@ -1355,17 +1361,18 @@ $statusBadgeMap = [
         } else {
             $('#previewBerkasBody').html('<img src="' + url + '" class="img-fluid rounded shadow-sm" alt="Berkas">');
         }
-        $('#modalPreviewBerkas').modal('show');
+        showModalSafe('#modalPreviewBerkas');
     });
 
     $('#btnEditFromPreview').on('click', function() {
         const cell = lastPreviewCell;
-        $('#modalPreviewBerkas').modal('hide');
-        if (cell && cell.length) {
-            setTimeout(function() {
-                cell.find('.btn-open-upload-berkas').trigger('click');
-            }, 220);
-        }
+        const $pv = $('#modalPreviewBerkas');
+        $pv.one('hidden.bs.modal', function() {
+            if (cell && cell.length) {
+                setTimeout(function() { cell.find('.btn-open-upload-berkas').first().trigger('click'); }, 60);
+            }
+        });
+        hideModalSafe('#modalPreviewBerkas');
     });
 
     // ==================== INLINE UPLOAD / EDIT / CROP BERKAS ====================
@@ -1673,7 +1680,7 @@ $statusBadgeMap = [
             const previewBtn = freshUrl
                 ? '<button type="button" class="btn btn-xs btn-outline-success btn-preview-berkas" data-title="' + escTitle + '" data-url="' + escUrl + '" data-berkas-id="' + brkId + '" title="Lihat Berkas"><i class="fas fa-check-circle"></i> Ready</button>'
                 : '<span class="btn btn-xs btn-success disabled"><i class="fas fa-check-circle"></i> Ready</span>';
-            const editBtn = '<button type="button" class="btn btn-xs btn-outline-warning btn-open-upload-berkas" data-mode="edit" data-berkas-id="' + brkId + '" data-file-url="' + escUrl + '" title="Edit / Ganti Berkas"><i class="fas fa-edit"></i></button>';
+            const editBtn = '<button type="button" class="btn btn-xs btn-outline-warning btn-open-upload-berkas d-none" data-mode="edit" data-berkas-id="' + brkId + '" data-file-url="' + escUrl + '" title="Edit / Ganti Berkas"><i class="fas fa-edit"></i></button>';
             cellTd.html('<div class="btn-group btn-group-xs" role="group">' + previewBtn + editBtn + '</div>');
         } else {
             const escLabel = $('<div>').text(labelBrk).html();
@@ -1756,7 +1763,7 @@ $statusBadgeMap = [
                     fileUrl: res.berkas_url + sep + 't=' + Date.now(),
                     berkasId: res.berkas_id || ueEditBerkasId
                 });
-                $('#modalUploadEditBerkas').modal('hide');
+                hideModalSafe('#modalUploadEditBerkas');
                 if (typeof toastr !== 'undefined') {
                     toastr.success(res.message || 'Berkas berhasil disimpan.');
                 }
@@ -1811,7 +1818,7 @@ $statusBadgeMap = [
             $.post(BASE_URL + 'backend/guru/deleteBerkas/' + ueEditBerkasId, {}).done(function(res) {
                 if (res.success) {
                     updateMatrixCellAfterChange(ueTargetCell, { ready: false });
-                    $('#modalUploadEditBerkas').modal('hide');
+                    hideModalSafe('#modalUploadEditBerkas');
                     if (typeof toastr !== 'undefined') {
                         toastr.info(res.message || 'Berkas dihapus.');
                     }
@@ -1906,12 +1913,70 @@ $statusBadgeMap = [
     });
 
     // Edit No Rekening Modal
+    let rekFocusField = 'BPR';
     $(document).on('click', '.btn-edit-rekening', function() {
+        const tr = $(this).closest('tr');
+        rekFocusField = String($(this).attr('data-focus') || 'BPR');
         $('#rekIdGuru').val($(this).data('id-guru'));
         $('#rekNamaGuru').text($(this).data('nama'));
-        $('#rekNoBpr').val($(this).data('bpr'));
-        $('#rekNoBrk').val($(this).data('brk'));
-        $('#modalEditRekening').modal('show');
+        $('#rekNoBpr').val(tr.attr('data-rek-bpr') || '');
+        $('#rekNoBrk').val(tr.attr('data-rek-brk') || '');
+        showModalSafe('#modalEditRekening');
+    });
+    $('#modalEditRekening').on('shown.bs.modal', function() {
+        $(rekFocusField === 'BRK' ? '#rekNoBrk' : '#rekNoBpr').trigger('focus').select();
+    });
+
+    // ===== Popup Aksi per peserta =====
+    let aksiTargetRow = null;
+    $(document).on('click', '.btn-aksi-peserta', function() {
+        aksiTargetRow = $(this).closest('tr');
+        $('#aksiPesertaNama').text($(this).attr('data-nama') || '');
+        showModalSafe('#modalAksiPeserta');
+    });
+    $(document).on('click', '#modalAksiPeserta .aksi-pop-btn', function() {
+        if (!aksiTargetRow) return;
+        const src = aksiTargetRow.find('.aksi-hidden-source ' + $(this).attr('data-target'))[0];
+        hideModalSafe('#modalAksiPeserta');
+        if (src) {
+            setTimeout(function() { src.click(); }, 120);
+        }
+    });
+    $(document).on('click', '#modalAksiPeserta .aksi-pop-rek', function() {
+        if (!aksiTargetRow) return;
+        const btn = aksiTargetRow.find('.btn-edit-rekening[data-focus="' + $(this).attr('data-focus') + '"]').first();
+        $('#modalAksiPeserta').one('hidden.bs.modal', function() { btn.trigger('click'); });
+        hideModalSafe('#modalAksiPeserta');
+    });
+
+    // ===== Helper modal aman: cegah backdrop hitam menggantung =====
+    function cleanupStrayBackdrop() {
+        if ($('.modal.show').length === 0) {
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open').css({ 'padding-right': '', 'overflow': '' });
+        }
+    }
+    function isModalBusy($m) {
+        const inst = $m.data('bs.modal');
+        return !!(inst && inst._isTransitioning);
+    }
+    function showModalSafe(sel) {
+        const $m = $(sel);
+        if ($m.hasClass('show') || isModalBusy($m)) return;
+        cleanupStrayBackdrop();
+        $m.modal('show');
+    }
+    function hideModalSafe(sel) {
+        const $m = $(sel);
+        const doHide = function() { $m.modal('hide'); setTimeout(cleanupStrayBackdrop, 500); };
+        if (isModalBusy($m)) {
+            $m.one('shown.bs.modal hidden.bs.modal', function() { setTimeout(doHide, 30); });
+        } else {
+            doHide();
+        }
+    }
+    $(document).on('hidden.bs.modal', '.modal', function() {
+        setTimeout(cleanupStrayBackdrop, 120);
     });
 
     $('#btnSaveRekening').on('click', function() {
