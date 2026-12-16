@@ -377,7 +377,13 @@
                                     <option value="Ustadzah">Sapaan: Ustadzah</option>
                                     <option value="none">Tanpa Sapaan</option>
                                 </select>
-                                <input type="text" id="waLembagaInput" class="form-control form-control-sm" style="width: 170px;" placeholder="Nama pengirim/lembaga" title="Nama lembaga pengirim pada pesan WA">
+                                <select id="waLembagaSelect" class="form-control form-control-sm" style="width: auto; max-width: 185px;" title="Pilih nama lembaga/pengirim">
+                                    <option value="auto" selected>Pengirim: Auto</option>
+                                    <option value="Panitia Munaqosah">Panitia Munaqosah</option>
+                                    <option value="Panitia Wisuda">Panitia Wisuda</option>
+                                    <option value="custom">Pengirim: Custom...</option>
+                                </select>
+                                <input type="text" id="waLembagaCustomInput" class="form-control form-control-sm" style="width: 165px; display: none;" placeholder="Ketik nama pengirim..." title="Nama pengirim custom">
                                 <div class="btn-group btn-group-sm btn-group-toggle" data-toggle="buttons" id="waTemplateModeGroup">
                                     <label class="btn btn-outline-success">
                                         <input type="radio" name="waTemplateMode" value="simple"> Simple
@@ -406,42 +412,45 @@
                     </div>
                 </div>
 
-                <!-- Grup 1: Belum Dikirim -->
-                <div class="card border-warning mb-3 shadow-none">
-                    <div class="card-header bg-warning text-dark py-2 px-3 d-flex justify-content-between align-items-center">
-                        <span class="font-weight-bold small">
-                            <i class="fas fa-clock mr-1"></i> Belum Dikirim
-                        </span>
-                        <span class="badge badge-dark" id="countBelumDikirim">0</span>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered table-hover mb-0" id="tablePenerimaBelum">
-                            <thead class="thead-light">
-                                <tr>
-                                    <th width="5%">#</th>
-                                    <th>Penerima</th>
-                                    <th width="22%">No. WhatsApp</th>
-                                    <th width="20%">Status</th>
-                                    <th width="24%" class="text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
+                <!-- Tab Fokus: Belum Dikirim vs Sudah Dikirim + Tombol Refresh -->
+                <div class="d-flex justify-content-between align-items-center flex-wrap mb-2" style="gap: 8px;">
+                    <ul class="nav nav-tabs mb-0 flex-grow-1" id="waPenerimaTabs" role="tablist">
+                        <li class="nav-item">
+                            <a class="nav-link active font-weight-bold small py-2 px-3" id="tabWaBelumLink" data-toggle="tab" href="#paneWaBelumDikirim" role="tab" aria-selected="true">
+                                <i class="fas fa-clock text-warning mr-1"></i> Belum Dikirim
+                                <span class="badge badge-warning ml-1" id="countBelumDikirim">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link font-weight-bold small py-2 px-3" id="tabWaSudahLink" data-toggle="tab" href="#paneWaSudahDikirim" role="tab" aria-selected="false">
+                                <i class="fas fa-check-circle text-success mr-1"></i> Sudah Dikirim
+                                <span class="badge badge-success ml-1" id="countSudahDikirim">0</span>
+                            </a>
+                        </li>
+                    </ul>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnRefreshPenerimaModal" title="Muat ulang daftar penerima dari server">
+                        <i class="fas fa-sync-alt mr-1"></i> Refresh
+                    </button>
                 </div>
 
-                <!-- Grup 2: Sudah Dikirim -->
-                <div class="card border-success mb-0 shadow-none">
-                    <div class="card-header bg-success text-white py-2 px-3 d-flex justify-content-between align-items-center" style="cursor: pointer;" data-toggle="collapse" data-target="#collapseSudahDikirim">
-                        <span class="font-weight-bold small">
-                            <i class="fas fa-check-circle mr-1"></i> Sudah Dikirim
-                        </span>
-                        <div>
-                            <span class="badge badge-light text-success mr-1" id="countSudahDikirim">0</span>
-                            <i class="fas fa-chevron-down small"></i>
+                <div class="tab-content border border-top-0 rounded-bottom bg-white">
+                    <div class="tab-pane fade show active" id="paneWaBelumDikirim" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover mb-0" id="tablePenerimaBelum">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th width="5%">#</th>
+                                        <th>Penerima</th>
+                                        <th width="22%">No. WhatsApp</th>
+                                        <th width="20%">Status</th>
+                                        <th width="24%" class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
                         </div>
                     </div>
-                    <div id="collapseSudahDikirim" class="collapse show">
+                    <div class="tab-pane fade" id="paneWaSudahDikirim" role="tabpanel">
                         <div class="table-responsive">
                             <table class="table table-sm table-bordered table-hover mb-0" id="tablePenerimaSudah">
                                 <thead class="thead-light">
@@ -810,6 +819,68 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     let currentPenerimaModalData = { surat: null, items: [] };
+    let currentPenerimaSuratId = 0;
+    const WA_PENERIMA_STORAGE_KEY = 'tpqsmart_wa_penerima_prefs_v1';
+
+    function saveWaPrefsToStorage() {
+        try {
+            const prefs = {
+                sapaan: $('#waSapaanOverride').val() || 'auto',
+                lembagaMode: $('#waLembagaSelect').val() || 'auto',
+                lembagaCustom: $('#waLembagaCustomInput').val() || '',
+                templateMode: $('input[name="waTemplateMode"]:checked').val() || 'medium',
+                customTemplate: $('#waCustomTemplateInput').val() || ''
+            };
+            localStorage.setItem(WA_PENERIMA_STORAGE_KEY, JSON.stringify(prefs));
+        } catch (e) {}
+    }
+
+    function restoreWaPrefsFromStorage() {
+        try {
+            const raw = localStorage.getItem(WA_PENERIMA_STORAGE_KEY);
+            if (!raw) return;
+            const prefs = JSON.parse(raw);
+            if (!prefs || typeof prefs !== 'object') return;
+
+            if (prefs.sapaan && $('#waSapaanOverride option[value="' + prefs.sapaan + '"]').length) {
+                $('#waSapaanOverride').val(prefs.sapaan);
+            }
+            if (prefs.lembagaMode && $('#waLembagaSelect option[value="' + prefs.lembagaMode + '"]').length) {
+                $('#waLembagaSelect').val(prefs.lembagaMode);
+            }
+            if (typeof prefs.lembagaCustom === 'string') {
+                $('#waLembagaCustomInput').val(prefs.lembagaCustom);
+            }
+            $('#waLembagaCustomInput').toggle($('#waLembagaSelect').val() === 'custom');
+
+            if (typeof prefs.customTemplate === 'string') {
+                $('#waCustomTemplateInput').val(prefs.customTemplate);
+            }
+            if (prefs.templateMode) {
+                const $radio = $('input[name="waTemplateMode"][value="' + prefs.templateMode + '"]');
+                if ($radio.length) {
+                    $('#waTemplateModeGroup label').removeClass('active');
+                    $radio.prop('checked', true).closest('label').addClass('active');
+                    $('#waCustomEditorWrap').toggle(prefs.templateMode === 'custom');
+                }
+            }
+        } catch (e) {}
+    }
+
+    restoreWaPrefsFromStorage();
+
+    function resolveWaLembaga(surat) {
+        const mode = $('#waLembagaSelect').val() || 'auto';
+        const autoName = (surat && surat.lembaga) ? surat.lembaga : 'TPQ Smart';
+        if (mode === 'custom') {
+            const customVal = ($('#waLembagaCustomInput').val() || '').trim();
+            return customVal || autoName;
+        }
+        if (mode !== 'auto') {
+            return mode;
+        }
+        return autoName;
+    }
 
     function resolveWaSapaan(item) {
         const override = $('#waSapaanOverride').val() || 'auto';
@@ -830,8 +901,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const jabatanPlain = (item && item.jabatan) ? item.jabatan : '';
         const jabatan = jabatanPlain ? ' (' + jabatanPlain + ')' : '';
         const viewUrl = item ? item.viewUrl : '';
-        const lembagaInput = ($('#waLembagaInput').val() || '').trim();
-        const lembaga = lembagaInput || ((surat && surat.lembaga) ? surat.lembaga : 'TPQ Smart');
+        const lembaga = resolveWaLembaga(surat);
         const nomor = (surat && surat.nomor) ? surat.nomor : '-';
         const hal = (surat && surat.hal) ? surat.hal : '-';
         const tanggal = (surat && surat.tanggal) ? surat.tanggal : '-';
@@ -874,9 +944,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function renderWaLivePreview() {
         const mode = $('input[name="waTemplateMode"]:checked').val() || 'medium';
-        const sampleItem = (currentPenerimaModalData.items && currentPenerimaModalData.items.length > 0)
-            ? currentPenerimaModalData.items[0]
-            : null;
+        const items = currentPenerimaModalData.items || [];
+        const sampleItem = items.find(it => it.statusKirim !== 'Sudah') || (items.length > 0 ? items[0] : null);
         if (!currentPenerimaModalData.surat || !sampleItem) {
             $('#waLivePreviewBox').text('Belum ada data penerima untuk pratinjau pesan.');
             return;
@@ -896,18 +965,32 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
             $('#waCustomEditorWrap').slideUp(150);
         }
+        saveWaPrefsToStorage();
         renderWaLivePreview();
     });
 
     $(document).on('change', '#waSapaanOverride', function() {
+        saveWaPrefsToStorage();
         renderWaLivePreview();
     });
 
-    $(document).on('input', '#waLembagaInput', function() {
+    $(document).on('change', '#waLembagaSelect', function() {
+        const isCustom = $(this).val() === 'custom';
+        $('#waLembagaCustomInput').toggle(isCustom);
+        if (isCustom && !$('#waLembagaCustomInput').val().trim() && currentPenerimaModalData.surat) {
+            $('#waLembagaCustomInput').val(currentPenerimaModalData.surat.lembaga || '');
+        }
+        saveWaPrefsToStorage();
+        renderWaLivePreview();
+    });
+
+    $(document).on('input', '#waLembagaCustomInput', function() {
+        saveWaPrefsToStorage();
         renderWaLivePreview();
     });
 
     $(document).on('input', '#waCustomTemplateInput', function() {
+        saveWaPrefsToStorage();
         if ($('input[name="waTemplateMode"]:checked').val() === 'custom') {
             renderWaLivePreview();
         }
@@ -976,24 +1059,31 @@ document.addEventListener('DOMContentLoaded', function() {
         $tbodySudah.html(htmlSudah || '<tr><td colspan="5" class="text-center text-muted py-3">Belum ada surat yang dikirim.</td></tr>');
     }
 
-    $(document).on('click', '.btn-kirim-penerima', function() {
-        const idSurat = $(this).data('id');
+    function loadPenerimaLinksModalData(idSurat, isRefresh) {
         const $tbodyBelum = $('#tablePenerimaBelum tbody');
         const $tbodySudah = $('#tablePenerimaSudah tbody');
-        currentPenerimaModalData = { surat: null, items: [] };
-        $('#waLivePreviewBox').text('Memuat pratinjau pesan...');
-        $('#countBelumDikirim, #countSudahDikirim').text('0');
-        $tbodyBelum.html('<tr><td colspan="5" class="text-center py-4"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat daftar penerima...</td></tr>');
-        $tbodySudah.html('');
-        $('#modalKirimWaPenerima').modal('show');
+        const $refreshBtn = $('#btnRefreshPenerimaModal');
+        if (!idSurat) return;
 
-        $.get('<?= base_url('backend/administrasi/surat-keluar/penerima-links') ?>/' + idSurat, function(res) {
+        if (isRefresh) {
+            $refreshBtn.prop('disabled', true).find('i').addClass('fa-spin');
+        } else {
+            currentPenerimaModalData = { surat: null, items: [] };
+            $('#waLivePreviewBox').text('Memuat pratinjau pesan...');
+            $('#countBelumDikirim, #countSudahDikirim').text('0');
+            $tbodyBelum.html('<tr><td colspan="5" class="text-center py-4"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat daftar penerima...</td></tr>');
+            $tbodySudah.html('');
+        }
+
+        $.get('<?= base_url('backend/administrasi/surat-keluar/penerima-links') ?>/' + idSurat + '?_=' + Date.now(), function(res) {
             if (!res.success) {
                 $tbodyBelum.html('<tr><td colspan="5" class="text-center text-danger py-3">' + (res.message || 'Gagal memuat') + '</td></tr>');
                 return;
             }
             currentPenerimaModalData = { surat: res.surat, items: res.items || [] };
-            $('#waLembagaInput').val((res.surat && res.surat.lembaga) ? res.surat.lembaga : '');
+            const autoLabel = (res.surat && res.surat.lembaga) ? ('Pengirim: Auto (' + res.surat.lembaga + ')') : 'Pengirim: Auto';
+            $('#waLembagaSelect option[value="auto"]').text(autoLabel);
+            restoreWaPrefsFromStorage();
             renderWaLivePreview();
 
             $('#modalPenerimaSuratInfo').html(
@@ -1002,9 +1092,27 @@ document.addEventListener('DOMContentLoaded', function() {
             );
 
             renderPenerimaGroupedTables();
+            if (isRefresh && typeof Swal !== 'undefined') {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Daftar penerima diperbarui', showConfirmButton: false, timer: 1300 });
+            }
         }, 'json').fail(function() {
             $tbodyBelum.html('<tr><td colspan="5" class="text-center text-danger py-3">Gagal memuat data penerima.</td></tr>');
+        }).always(function() {
+            $refreshBtn.prop('disabled', false).find('i').removeClass('fa-spin');
         });
+    }
+
+    $(document).on('click', '.btn-kirim-penerima', function() {
+        currentPenerimaSuratId = parseInt($(this).data('id'), 10) || 0;
+        $('#tabWaBelumLink').tab('show');
+        $('#modalKirimWaPenerima').modal('show');
+        loadPenerimaLinksModalData(currentPenerimaSuratId, false);
+    });
+
+    $(document).on('click', '#btnRefreshPenerimaModal', function() {
+        if (currentPenerimaSuratId > 0) {
+            loadPenerimaLinksModalData(currentPenerimaSuratId, true);
+        }
     });
 
     $(document).on('click', '.btn-send-wa-row', function() {
