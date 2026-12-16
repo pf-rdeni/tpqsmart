@@ -1427,7 +1427,13 @@ $statusBadgeMap = [
             inlineCropper.destroy();
             inlineCropper = null;
         }
-        $('#insentifCropImage').hide().attr('src', '');
+        const imgEl = document.getElementById('insentifCropImage');
+        if (imgEl) {
+            imgEl.onload = null;
+            imgEl.onerror = null;
+            imgEl.removeAttribute('src');
+        }
+        $('#insentifCropImage').hide();
         $('#insentifCropPlaceholder').show();
         $('#btnSaveInlineBerkas').prop('disabled', true);
     }
@@ -1442,6 +1448,7 @@ $statusBadgeMap = [
         $('#insentifCropImage').show();
 
         imgEl.onload = function() {
+            if (!imgEl.getAttribute('src')) return;
             inlineCropper = new Cropper(imgEl, {
                 aspectRatio: ueCurrentRatio,
                 viewMode: 1,
@@ -1455,6 +1462,9 @@ $statusBadgeMap = [
             $('#btnSaveInlineBerkas').prop('disabled', false);
         };
         imgEl.onerror = function() {
+            if (!imgEl.getAttribute('src') || !$('#modalUploadEditBerkas').hasClass('show')) {
+                return;
+            }
             destroyInlineCropper();
             Swal.fire('Gagal Memuat Gambar', 'Gambar tidak ditemukan di server lokal. Silakan pilih file pengganti.', 'warning');
         };
