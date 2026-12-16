@@ -1198,7 +1198,7 @@ class InsentifPeserta extends BaseController
     /**
      * Bangun HTML tabel Excel (.xls) secara dinamis berdasarkan preset kolom aktif.
      */
-    public function renderExcelHtml(array $exportData, array $preset): string
+    public function renderExcelHtml(array $exportData, array $preset, bool $fragmentOnly = false): string
     {
         helper(['text_format', 'nilai']);
 
@@ -1224,8 +1224,9 @@ class InsentifPeserta extends BaseController
         $totalColSpan = max(1, $totalColSpan);
 
         ob_start();
+        if (!$fragmentOnly):
         ?>
-        <html>
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
         <head>
             <meta charset="utf-8">
             <style>
@@ -1241,11 +1242,12 @@ class InsentifPeserta extends BaseController
             </style>
         </head>
         <body>
+        <?php endif; ?>
             <?php if ($showHeader): ?>
-                <h3><?= esc($list['NamaList']) ?> (<?= esc(ucfirst($list['Level'])) ?> - Tahun <?= esc($list['TahunAnggaran']) ?>)</h3>
-                <p>Wilayah: <?= esc(!empty($list['Provinsi']) ? toTitleCase($list['Provinsi']) : '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc(toTitleCase($list['Kabupaten'])) : '' ?> | Format: <?= esc($preset['name'] ?? '-') ?> | Total Tampil: <?= count($rows) ?> Peserta | Dicetak: <?= date('d-m-Y H:i') ?></p>
+                <h3 style="font-size:14px;margin:0 0 4px;"><?= esc($list['NamaList']) ?> (<?= esc(ucfirst($list['Level'])) ?> - Tahun <?= esc($list['TahunAnggaran']) ?>)</h3>
+                <p style="font-size:11px;margin:0 0 8px;">Wilayah: <?= esc(!empty($list['Provinsi']) ? toTitleCase($list['Provinsi']) : '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc(toTitleCase($list['Kabupaten'])) : '' ?> | Format: <?= esc($preset['name'] ?? '-') ?> | Total Tampil: <?= count($rows) ?> Peserta | Dicetak: <?= date('d-m-Y H:i') ?></p>
             <?php endif; ?>
-            <table>
+            <table class="excel-preview-table">
                 <thead>
                     <tr>
                         <?php foreach ($columns as $col): ?>
@@ -1293,9 +1295,10 @@ class InsentifPeserta extends BaseController
                                         continue;
                                     endif;
 
-                                    $cellMeta = $availableCols[$key] ?? ['is_text_number' => false, 'align' => 'left'];
-                                    $classes  = [$cellMeta['align'] ?? 'left'];
-                                    if (!empty($cellMeta['is_text_number'])) {
+                                    $cellMeta     = $availableCols[$key] ?? ['is_text_number' => false, 'align' => 'left'];
+                                    $isTextNumber = !empty($cellMeta['is_text_number']);
+                                    $classes      = [$cellMeta['align'] ?? 'left'];
+                                    if ($isTextNumber) {
                                         $classes[] = 'text-cell';
                                     }
                                     if ($key === 'tanda_tangan') {
@@ -1303,15 +1306,17 @@ class InsentifPeserta extends BaseController
                                     }
                                     $val = $this->resolveExcelCellValue($key, $idx, $r, $g);
                                     ?>
-                                    <td class="<?= esc(implode(' ', $classes)) ?>"><?= esc($val) ?></td>
+                                    <td class="<?= esc(implode(' ', $classes)) ?>"<?= $isTextNumber ? ' x:str="' . esc($val) . '" style="mso-number-format:\'\\@\';"' : '' ?>><?= esc($val) ?></td>
                                 <?php endforeach; ?>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </tbody>
             </table>
+        <?php if (!$fragmentOnly): ?>
         </body>
         </html>
+        <?php endif; ?>
         <?php
         return (string) ob_get_clean();
     }
@@ -1965,6 +1970,60 @@ class InsentifPeserta extends BaseController
             'success'   => $ok,
             'preset_id' => $presetId,
             'message'   => $ok ? 'Format export Excel untuk list berhasil diperbarui.' : 'Gagal menyimpan format export Excel.',
+        ]);
+    }
+
+    /**
+     * Render preview tabel Excel langsung di modal tanpa perlu mengunduh file.
+     */
+    public function previewExcel()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $payload = $this->request->getJSON(true);
+        if (!is_array($payload) || empty($payload)) {
+            $payload = $this->request->getPost();
+        }
+
+        $idList = (int) ($payload['id_list'] ?? 0);
+        if ($idList <= 0) {
+            return $this->jsonError('Pilih daftar (list) insentif terlebih dahulu untuk menampilkan preview.');
+        }
+
+        $exportData = $this->prepareExportData($idList);
+        if ($exportData === null) {
+            return $this->jsonError('Daftar insentif tidak ditemukan.', 404);
+        }
+
+        $rawCols = $payload['columns'] ?? [];
+        if (is_string($rawCols)) {
+            $rawCols = json_decode($rawCols, true);
+        }
+        if (!is_array($rawCols) || empty($rawCols)) {
+            return $this->jsonError('Pilih minimal 1 kolom untuk ditampilkan pada preview.');
+        }
+
+        $preset = InsentifExcelConfig::normalizePreset('preview', [
+            'id'                => 'preview',
+            'name'              => trim((string) ($payload['name'] ?? 'Preview Format Excel')) ?: 'Preview Format Excel',
+            'show_header_title' => !empty($payload['show_header_title']),
+            'row_height_px'     => (int) ($payload['row_height_px'] ?? 28),
+            'columns'           => $rawCols,
+        ]);
+
+        $totalRows = count($exportData['rows']);
+        $previewData = $exportData;
+        $previewData['rows'] = array_slice($exportData['rows'], 0, 15);
+
+        $html = $this->renderExcelHtml($previewData, $preset, true);
+
+        return $this->response->setJSON([
+            'success'      => true,
+            'html'         => $html,
+            'total_rows'   => $totalRows,
+            'preview_rows' => count($previewData['rows']),
         ]);
     }
 

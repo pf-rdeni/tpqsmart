@@ -2692,8 +2692,7 @@ $statusBadgeMap = [
         });
     });
 
-    $('#formExcelPreset').on('submit', function(e) {
-        e.preventDefault();
+    function collectExcelFormPayload() {
         const cols = [];
         $('#excelColumnsBuilderBody tr').each(function() {
             const tr = $(this);
@@ -2704,13 +2703,7 @@ $statusBadgeMap = [
                 });
             }
         });
-
-        if (cols.length === 0) {
-            Swal.fire('Belum Ada Kolom', 'Pilih minimal 1 kolom untuk profil export Excel.', 'warning');
-            return;
-        }
-
-        const payload = {
+        return {
             id: $('#epId').val(),
             name: $('#epName').val(),
             row_height_px: $('#epRowHeight').val(),
@@ -2718,6 +2711,55 @@ $statusBadgeMap = [
             set_as_default: $('#epSetDefault').is(':checked') ? 1 : 0,
             columns: cols
         };
+    }
+
+    function loadExcelInlinePreview() {
+        if (!ACTIVE_LIST_ID) {
+            Swal.fire('Belum Ada List', 'Pilih salah satu list insentif terlebih dahulu untuk preview.', 'info');
+            return;
+        }
+        const payload = collectExcelFormPayload();
+        if (!payload.columns.length) {
+            Swal.fire('Belum Ada Kolom', 'Pilih minimal 1 kolom untuk ditampilkan pada preview.', 'warning');
+            return;
+        }
+        payload.id_list = ACTIVE_LIST_ID;
+
+        $('#excelPreviewWrapper').show();
+        $('#excelPreviewContainer').html('<div class="text-center py-3 text-muted small"><i class="fas fa-spinner fa-spin"></i> Memuat preview tabel...</div>');
+
+        $.ajax({
+            url: BASE_URL + 'backend/insentif/preview-excel',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(payload)
+        }).done(function(res) {
+            if (res.success) {
+                $('#excelPreviewContainer').html(res.html);
+                $('#excelPreviewMeta').text('(Menampilkan ' + res.preview_rows + ' dari ' + res.total_rows + ' peserta)');
+            } else {
+                $('#excelPreviewContainer').html('<div class="alert alert-warning mb-0 py-2 small">' + $('<div>').text(res.message || 'Gagal memuat preview.').html() + '</div>');
+            }
+        }).fail(function(xhr) {
+            $('#excelPreviewContainer').html('<div class="alert alert-danger mb-0 py-2 small">' + $('<div>').text(xhr.responseJSON?.message || 'Gagal memuat preview tabel.').html() + '</div>');
+        });
+    }
+
+    $('#btnPreviewExcelInline').on('click', function() {
+        loadExcelInlinePreview();
+    });
+
+    $('#btnCloseExcelPreview').on('click', function() {
+        $('#excelPreviewWrapper').hide();
+    });
+
+    $('#formExcelPreset').on('submit', function(e) {
+        e.preventDefault();
+        const payload = collectExcelFormPayload();
+        if (payload.columns.length === 0) {
+            Swal.fire('Belum Ada Kolom', 'Pilih minimal 1 kolom untuk profil export Excel.', 'warning');
+            return;
+        }
 
         $.ajax({
             url: BASE_URL + 'backend/insentif/save-excel-preset',

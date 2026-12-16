@@ -969,7 +969,10 @@
                         <span class="small text-muted">
                             Gunakan tombol <i class="fas fa-arrow-up"></i> / <i class="fas fa-arrow-down"></i> untuk mengatur urutan kolom di Excel.
                         </span>
-                        <div class="d-flex" style="gap: 6px;">
+                        <div class="d-flex flex-wrap" style="gap: 6px;">
+                            <button type="button" class="btn btn-sm btn-primary" id="btnPreviewExcelInline">
+                                <i class="fas fa-eye"></i> Preview Langsung
+                            </button>
                             <button type="button" class="btn btn-sm btn-outline-info" id="btnTestExcelExport">
                                 <i class="fas fa-file-excel"></i> Tes Download Excel
                             </button>
@@ -979,6 +982,30 @@
                         </div>
                     </div>
                 </form>
+
+                <div id="excelPreviewWrapper" class="mt-3 border rounded p-2 bg-white" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="font-weight-bold small text-primary">
+                            <i class="fas fa-table"></i> Preview Hasil Tabel Excel
+                            <span id="excelPreviewMeta" class="text-muted font-weight-normal ml-1"></span>
+                        </span>
+                        <button type="button" class="btn btn-xs btn-outline-secondary" id="btnCloseExcelPreview">
+                            <i class="fas fa-times"></i> Tutup Preview
+                        </button>
+                    </div>
+                    <style>
+                        #excelPreviewContainer .excel-preview-table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; font-size: 11px; }
+                        #excelPreviewContainer .excel-preview-table th,
+                        #excelPreviewContainer .excel-preview-table td { border: 1px solid #333; padding: 5px 7px; vertical-align: middle; white-space: nowrap; }
+                        #excelPreviewContainer .excel-preview-table th { background-color: #1f4e78; color: #ffffff; text-align: center; font-weight: bold; }
+                        #excelPreviewContainer .excel-preview-table td.center { text-align: center; }
+                        #excelPreviewContainer .excel-preview-table td.left { text-align: left; }
+                        #excelPreviewContainer .excel-preview-table td.ttd-cell { min-width: 145px; }
+                        #excelPreviewContainer .excel-preview-table td.ready { color: #155724; background-color: #d4edda; font-weight: bold; }
+                        #excelPreviewContainer .excel-preview-table td.missing { color: #721c24; background-color: #f8d7da; font-weight: bold; }
+                    </style>
+                    <div id="excelPreviewContainer" class="table-responsive" style="max-height: 320px; overflow: auto;"></div>
+                </div>
             </div>
         </div>
     </div>
