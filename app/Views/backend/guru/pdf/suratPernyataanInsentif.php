@@ -120,7 +120,7 @@
 
         <ol class="number-list">
             <li>Saya tidak sedang menerima Insentif Bidang Keagamaan dari sumber dana APBD Pemerintah Provinsi Kepulauan Riau dan atau Pemerintah Kabupaten/Kota di wilayah Provinsi Kepulauan Riau.</li>
-            <li>Apabila di kemudian hari pernyataan saya tidak benar, maka saya bersedia mengembalikan seluruh bantuan yang saya terima kepada Pemerintah Kabupaten Bintan melalui rekening kas daerah Kabupaten Bintan.</li>
+            <li>Apabila di kemudian hari pernyataan saya tidak benar, maka saya bersedia mengembalikan seluruh bantuan yang saya terima kepada <?= esc($suratCfg['instansi_kas_daerah'] ?? 'Pemerintah Kabupaten Bintan melalui rekening kas daerah Kabupaten Bintan') ?>.</li>
             <li>Surat pernyataan ini saya buat dan saya tandatangan dalam keadaan sadar dan tidak ada paksaan dari pihak manapun.</li>
         </ol>
     </div>
@@ -135,7 +135,7 @@
                     <!-- Kolom 2: Kosong -->
                 </td>
                 <td style="width: 45%;">
-                    <p>Seri Kuala Lobam, <?= esc($tanggalSurat) ?></p>
+                    <p><?= esc($suratCfg['tempat_surat'] ?? 'Seri Kuala Lobam') ?>, <?= esc($tanggalSurat) ?></p>
                     <p style="margin-top: 1.5px; text-align: center;">Yang membuat pernyataan</p>
                     <div style="text-align: left; margin-top: 20px;">
                         <span class="materai-text">Materai Rp. 10.000,-</span>

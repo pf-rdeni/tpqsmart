@@ -824,6 +824,10 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('insentif/delete-kategori', 'InsentifPeserta::deleteKategori');
     $routes->get('insentif/export-excel/(:num)', 'InsentifPeserta::exportExcel/$1');
     $routes->get('insentif/export-pdf/(:num)', 'InsentifPeserta::exportPdf/$1');
+    $routes->post('insentif/save-surat-preset', 'InsentifPeserta::saveSuratPreset');
+    $routes->post('insentif/delete-surat-preset', 'InsentifPeserta::deleteSuratPreset');
+    $routes->post('insentif/set-default-surat-preset', 'InsentifPeserta::setDefaultSuratPreset');
+    $routes->post('insentif/set-list-surat-preset', 'InsentifPeserta::setListSuratPreset');
     
     // Absensi Link Management
     $routes->get('absensi/link', 'Absensi::linkIndex');

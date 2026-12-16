@@ -225,16 +225,20 @@
 
     <div class="letter-info">
         <div class="letter-number">
-            Nomor : 013/FKPQ-SKL/XII/2025<br>
-            Perihal : Rekomendasi Guru TPQ
+            Nomor : <?= esc($suratCfg['nomor_surat'] ?? '013/FKPQ-SKL/' . date('Y')) ?><br>
+            Perihal : <?= esc($suratCfg['perihal'] ?? 'Rekomendasi Guru TPQ') ?>
         </div>
         <div class="letter-subject">
             Kepada Yth.<br>
-            <strong>Bupati Bintan</strong><br>
-            cq. <strong>Bagian Kesejahteraan Rakyat (KESRA)</strong><br>
-            Kabupaten Bintan<br>
+            <strong><?= esc($suratCfg['tujuan_jabatan'] ?? 'Bupati Bintan') ?></strong><br>
+            <?php if (!empty($suratCfg['tujuan_cq'])): ?>
+                cq. <strong><?= esc($suratCfg['tujuan_cq']) ?></strong><br>
+            <?php endif; ?>
+            <?php if (!empty($suratCfg['tujuan_wilayah'])): ?>
+                <?= esc($suratCfg['tujuan_wilayah']) ?><br>
+            <?php endif; ?>
             di –<br>
-            Tempat
+            <?= esc($suratCfg['tujuan_tempat'] ?? 'Tempat') ?>
         </div>
     </div>
 
@@ -258,7 +262,7 @@
 
         <p style="margin-top: 15px;">Yang bersangkutan adalah guru TPQ yang aktif mengajar, memiliki dedikasi dalam pembinaan pendidikan Al-Qur'an, serta hingga saat ini masih melaksanakan tugas sebagai guru ngaji di wilayah Kecamatan Seri Kuala Lobam.</p>
 
-        <p>Berdasarkan hasil pemantauan dan verifikasi FKPQ Kecamatan Seri Kuala Lobam, yang bersangkutan diusulkan sebagai Penerima Insentif Guru Ngaji Kabupaten Bintan Usulan Tahun 2026.</p>
+        <p>Berdasarkan hasil pemantauan dan verifikasi FKPQ Kecamatan Seri Kuala Lobam, yang bersangkutan diusulkan sebagai <?= esc($suratCfg['program_usulan'] ?? 'Penerima Insentif Guru Ngaji Kabupaten Bintan') ?> Usulan Tahun <?= esc($suratCfg['tahun_usulan'] ?? date('Y')) ?>.</p>
 
         <p class="closing">Demikian surat rekomendasi ini kami sampaikan untuk dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kebijakan Bapak, kami ucapkan terima kasih.</p>
     </div>
@@ -273,8 +277,8 @@
                     <!-- Kolom 2: Kosong -->
                 </td>
                 <td style="width: 45%; text-align: center;">
-                    <p>Seri Kuala Lobam, <?= esc($tanggalSurat) ?></p>
-                    <p style="margin-top: 1px;">Ketua FKPQ</p>
+                    <p><?= esc($suratCfg['tempat_surat'] ?? 'Seri Kuala Lobam') ?>, <?= esc($tanggalSurat) ?></p>
+                    <p style="margin-top: 1px;"><?= esc($suratCfg['jabatan_ttd'] ?? 'Ketua FKPQ') ?></p>
                     <div style="text-align: center; margin-top: 1px;">
                         <?php
                         // Tampilkan QR code jika ada signature untuk Ketua FKPQ
@@ -303,7 +307,7 @@
                         }
                         ?>
                     </div>
-                    <p style="margin-top: 1px;">(Sudarno)</p>
+                    <p style="margin-top: 1px;">(<?= esc($suratCfg['nama_ttd'] ?? ($fkpqData['KetuaFkpq'] ?? 'Sudarno')) ?>)</p>
                 </td>
             </tr>
         </table>

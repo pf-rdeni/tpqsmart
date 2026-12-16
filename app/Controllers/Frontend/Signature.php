@@ -38,8 +38,17 @@ class Signature extends \App\Controllers\BaseController
             ]);
         }
 
-        // Handle signature untuk Surat Rekomendasi (menggunakan IdGuru)
-        if ($signature['JenisDokumen'] === 'Surat Rekomendasi' && $signature['SignatureData'] === 'Ketua FKPQ') {
+        // Handle signature untuk Surat Rekomendasi (mendukung token lama 'Ketua FKPQ' & JSON metadata format surat)
+        if ($signature['JenisDokumen'] === 'Surat Rekomendasi') {
+            $suratMeta = null;
+            $rawSigData = trim((string) ($signature['SignatureData'] ?? ''));
+            if ($rawSigData !== '' && str_starts_with($rawSigData, '{')) {
+                $decoded = json_decode($rawSigData, true);
+                if (is_array($decoded)) {
+                    $suratMeta = $decoded;
+                }
+            }
+
             // Ambil data guru
             $guru = null;
             if (!empty($signature['IdGuru'])) {
@@ -59,6 +68,7 @@ class Signature extends \App\Controllers\BaseController
 
             return view('frontend/signature/valid', [
                 'signature' => $signature,
+                'suratMeta' => $suratMeta,
                 'santri' => null,
                 'guru' => $guru,
                 'kelas' => null,

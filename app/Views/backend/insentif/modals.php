@@ -505,6 +505,28 @@
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label class="small">Profil Pengaturan Surat (Nomor &amp; Tahun Usulan)</label>
+                    <select id="bulkListSuratPreset" class="form-control form-control-sm">
+                        <?php foreach (($suratConfig['presets'] ?? []) as $pId => $pRow): ?>
+                            <?php $rp = $resolvedPresets[$pId] ?? $pRow; ?>
+                            <option value="<?= esc($pId) ?>" <?= ($activeSuratPresetId ?? '') === $pId ? 'selected' : '' ?>>
+                                <?= esc($pRow['nama_preset']) ?> — No: <?= esc($rp['nomor_surat'] ?? '') ?> (Usulan <?= esc($rp['tahun_usulan'] ?? '') ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="small">Mode Warna / Skala Cetak Lampiran</label>
+                    <select id="bulkListScaleMode" class="form-control form-control-sm">
+                        <option value="">Ikuti Setting Per Berkas (Default)</option>
+                        <option value="color">Paksa Semua: Berwarna (Asli / Color)</option>
+                        <option value="grayscale">Paksa Semua: Grayscale Halus (Abu-abu Standar)</option>
+                        <option value="bw_soft">Paksa Semua: B&amp;W Jelas (Kontras Ringan - Aman Foto KTP)</option>
+                        <option value="bw_medium">Paksa Semua: B&amp;W Tegas (Kontras Sedang - Rekening/KK)</option>
+                        <option value="bw_high">Paksa Semua: B&amp;W Tajam (Kontras Tinggi / Fotokopi)</option>
+                    </select>
+                </div>
                 <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="bulkListOnlyComplete" value="1">
                     <label class="form-check-label" for="bulkListOnlyComplete">
@@ -528,3 +550,227 @@
     </div>
 </div>
 <?php endif; ?>
+
+<!-- ==================== MODAL SETTING SURAT & NOMOR DINAMIS ==================== -->
+<div class="modal fade" id="modalSettingSurat" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="fas fa-envelope-open-text mr-1"></i> Pengaturan Dinamis Surat Rekomendasi &amp; Surat Pernyataan</h5>
+                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <?php
+                $activeListId    = !empty($activeList['id']) ? (int) $activeList['id'] : 0;
+                $presetsAll      = $suratConfig['presets'] ?? [];
+                $defaultPresetId = $suratConfig['default_preset_id'] ?? '';
+                $activeEditId    = ($activeSuratPresetId ?? '') ?: $defaultPresetId;
+                $editPreset      = $presetsAll[$activeEditId] ?? (reset($presetsAll) ?: []);
+                $sampleGuruId    = !empty($pesertaRows) ? ($pesertaRows[0]['IdGuru'] ?? '') : '';
+                ?>
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 6px;">
+                    <h6 class="font-weight-bold mb-0">Daftar Profil Surat Tersimpan</h6>
+                    <button type="button" class="btn btn-xs btn-primary" id="btnNewSuratPreset">
+                        <i class="fas fa-plus"></i> Buat Profil Surat Baru
+                    </button>
+                </div>
+
+                <div class="table-responsive mb-3">
+                    <table class="table table-bordered table-sm mb-0 small">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Nama Profil</th>
+                                <th>Preview Nomor Surat</th>
+                                <th class="text-center">Tahun Usulan</th>
+                                <th>Tujuan Surat</th>
+                                <th width="145" class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($presetsAll as $pId => $pRow): ?>
+                                <?php $rp = $resolvedPresets[$pId] ?? $pRow; ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= esc($pRow['nama_preset']) ?></strong>
+                                        <?php if ($defaultPresetId === $pId): ?>
+                                            <span class="badge badge-success ml-1">Default</span>
+                                        <?php endif; ?>
+                                        <?php if (($activeSuratPresetId ?? '') === $pId): ?>
+                                            <span class="badge badge-info ml-1">Dipakai List Ini</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><code><?= esc($rp['nomor_surat'] ?? $pRow['nomor_surat']) ?></code></td>
+                                    <td class="text-center"><strong><?= esc($rp['tahun_usulan'] ?? $pRow['tahun_usulan']) ?></strong></td>
+                                    <td><?= esc($pRow['tujuan_jabatan']) ?> (<?= esc($pRow['tujuan_wilayah']) ?>)</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-xs btn-warning btn-edit-surat-preset"
+                                                data-preset="<?= esc(json_encode($pRow), 'attr') ?>" title="Edit di Form Bawah">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <?php if ($defaultPresetId !== $pId): ?>
+                                            <button type="button" class="btn btn-xs btn-outline-success btn-default-surat-preset"
+                                                    data-id="<?= esc($pId) ?>" title="Jadikan Default Global">
+                                                <i class="fas fa-star"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                        <?php if (count($presetsAll) > 1): ?>
+                                            <button type="button" class="btn btn-xs btn-danger btn-delete-surat-preset"
+                                                    data-id="<?= esc($pId) ?>" title="Hapus Profil">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <form id="formSuratPreset" class="border rounded p-3 bg-light">
+                    <input type="hidden" name="id" id="spId" value="<?= esc($editPreset['id'] ?? '') ?>">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 6px;">
+                        <strong class="text-primary">Editor Profil Surat</strong>
+                        <div>
+                            <button type="button" class="btn btn-xs btn-outline-primary" id="btnTplSuratKab">Isi Template Kabupaten</button>
+                            <button type="button" class="btn btn-xs btn-outline-indigo" id="btnTplSuratProv">Isi Template Provinsi</button>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Nama Profil Surat <span class="text-danger">*</span></label>
+                            <input type="text" name="nama_preset" id="spNamaPreset" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['nama_preset'] ?? '') ?>" required>
+                        </div>
+                        <div class="col-md-5 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Nomor Surat Rekomendasi <span class="text-danger">*</span></label>
+                            <input type="text" name="nomor_surat" id="spNomorSurat" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['nomor_surat'] ?? '') ?>" required>
+                            <div class="mt-1">
+                                <span class="small text-muted">Sisipkan variabel otomatis:</span>
+                                <button type="button" class="btn btn-xs btn-outline-secondary btn-add-token" data-token="{BULAN_ROMAWI}">+{BULAN_ROMAWI}</button>
+                                <button type="button" class="btn btn-xs btn-outline-secondary btn-add-token" data-token="{TAHUN}">+{TAHUN}</button>
+                                <button type="button" class="btn btn-xs btn-outline-secondary btn-add-token" data-token="{TAHUN_USULAN}">+{TAHUN_USULAN}</button>
+                            </div>
+                        </div>
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Tahun Usulan</label>
+                            <?php
+                            $curTu = (string) ($editPreset['tahun_usulan'] ?? '{TAHUN_LIST}');
+                            $isTokenTu = in_array($curTu, ['{TAHUN_LIST}', '{TAHUN_SEKARANG}', '{TAHUN_DEPAN}'], true);
+                            ?>
+                            <select id="spTahunMode" class="form-control form-control-sm mb-1">
+                                <option value="{TAHUN_LIST}" <?= $curTu === '{TAHUN_LIST}' ? 'selected' : '' ?>>Otomatis Tahun List ({TAHUN_LIST})</option>
+                                <option value="{TAHUN_SEKARANG}" <?= $curTu === '{TAHUN_SEKARANG}' ? 'selected' : '' ?>>Tahun Sekarang ({TAHUN_SEKARANG})</option>
+                                <option value="{TAHUN_DEPAN}" <?= $curTu === '{TAHUN_DEPAN}' ? 'selected' : '' ?>>Tahun Depan ({TAHUN_DEPAN})</option>
+                                <option value="manual" <?= !$isTokenTu ? 'selected' : '' ?>>Pilih / Ketik Tahun Manual</option>
+                            </select>
+                            <input type="text" name="tahun_usulan" id="spTahunManual" class="form-control form-control-sm"
+                                   list="datalistTahunUsulan" value="<?= esc($curTu) ?>" <?= $isTokenTu ? 'readonly' : '' ?>>
+                            <datalist id="datalistTahunUsulan">
+                                <?php for ($y = (int) date('Y') - 1; $y <= (int) date('Y') + 5; $y++): ?>
+                                    <option value="<?= $y ?>">
+                                <?php endfor; ?>
+                            </datalist>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Perihal Surat</label>
+                            <input type="text" name="perihal" id="spPerihal" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['perihal'] ?? 'Rekomendasi Guru TPQ') ?>">
+                        </div>
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Kepada Yth. (Jabatan)</label>
+                            <input type="text" name="tujuan_jabatan" id="spTujuanJabatan" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['tujuan_jabatan'] ?? '') ?>" placeholder="Misal: Bupati Bintan">
+                        </div>
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">c.q. (Opsional)</label>
+                            <input type="text" name="tujuan_cq" id="spTujuanCq" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['tujuan_cq'] ?? '') ?>" placeholder="Bagian KESRA">
+                        </div>
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Wilayah / Tempat Tujuan</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" name="tujuan_wilayah" id="spTujuanWilayah" class="form-control"
+                                       value="<?= esc($editPreset['tujuan_wilayah'] ?? '') ?>" placeholder="Kabupaten Bintan">
+                                <input type="text" name="tujuan_tempat" id="spTujuanTempat" class="form-control" style="max-width: 85px;"
+                                       value="<?= esc($editPreset['tujuan_tempat'] ?? 'Tempat') ?>" placeholder="Tempat">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Nama Program Usulan di Isi Surat Rekomendasi</label>
+                            <input type="text" name="program_usulan" id="spProgramUsulan" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['program_usulan'] ?? '') ?>">
+                        </div>
+                        <div class="col-md-6 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Instansi Pengembalian Dana (Surat Pernyataan Insentif)</label>
+                            <input type="text" name="instansi_kas_daerah" id="spInstansiKas" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['instansi_kas_daerah'] ?? '') ?>">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Tempat Tanda Tangan</label>
+                            <input type="text" name="tempat_surat" id="spTempatSurat" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['tempat_surat'] ?? 'Seri Kuala Lobam') ?>">
+                        </div>
+                        <div class="col-md-3 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Mode Tanggal Surat</label>
+                            <?php $curModeTgl = ($editPreset['mode_tanggal'] ?? 'auto') === 'custom' ? 'custom' : 'auto'; ?>
+                            <select name="mode_tanggal" id="spModeTanggal" class="form-control form-control-sm">
+                                <option value="auto" <?= $curModeTgl === 'auto' ? 'selected' : '' ?>>Otomatis Tanggal Saat Cetak</option>
+                                <option value="custom" <?= $curModeTgl === 'custom' ? 'selected' : '' ?>>Tanggal Tetap (Pilih Manual)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 form-group mb-2" id="wrapSpTanggalCustom" style="<?= $curModeTgl === 'custom' ? '' : 'display:none;' ?>">
+                            <label class="small font-weight-bold mb-1">Tanggal Tetap</label>
+                            <input type="date" name="tanggal_custom" id="spTanggalCustom" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['tanggal_custom'] ?? date('Y-m-d')) ?>">
+                        </div>
+                        <div class="col-md-2 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Jabatan TTD</label>
+                            <input type="text" name="jabatan_ttd" id="spJabatanTtd" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['jabatan_ttd'] ?? 'Ketua FKPQ') ?>">
+                        </div>
+                        <div class="col-md-2 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Nama TTD (Kosong = FKPQ)</label>
+                            <input type="text" name="nama_ttd" id="spNamaTtd" class="form-control form-control-sm"
+                                   value="<?= esc($editPreset['nama_ttd'] ?? '') ?>"
+                                   placeholder="<?= esc($fkpqRow['KetuaFkpq'] ?? 'Sudarno') ?>">
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top" style="gap: 8px;">
+                        <div class="d-flex flex-wrap" style="gap: 14px;">
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" name="set_as_default" id="spSetDefault" value="1">
+                                <label class="custom-control-label small" for="spSetDefault">Jadikan Default Global</label>
+                            </div>
+                            <?php if ($activeListId > 0): ?>
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input" name="assign_id_list" id="spAssignList" value="<?= $activeListId ?>" checked>
+                                    <label class="custom-control-label small" for="spAssignList">Langsung pakai untuk list ini</label>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                        <div class="d-flex" style="gap: 6px;">
+                            <button type="button" class="btn btn-sm btn-outline-info" id="btnPreviewSuratRekom" data-sample-guru="<?= esc($sampleGuruId) ?>">
+                                <i class="fas fa-eye"></i> Tes Preview Rekomendasi
+                            </button>
+                            <button type="submit" class="btn btn-sm btn-primary">
+                                <i class="fas fa-save"></i> Simpan Profil Surat
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

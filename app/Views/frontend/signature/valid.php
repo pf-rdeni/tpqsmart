@@ -120,12 +120,54 @@
                                     <div class="info-label">Status Validasi</div>
                                     <div class="info-value"><strong><span class="badge bg-success"><?= esc($signature['StatusValidasi']) ?></span></strong></div>
                                 </div>
+                                <?php if (!empty($suratMeta['nomor_surat'])): ?>
+                                    <div class="info-row">
+                                        <div class="info-label">Nomor Surat</div>
+                                        <div class="info-value"><strong><?= esc($suratMeta['nomor_surat']) ?></strong></div>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if (!empty($suratMeta['perihal'])): ?>
+                                    <div class="info-row">
+                                        <div class="info-label">Perihal</div>
+                                        <div class="info-value"><strong><?= esc($suratMeta['perihal']) ?></strong></div>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if (!empty($suratMeta['tahun_usulan'])): ?>
+                                    <div class="info-row">
+                                        <div class="info-label">Tahun Usulan</div>
+                                        <div class="info-value"><span class="badge bg-primary"><?= esc($suratMeta['tahun_usulan']) ?></span></div>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                             <div class="col-12 col-md-6">
                                 <div class="info-row">
                                     <div class="info-label">Tanggal Tanda Tangan</div>
                                     <div class="info-value"><strong><?= formatTanggalIndonesia($signature['TanggalTtd'], 'd F Y H:i') ?></strong></div>
                                 </div>
+                                <?php if (!empty($suratMeta['program_usulan'])): ?>
+                                    <div class="info-row">
+                                        <div class="info-label">Program Usulan</div>
+                                        <div class="info-value"><strong><?= esc($suratMeta['program_usulan']) ?></strong></div>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if (!empty($suratMeta['tujuan_jabatan'])): ?>
+                                    <div class="info-row">
+                                        <div class="info-label">Tujuan Surat</div>
+                                        <div class="info-value">
+                                            <strong><?= esc($suratMeta['tujuan_jabatan']) ?></strong>
+                                            <?= !empty($suratMeta['tujuan_cq']) ? ' (c.q. ' . esc($suratMeta['tujuan_cq']) . ')' : '' ?>
+                                            <?= !empty($suratMeta['tujuan_wilayah']) ? ' - ' . esc($suratMeta['tujuan_wilayah']) : '' ?>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if (!empty($suratMeta['tanggal_surat'])): ?>
+                                    <div class="info-row">
+                                        <div class="info-label">Tertanggal Surat</div>
+                                        <div class="info-value">
+                                            <strong><?= !empty($suratMeta['tempat_surat']) ? esc($suratMeta['tempat_surat']) . ', ' : '' ?><?= esc($suratMeta['tanggal_surat']) ?></strong>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
                                 <div class="info-row">
                                     <div class="info-label">Token</div>
                                     <div class="info-value">
@@ -143,20 +185,22 @@
                         <h5 class="border-bottom pb-2">Informasi Penandatangan</h5>
                         <div class="row">
                             <div class="col-12 col-md-6">
-                                <?php if (($signature['JenisDokumen'] === 'Munaqosah' || $signature['JenisDokumen'] === 'Surat Rekomendasi') && $signature['SignatureData'] === 'Ketua FKPQ'): ?>
-                                    <?php if (!empty($fkpq)): ?>
+                                <?php if (($signature['JenisDokumen'] === 'Munaqosah' && $signature['SignatureData'] === 'Ketua FKPQ') || $signature['JenisDokumen'] === 'Surat Rekomendasi'): ?>
+                                    <?php if (!empty($fkpq) || !empty($suratMeta)): ?>
                                         <div class="info-row">
-                                            <div class="info-label">Nama Ketua FKPQ</div>
-                                            <div class="info-value"><strong><?= formatNamaGuru(esc($fkpq['KetuaFkpq'] ?? '-')) ?></strong></div>
+                                            <div class="info-label">Nama Penandatangan</div>
+                                            <div class="info-value"><strong><?= formatNamaGuru(esc(!empty($suratMeta['nama_ttd']) ? $suratMeta['nama_ttd'] : ($fkpq['KetuaFkpq'] ?? '-'))) ?></strong></div>
                                         </div>
                                         <div class="info-row">
                                             <div class="info-label">Jabatan</div>
-                                            <div class="info-value"><strong>Ketua FKPQ</strong></div>
+                                            <div class="info-value"><strong><?= esc(!empty($suratMeta['jabatan_ttd']) ? $suratMeta['jabatan_ttd'] : 'Ketua FKPQ') ?></strong></div>
                                         </div>
-                                        <div class="info-row">
-                                            <div class="info-label">Nama FKPQ</div>
-                                            <div class="info-value"><strong><?= toTitleCase(esc($fkpq['NamaFkpq'] ?? '-')) ?></strong></div>
-                                        </div>
+                                        <?php if (!empty($fkpq)): ?>
+                                            <div class="info-row">
+                                                <div class="info-label">Nama FKPQ</div>
+                                                <div class="info-value"><strong><?= toTitleCase(esc($fkpq['NamaFkpq'] ?? '-')) ?></strong></div>
+                                            </div>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 <?php elseif ($signature['JenisDokumen'] === 'Pra-Munaqosah'): ?>
                                     <div class="info-row">
@@ -287,7 +331,7 @@
                                 <?php endif; ?>
                             </div>
                             <div class="col-12 col-md-6">
-                                <?php if ($signature['JenisDokumen'] === 'Surat Rekomendasi' && $signature['SignatureData'] === 'Ketua FKPQ'): ?>
+                                <?php if ($signature['JenisDokumen'] === 'Surat Rekomendasi'): ?>
                                     <?php if (!empty($fkpq)): ?>
                                         <div class="info-row">
                                             <div class="info-label">Nama FKPQ</div>

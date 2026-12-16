@@ -969,9 +969,19 @@
                             <input type="checkbox" class="custom-control-input" id="printCfgKk" name="print_kk" value="1" <?= !empty($printCfg['kk']) ? 'checked' : '' ?>>
                             <label class="custom-control-label" for="printCfgKk">KK (Full A4)</label>
                         </div>
-                        <button type="submit" class="btn btn-xs btn-primary ml-auto">
-                            <i class="fas fa-save"></i> Simpan Pilihan Cetak
-                        </button>
+                        <div class="d-flex align-items-center ml-auto" style="gap: 6px;">
+                            <select id="printCfgDefaultScale" name="print_default_scale" class="form-control form-control-sm" style="width: auto;" title="Mode skala warna cetak PDF">
+                                <?php $curDefScale = $printCfg['default_scale_mode'] ?? 'color'; ?>
+                                <option value="color" <?= $curDefScale === 'color' ? 'selected' : '' ?>>Color (Asli)</option>
+                                <option value="grayscale" <?= $curDefScale === 'grayscale' ? 'selected' : '' ?>>Grayscale Halus</option>
+                                <option value="bw_soft" <?= $curDefScale === 'bw_soft' ? 'selected' : '' ?>>B&amp;W Kontras Ringan</option>
+                                <option value="bw_medium" <?= $curDefScale === 'bw_medium' ? 'selected' : '' ?>>B&amp;W Kontras Sedang</option>
+                                <option value="bw_high" <?= $curDefScale === 'bw_high' ? 'selected' : '' ?>>B&amp;W Kontras Tinggi</option>
+                            </select>
+                            <button type="submit" class="btn btn-xs btn-primary">
+                                <i class="fas fa-save"></i> Simpan Pilihan Cetak
+                            </button>
+                        </div>
                     </form>
                 </div>
 
@@ -3967,7 +3977,8 @@
             print_ktp: $('#printCfgKtp').is(':checked') ? '1' : '0',
             print_bpr: $('#printCfgBpr').is(':checked') ? '1' : '0',
             print_brk: $('#printCfgBrk').is(':checked') ? '1' : '0',
-            print_kk: $('#printCfgKk').is(':checked') ? '1' : '0'
+            print_kk: $('#printCfgKk').is(':checked') ? '1' : '0',
+            print_default_scale: $('#printCfgDefaultScale').val() || 'color'
         };
         $.post('<?= base_url('backend/guru/save-lampiran-print-config') ?>', payload, function(res) {
             if (res.success) {

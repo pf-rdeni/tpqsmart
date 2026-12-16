@@ -699,8 +699,11 @@ class Guru extends BaseController
                 return redirect()->back()->with('error', 'Data guru tidak ditemukan');
             }
 
+            // Ambil konfigurasi surat dinamis
+            $suratCfg = $this->resolveActiveSuratConfig();
+
             // Format tanggal Indonesia
-            $tanggalSurat = formatTanggalIndonesia(date('Y-m-d'), 'd F Y');
+            $tanggalSurat = $suratCfg['tanggal_surat_formatted'];
             $tanggalLahirFormatted = !empty($guru['TanggalLahir']) ? formatTanggalIndonesia($guru['TanggalLahir'], 'd F Y') : '';
 
             // Siapkan data untuk view
@@ -708,7 +711,8 @@ class Guru extends BaseController
                 'guru' => $guru,
                 'tanggalSurat' => $tanggalSurat,
                 'tanggalLahirFormatted' => $tanggalLahirFormatted,
-                'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa']
+                'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa'],
+                'suratCfg' => $suratCfg,
             ];
 
             // Load view untuk PDF
@@ -764,8 +768,11 @@ class Guru extends BaseController
                 return redirect()->back()->with('error', 'Data guru tidak ditemukan');
             }
 
+            // Ambil konfigurasi surat dinamis
+            $suratCfg = $this->resolveActiveSuratConfig();
+
             // Format tanggal Indonesia
-            $tanggalSurat = formatTanggalIndonesia(date('Y-m-d'), 'd F Y');
+            $tanggalSurat = $suratCfg['tanggal_surat_formatted'];
             $tanggalLahirFormatted = !empty($guru['TanggalLahir']) ? formatTanggalIndonesia($guru['TanggalLahir'], 'd F Y') : '';
 
             // Siapkan data untuk view
@@ -773,7 +780,8 @@ class Guru extends BaseController
                 'guru' => $guru,
                 'tanggalSurat' => $tanggalSurat,
                 'tanggalLahirFormatted' => $tanggalLahirFormatted,
-                'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa']
+                'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa'],
+                'suratCfg' => $suratCfg,
             ];
 
             // Load view untuk PDF
@@ -836,49 +844,10 @@ class Guru extends BaseController
                 $fkpqRow = $fkpqData[0];
             }
 
-            // Generate atau ambil signature QR code untuk Ketua FKPQ
-            $signatureKetuaFkpq = null;
-            if (!empty($guru['IdGuru'])) {
-                // Cek apakah signature sudah ada untuk surat rekomendasi guru ini
-                $existingSignature = $this->signatureModel->where([
-                    'IdGuru' => $guru['IdGuru'],
-                    'JenisDokumen' => 'Surat Rekomendasi',
-                    'SignatureData' => 'Ketua FKPQ',
-                    'StatusValidasi' => 'Valid'
-                ])->first();
-
-                if ($existingSignature) {
-                    // Gunakan signature yang sudah ada
-                    $signatureKetuaFkpq = $existingSignature;
-                } else {
-                    // Generate signature baru
-                    helper('signature');
-                    $token = generateUniqueSignatureToken($this->signatureModel);
-                    $qrCodeData = generateSignatureQRCode($token);
-
-                    if ($qrCodeData) {
-                        // Simpan signature ke database
-                        $signatureData = [
-                            'Token' => $token,
-                            'IdGuru' => $guru['IdGuru'],
-                            'IdTpq' => $guru['IdTpq'] ?? null,
-                            'JenisDokumen' => 'Surat Rekomendasi',
-                            'SignatureData' => 'Ketua FKPQ',
-                            'QrCode' => $qrCodeData['filename'],
-                            'StatusValidasi' => 'Valid',
-                            'TanggalTtd' => date('Y-m-d H:i:s')
-                        ];
-
-                        $signatureId = $this->signatureModel->insert($signatureData);
-                        if ($signatureId) {
-                            $signatureKetuaFkpq = $this->signatureModel->find($signatureId);
-                        }
-                    }
-                }
-            }
-
-            // Format tanggal Indonesia
-            $tanggalSurat = formatTanggalIndonesia(date('Y-m-d'), 'd F Y');
+            // Ambil konfigurasi surat dinamis & signature QR terikat Tahun Usulan + Profil Surat
+            $suratCfg = $this->resolveActiveSuratConfig($fkpqRow);
+            $signatureKetuaFkpq = $this->resolveSuratRekomendasiSignature($guru, $suratCfg);
+            $tanggalSurat = $suratCfg['tanggal_surat_formatted'];
 
             // Siapkan data untuk view
             $data = [
@@ -886,7 +855,8 @@ class Guru extends BaseController
                 'tanggalSurat' => $tanggalSurat,
                 'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa'],
                 'fkpqData' => $fkpqRow,
-                'signatureKetuaFkpq' => $signatureKetuaFkpq
+                'signatureKetuaFkpq' => $signatureKetuaFkpq,
+                'suratCfg' => $suratCfg,
             ];
 
             // Load view untuk PDF
@@ -981,40 +951,57 @@ class Guru extends BaseController
         }
     }
 
+    private const VALID_SCALE_MODES = ['color', 'grayscale', 'bw_soft', 'bw_medium', 'bw_high'];
+
     /**
      * Process KK image: detect orientation and rotate if landscape
      * Rotate 90 degrees clockwise if landscape to make it portrait
      */
-    private function processKkImage($imagePath)
+    private function processKkImage($imagePath, string $scaleMode = 'color')
     {
+        return $this->processLampiranImage($imagePath, true, $scaleMode);
+    }
+
+    /**
+     * Proses gambar lampiran PDF: opsional rotasi landscape->portrait dan filter skala Color / B&W via GD.
+     */
+    private function processLampiranImage(string $imagePath, bool $rotateLandscapeToPortrait = false, string $scaleMode = 'color'): string
+    {
+        if (!in_array($scaleMode, self::VALID_SCALE_MODES, true)) {
+            $scaleMode = 'color';
+        }
+
         try {
-            // Get image info
-            $imageInfo = getimagesize($imagePath);
+            $imageInfo = @getimagesize($imagePath);
             if (!$imageInfo) {
                 throw new \Exception('Tidak dapat membaca informasi gambar');
             }
 
-            $width = $imageInfo[0];
-            $height = $imageInfo[1];
-            $mimeType = $imageInfo['mime'];
+            $width    = (int) $imageInfo[0];
+            $height   = (int) $imageInfo[1];
+            $mimeType = (string) ($imageInfo['mime'] ?? 'image/jpeg');
+            $needsRotate = $rotateLandscapeToPortrait && ($width > $height);
 
-            // Check if image is landscape (width > height)
-            $isLandscape = $width > $height;
+            // Fast path: jika mode color asli dan tidak perlu rotasi, kembalikan langsung
+            if ($scaleMode === 'color' && !$needsRotate) {
+                return 'data:' . $mimeType . ';base64,' . base64_encode((string) file_get_contents($imagePath));
+            }
 
-            // Create image resource based on type
             switch ($mimeType) {
                 case 'image/jpeg':
-                    $source = imagecreatefromjpeg($imagePath);
+                    $source = @imagecreatefromjpeg($imagePath);
                     break;
                 case 'image/png':
-                    $source = imagecreatefrompng($imagePath);
+                    $source = @imagecreatefrompng($imagePath);
                     break;
                 case 'image/gif':
-                    $source = imagecreatefromgif($imagePath);
+                    $source = @imagecreatefromgif($imagePath);
+                    break;
+                case 'image/webp':
+                    $source = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($imagePath) : false;
                     break;
                 default:
-                    // If unsupported format, just return base64 encoded original
-                    $base64 = base64_encode(file_get_contents($imagePath));
+                    $base64 = base64_encode((string) file_get_contents($imagePath));
                     return 'data:' . $mimeType . ';base64,' . $base64;
             }
 
@@ -1022,39 +1009,54 @@ class Guru extends BaseController
                 throw new \Exception('Gagal membuat image resource');
             }
 
-            // If landscape, rotate 90 degrees clockwise (270 degrees counter-clockwise)
-            if ($isLandscape) {
-                $rotated = imagerotate($source, -90, 0); // -90 = 90 degrees clockwise
-                imagedestroy($source);
-                $source = $rotated;
-
-                // Swap width and height after rotation
-                $temp = $width;
-                $width = $height;
-                $height = $temp;
-            }
-
-            // Create temporary file for output
-            $tempFile = tempnam(sys_get_temp_dir(), 'kk_processed_');
-            $tempFile .= '.jpg';
-
-            // Save as JPEG
-            imagejpeg($source, $tempFile, 90);
+            // Salin ke kanvas truecolor berlatar putih agar transparansi PNG/GIF aman
+            $canvas = imagecreatetruecolor($width, $height);
+            $white  = imagecolorallocate($canvas, 255, 255, 255);
+            imagefill($canvas, 0, 0, $white);
+            imagecopy($canvas, $source, 0, 0, 0, 0, $width, $height);
             imagedestroy($source);
 
-            // Read and encode to base64
-            $imageData = file_get_contents($tempFile);
-            $base64 = base64_encode($imageData);
+            if ($needsRotate) {
+                $rotated = imagerotate($canvas, -90, 0);
+                imagedestroy($canvas);
+                $canvas = $rotated;
+            }
 
-            // Cleanup temp file
-            @unlink($tempFile);
+            // Terapkan filter skala warna / hitam-putih
+            switch ($scaleMode) {
+                case 'grayscale':
+                    imagefilter($canvas, IMG_FILTER_GRAYSCALE);
+                    break;
+                case 'bw_soft':
+                    imagefilter($canvas, IMG_FILTER_GRAYSCALE);
+                    imagefilter($canvas, IMG_FILTER_BRIGHTNESS, 8);
+                    imagefilter($canvas, IMG_FILTER_CONTRAST, -20);
+                    break;
+                case 'bw_medium':
+                    imagefilter($canvas, IMG_FILTER_GRAYSCALE);
+                    imagefilter($canvas, IMG_FILTER_BRIGHTNESS, 14);
+                    imagefilter($canvas, IMG_FILTER_CONTRAST, -38);
+                    break;
+                case 'bw_high':
+                    imagefilter($canvas, IMG_FILTER_GRAYSCALE);
+                    imagefilter($canvas, IMG_FILTER_BRIGHTNESS, 20);
+                    imagefilter($canvas, IMG_FILTER_CONTRAST, -60);
+                    break;
+                case 'color':
+                default:
+                    break;
+            }
 
-            return 'data:image/jpeg;base64,' . $base64;
-        } catch (\Exception $e) {
-            log_message('error', 'Guru: processKkImage - Error: ' . $e->getMessage());
-            // Fallback: return original image if processing fails
-            $mimeType = mime_content_type($imagePath);
-            $base64 = base64_encode(file_get_contents($imagePath));
+            ob_start();
+            imagejpeg($canvas, null, 90);
+            $imageData = (string) ob_get_clean();
+            imagedestroy($canvas);
+
+            return 'data:image/jpeg;base64,' . base64_encode($imageData);
+        } catch (\Throwable $e) {
+            log_message('error', 'Guru: processLampiranImage - Error: ' . $e->getMessage());
+            $mimeType = @mime_content_type($imagePath) ?: 'image/jpeg';
+            $base64 = base64_encode((string) file_get_contents($imagePath));
             return 'data:' . $mimeType . ';base64,' . $base64;
         }
     }
@@ -1284,16 +1286,35 @@ class Guru extends BaseController
             'bpr' => true,
             'brk' => false,
             'kk' => true,
+            'default_scale_mode' => 'color',
+            'item_scale_modes' => [],
         ];
         $saved = $this->toolsModel->getSetting('default', self::LAMPIRAN_PRINT_CONFIG_KEY);
         if (!is_array($saved)) {
             return $defaults;
         }
+
+        $defaultScale = (string) ($saved['default_scale_mode'] ?? 'color');
+        if (!in_array($defaultScale, self::VALID_SCALE_MODES, true)) {
+            $defaultScale = 'color';
+        }
+
+        $itemScales = [];
+        if (!empty($saved['item_scale_modes']) && is_array($saved['item_scale_modes'])) {
+            foreach ($saved['item_scale_modes'] as $k => $v) {
+                if (in_array((string) $v, self::VALID_SCALE_MODES, true)) {
+                    $itemScales[strtolower((string) $k)] = (string) $v;
+                }
+            }
+        }
+
         return [
             'ktp' => isset($saved['ktp']) ? (bool)$saved['ktp'] : true,
             'bpr' => isset($saved['bpr']) ? (bool)$saved['bpr'] : true,
             'brk' => isset($saved['brk']) ? (bool)$saved['brk'] : false,
             'kk' => isset($saved['kk']) ? (bool)$saved['kk'] : true,
+            'default_scale_mode' => $defaultScale,
+            'item_scale_modes' => $itemScales,
         ];
     }
 
@@ -1306,6 +1327,15 @@ class Guru extends BaseController
         $printCfg = $this->getLampiranPrintConfig();
         $printItems = [];
 
+        $overrideScale = trim((string) ($this->request->getGet('scale') ?? ''));
+        $hasOverride = $overrideScale !== '' && in_array($overrideScale, self::VALID_SCALE_MODES, true);
+        $resolveScale = static function (string $pairKey) use ($printCfg, $hasOverride, $overrideScale): string {
+            if ($hasOverride) {
+                return $overrideScale;
+            }
+            return $printCfg['item_scale_modes'][$pairKey] ?? $printCfg['default_scale_mode'] ?? 'color';
+        };
+
         if (!empty($printCfg['ktp'])) {
             $b = $this->guruBerkasModel->getBerkasAktifByGuruAndType($idGuru, 'KTP');
             if ($b && file_exists(FCPATH . 'uploads/berkas/' . $b['NamaFile'])) {
@@ -1313,7 +1343,7 @@ class Guru extends BaseController
                 $printItems[] = [
                     'label' => 'KARTU TANDA PENDUDUK (KTP)',
                     'sublabel' => '',
-                    'dataUri' => 'data:' . mime_content_type($p) . ';base64,' . base64_encode(file_get_contents($p)),
+                    'dataUri' => $this->processLampiranImage($p, false, $resolveScale('ktp||')),
                     'widthMm' => 85,
                     'pageMode' => 'inline',
                 ];
@@ -1327,7 +1357,7 @@ class Guru extends BaseController
                 $printItems[] = [
                     'label' => 'BUKU REKENING BANK BPR',
                     'sublabel' => !empty($guru['NoRekBpr']) ? 'No. Rekening: ' . $guru['NoRekBpr'] : '',
-                    'dataUri' => $this->processKkImage($p),
+                    'dataUri' => $this->processLampiranImage($p, true, $resolveScale('buku rekening||bpr')),
                     'widthMm' => 120,
                     'pageMode' => 'inline',
                 ];
@@ -1341,7 +1371,7 @@ class Guru extends BaseController
                 $printItems[] = [
                     'label' => 'BUKU REKENING BANK RIAU KEPRI (BRK)',
                     'sublabel' => !empty($guru['NoRekRiauKepri']) ? 'No. Rekening: ' . $guru['NoRekRiauKepri'] : '',
-                    'dataUri' => $this->processKkImage($p),
+                    'dataUri' => $this->processLampiranImage($p, true, $resolveScale('buku rekening||brk')),
                     'widthMm' => 120,
                     'pageMode' => 'inline',
                 ];
@@ -1355,7 +1385,7 @@ class Guru extends BaseController
                 $printItems[] = [
                     'label' => 'KARTU KELUARGA (KK)',
                     'sublabel' => '',
-                    'dataUri' => $this->processKkImage($p),
+                    'dataUri' => $this->processLampiranImage($p, true, $resolveScale('kk||')),
                     'widthMm' => 185,
                     'pageMode' => 'new_page',
                 ];
@@ -1371,12 +1401,11 @@ class Guru extends BaseController
             if ($b && file_exists(FCPATH . 'uploads/berkas/' . $b['NamaFile'])) {
                 $p = FCPATH . 'uploads/berkas/' . $b['NamaFile'];
                 $isNewPage = ($cl['print_page_mode'] ?? 'new_page') === 'new_page';
+                $pairKey = strtolower(trim($cl['nama'])) . '||';
                 $printItems[] = [
                     'label' => mb_strtoupper($cl['nama']),
                     'sublabel' => '',
-                    'dataUri' => $isNewPage
-                        ? $this->processKkImage($p)
-                        : ('data:' . mime_content_type($p) . ';base64,' . base64_encode(file_get_contents($p))),
+                    'dataUri' => $this->processLampiranImage($p, $isNewPage, $resolveScale($pairKey)),
                     'widthMm' => (int)($cl['print_width_mm'] ?? 150),
                     'pageMode' => $isNewPage ? 'new_page' : 'inline',
                 ];
@@ -1401,11 +1430,26 @@ class Guru extends BaseController
             ]);
         }
 
+        $current = $this->getLampiranPrintConfig();
+        $defaultScale = trim((string) ($this->request->getPost('print_default_scale') ?? $current['default_scale_mode']));
+        if (!in_array($defaultScale, self::VALID_SCALE_MODES, true)) {
+            $defaultScale = $current['default_scale_mode'];
+        }
+
+        $itemScales = $current['item_scale_modes'] ?? [];
+        if ($this->request->getPost('apply_default_to_all') === '1') {
+            foreach ($itemScales as $k => $v) {
+                $itemScales[$k] = $defaultScale;
+            }
+        }
+
         $payload = [
             'ktp' => $this->request->getPost('print_ktp') === '1',
             'bpr' => $this->request->getPost('print_bpr') === '1',
             'brk' => $this->request->getPost('print_brk') === '1',
             'kk' => $this->request->getPost('print_kk') === '1',
+            'default_scale_mode' => $defaultScale,
+            'item_scale_modes' => $itemScales,
         ];
 
         $existing = $this->toolsModel
@@ -3187,6 +3231,104 @@ class Guru extends BaseController
     }
 
     /**
+     * Helper: Resolusi & simpan signature QR Surat Rekomendasi per Tahun Usulan + Profil Surat
+     * tanpa mengubah token lama (2025) yang memiliki IdTahunAjaran kosong.
+     */
+    private function resolveSuratRekomendasiSignature(array $guru, array $suratCfg): ?array
+    {
+        if (empty($guru['IdGuru'])) {
+            return null;
+        }
+
+        $tahunUsulan = trim((string) ($suratCfg['tahun_usulan'] ?? date('Y')));
+        $presetId    = trim((string) ($suratCfg['preset_id'] ?? 'default'));
+        $scopeKey    = substr($tahunUsulan . ':' . $presetId, 0, 50);
+
+        $metaPayload = json_encode([
+            'signer_role'    => 'Ketua FKPQ',
+            'preset_id'      => $presetId,
+            'nama_preset'    => (string) ($suratCfg['nama_preset'] ?? ''),
+            'nomor_surat'    => (string) ($suratCfg['nomor_surat'] ?? ''),
+            'perihal'        => (string) ($suratCfg['perihal'] ?? 'Rekomendasi Guru TPQ'),
+            'tahun_usulan'   => $tahunUsulan,
+            'program_usulan' => (string) ($suratCfg['program_usulan'] ?? ''),
+            'tujuan_jabatan' => (string) ($suratCfg['tujuan_jabatan'] ?? ''),
+            'tujuan_cq'      => (string) ($suratCfg['tujuan_cq'] ?? ''),
+            'tujuan_wilayah' => (string) ($suratCfg['tujuan_wilayah'] ?? ''),
+            'tempat_surat'   => (string) ($suratCfg['tempat_surat'] ?? ''),
+            'tanggal_surat'  => (string) ($suratCfg['tanggal_surat_formatted'] ?? ''),
+            'jabatan_ttd'    => (string) ($suratCfg['jabatan_ttd'] ?? 'Ketua FKPQ'),
+            'nama_ttd'       => (string) ($suratCfg['nama_ttd'] ?? ''),
+        ], JSON_UNESCAPED_UNICODE);
+
+        $tanggalTtd = (!empty($suratCfg['raw_date']) ? $suratCfg['raw_date'] : date('Y-m-d')) . ' ' . date('H:i:s');
+
+        $existing = $this->signatureModel->where([
+            'IdGuru'         => $guru['IdGuru'],
+            'JenisDokumen'   => 'Surat Rekomendasi',
+            'IdTahunAjaran'  => $scopeKey,
+            'StatusValidasi' => 'Valid',
+        ])->first();
+
+        if ($existing) {
+            if (!empty($existing['QrCode']) && !is_file(FCPATH . 'uploads/qr/' . $existing['QrCode'])) {
+                helper('signature');
+                generateSignatureQRCode($existing['Token']);
+            }
+            if ((string) ($existing['SignatureData'] ?? '') !== $metaPayload) {
+                $this->signatureModel->update($existing['Id'], [
+                    'SignatureData' => $metaPayload,
+                    'IdTpq'         => $guru['IdTpq'] ?? ($existing['IdTpq'] ?? null),
+                ]);
+                $existing = $this->signatureModel->find($existing['Id']);
+            }
+            return $existing;
+        }
+
+        helper('signature');
+        $token = generateUniqueSignatureToken($this->signatureModel);
+        $qrCodeData = generateSignatureQRCode($token);
+        if (!$qrCodeData) {
+            return null;
+        }
+
+        $signatureId = $this->signatureModel->insert([
+            'Token'          => $token,
+            'IdGuru'         => $guru['IdGuru'],
+            'IdTpq'          => $guru['IdTpq'] ?? null,
+            'IdTahunAjaran'  => $scopeKey,
+            'JenisDokumen'   => 'Surat Rekomendasi',
+            'SignatureData'  => $metaPayload,
+            'QrCode'         => $qrCodeData['filename'],
+            'StatusValidasi' => 'Valid',
+            'TanggalTtd'     => $tanggalTtd,
+        ]);
+
+        return $signatureId ? $this->signatureModel->find($signatureId) : null;
+    }
+
+    /**
+     * Helper: Resolusi pengaturan dinamis Surat Rekomendasi & Surat Pernyataan Insentif
+     */
+    private function resolveActiveSuratConfig(?array $fkpqRow = null): array
+    {
+        if ($fkpqRow === null) {
+            $fkpqData = $this->fkpqModel->GetData();
+            if (!empty($fkpqData) && !empty($fkpqData[0])) {
+                $fkpqRow = $fkpqData[0];
+            }
+        }
+        $presetId = trim((string) ($this->request->getGet('preset') ?? ''));
+        $idList   = (int) ($this->request->getGet('idList') ?? 0);
+
+        return (new \App\Libraries\InsentifSuratConfig())->resolveForPrint(
+            $presetId !== '' ? $presetId : null,
+            $idList > 0 ? $idList : null,
+            $fkpqRow
+        );
+    }
+
+    /**
      * Generate PDF berdasarkan jenis file
      */
     private function generatePdfByType($guru, $fileType)
@@ -3203,27 +3345,31 @@ class Guru extends BaseController
         $options->set('defaultMediaType', 'print');
         $options->set('isJavascriptEnabled', false);
 
+        $suratCfg = $this->resolveActiveSuratConfig();
+
         switch ($fileType) {
             case 'asn':
-                $tanggalSurat = formatTanggalIndonesia(date('Y-m-d'), 'd F Y');
+                $tanggalSurat = $suratCfg['tanggal_surat_formatted'];
                 $tanggalLahirFormatted = !empty($guru['TanggalLahir']) ? formatTanggalIndonesia($guru['TanggalLahir'], 'd F Y') : '';
                 $data = [
                     'guru' => $guru,
                     'tanggalSurat' => $tanggalSurat,
                     'tanggalLahirFormatted' => $tanggalLahirFormatted,
-                    'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa']
+                    'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa'],
+                    'suratCfg' => $suratCfg,
                 ];
                 $html = view('backend/guru/pdf/suratPernyataanAsn', $data);
                 break;
 
             case 'insentif':
-                $tanggalSurat = formatTanggalIndonesia(date('Y-m-d'), 'd F Y');
+                $tanggalSurat = $suratCfg['tanggal_surat_formatted'];
                 $tanggalLahirFormatted = !empty($guru['TanggalLahir']) ? formatTanggalIndonesia($guru['TanggalLahir'], 'd F Y') : '';
                 $data = [
                     'guru' => $guru,
                     'tanggalSurat' => $tanggalSurat,
                     'tanggalLahirFormatted' => $tanggalLahirFormatted,
-                    'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa']
+                    'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa'],
+                    'suratCfg' => $suratCfg,
                 ];
                 $html = view('backend/guru/pdf/suratPernyataanInsentif', $data);
                 break;
@@ -3240,49 +3386,16 @@ class Guru extends BaseController
                     $fkpqRow = $fkpqData[0];
                 }
 
-                $signatureKetuaFkpq = null;
-                if (!empty($guru['IdGuru'])) {
-                    $existingSignature = $this->signatureModel->where([
-                        'IdGuru' => $guru['IdGuru'],
-                        'JenisDokumen' => 'Surat Rekomendasi',
-                        'SignatureData' => 'Ketua FKPQ',
-                        'StatusValidasi' => 'Valid'
-                    ])->first();
-
-                    if ($existingSignature) {
-                        $signatureKetuaFkpq = $existingSignature;
-                    } else {
-                        helper('signature');
-                        $token = generateUniqueSignatureToken($this->signatureModel);
-                        $qrCodeData = generateSignatureQRCode($token);
-
-                        if ($qrCodeData) {
-                            $signatureData = [
-                                'Token' => $token,
-                                'IdGuru' => $guru['IdGuru'],
-                                'IdTpq' => $guru['IdTpq'] ?? null,
-                                'JenisDokumen' => 'Surat Rekomendasi',
-                                'SignatureData' => 'Ketua FKPQ',
-                                'QrCode' => $qrCodeData['filename'],
-                                'StatusValidasi' => 'Valid',
-                                'TanggalTtd' => date('Y-m-d H:i:s')
-                            ];
-
-                            $signatureId = $this->signatureModel->insert($signatureData);
-                            if ($signatureId) {
-                                $signatureKetuaFkpq = $this->signatureModel->find($signatureId);
-                            }
-                        }
-                    }
-                }
-
-                $tanggalSurat = formatTanggalIndonesia(date('Y-m-d'), 'd F Y');
+                $suratCfgRekom = $this->resolveActiveSuratConfig($fkpqRow);
+                $signatureKetuaFkpq = $this->resolveSuratRekomendasiSignature($guru, $suratCfgRekom);
+                $tanggalSurat = $suratCfgRekom['tanggal_surat_formatted'];
                 $data = [
                     'guru' => $guru,
                     'tanggalSurat' => $tanggalSurat,
                     'alamatLengkap' => $guru['Alamat'] . ', RT ' . $guru['Rt'] . ' / RW ' . $guru['Rw'] . ', ' . $guru['KelurahanDesa'],
                     'fkpqData' => $fkpqRow,
-                    'signatureKetuaFkpq' => $signatureKetuaFkpq
+                    'signatureKetuaFkpq' => $signatureKetuaFkpq,
+                    'suratCfg' => $suratCfgRekom,
                 ];
                 $html = view('backend/guru/pdf/suratRekomendasi', $data);
                 break;

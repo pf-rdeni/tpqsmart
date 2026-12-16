@@ -139,7 +139,7 @@
                     <!-- Kolom 2: Kosong -->
                 </td>
                 <td style="width: 45%;">
-                    <p style="text-align: center;">Seri Kuala Lobam, <?= esc($tanggalSurat) ?></p>
+                    <p style="text-align: center;"><?= esc($suratCfg['tempat_surat'] ?? 'Seri Kuala Lobam') ?>, <?= esc($tanggalSurat) ?></p>
                     <p style="margin-top: 1.5px; text-align: center;">Yang membuat pernyataan</p>
                     <div style="text-align: left; margin-top: 20px;">
                         <span class="materai-text">Materai Rp. 10.000,-</span>

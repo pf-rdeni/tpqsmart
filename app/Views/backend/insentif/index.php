@@ -71,6 +71,9 @@ $statusBadgeMap = [
                     <button type="button" class="btn btn-secondary btn-sm" data-toggle="modal" data-target="#modalMasterBerkas">
                         <i class="fas fa-file-alt"></i> Master Berkas
                     </button>
+                    <button type="button" class="btn btn-dark btn-sm" data-toggle="modal" data-target="#modalSettingSurat">
+                        <i class="fas fa-envelope-open-text"></i> Setting Surat &amp; Nomor
+                    </button>
                     <a href="<?= base_url('backend/guru/showBerkasLampiran') ?>" class="btn btn-outline-primary btn-sm">
                         <i class="fas fa-folder-open"></i> Berkas Lampiran Guru
                     </a>
@@ -260,6 +263,22 @@ $statusBadgeMap = [
                                 <?php if (!empty($activeList['Keterangan'])): ?>
                                     &nbsp;|&nbsp; <?= esc($activeList['Keterangan']) ?>
                                 <?php endif; ?>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center mt-2" style="gap: 6px;">
+                                <span class="small font-weight-bold text-primary">
+                                    <i class="fas fa-file-signature mr-1"></i> Profil Surat Cetak:
+                                </span>
+                                <select id="selectActiveListSuratPreset" class="form-control form-control-sm" style="width: auto; max-width: 440px;">
+                                    <?php foreach (($suratConfig['presets'] ?? []) as $pId => $pRow): ?>
+                                        <?php $rp = $resolvedPresets[$pId] ?? $pRow; ?>
+                                        <option value="<?= esc($pId) ?>" <?= ($activeSuratPresetId ?? '') === $pId ? 'selected' : '' ?>>
+                                            <?= esc($pRow['nama_preset']) ?> — No: <?= esc($rp['nomor_surat'] ?? '') ?> (Usulan <?= esc($rp['tahun_usulan'] ?? '') ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="button" class="btn btn-xs btn-outline-dark" data-toggle="modal" data-target="#modalSettingSurat">
+                                    <i class="fas fa-cog"></i> Atur / Tambah Profil Surat
+                                </button>
                             </div>
                         </div>
                         <div class="d-flex flex-wrap" style="gap: 5px;">
@@ -559,12 +578,15 @@ $statusBadgeMap = [
                                                             title="Print Semua Dokumen dalam 1 PDF">
                                                         <i class="fas fa-file-pdf"></i> Semua
                                                     </button>
-                                                    <a href="<?= base_url('backend/guru/printSuratPernyataanAsn/' . $idGuru) ?>"
-                                                       class="btn btn-primary btn-xs btn-pdf-action" target="_blank" title="Surat Pernyataan ASN">ASN</a>
-                                                    <a href="<?= base_url('backend/guru/printSuratPernyataanInsentif/' . $idGuru) ?>"
-                                                       class="btn btn-secondary btn-xs btn-pdf-action" target="_blank" title="Surat Pernyataan Insentif">Insentif</a>
-                                                    <a href="<?= base_url('backend/guru/printSuratRekomendasi/' . $idGuru) ?>"
-                                                       class="btn btn-success btn-xs btn-pdf-action btn-rekomendasi"
+                                                    <a href="<?= base_url('backend/guru/printSuratPernyataanAsn/' . $idGuru . '?idList=' . $activeListId . '&preset=' . urlencode((string) ($activeSuratPresetId ?? ''))) ?>"
+                                                       data-base-href="<?= base_url('backend/guru/printSuratPernyataanAsn/' . $idGuru) ?>"
+                                                       class="btn btn-primary btn-xs btn-pdf-action btn-surat-dynamic" target="_blank" title="Surat Pernyataan ASN">ASN</a>
+                                                    <a href="<?= base_url('backend/guru/printSuratPernyataanInsentif/' . $idGuru . '?idList=' . $activeListId . '&preset=' . urlencode((string) ($activeSuratPresetId ?? ''))) ?>"
+                                                       data-base-href="<?= base_url('backend/guru/printSuratPernyataanInsentif/' . $idGuru) ?>"
+                                                       class="btn btn-secondary btn-xs btn-pdf-action btn-surat-dynamic" target="_blank" title="Surat Pernyataan Insentif">Insentif</a>
+                                                    <a href="<?= base_url('backend/guru/printSuratRekomendasi/' . $idGuru . '?idList=' . $activeListId . '&preset=' . urlencode((string) ($activeSuratPresetId ?? ''))) ?>"
+                                                       data-base-href="<?= base_url('backend/guru/printSuratRekomendasi/' . $idGuru) ?>"
+                                                       class="btn btn-success btn-xs btn-pdf-action btn-rekomendasi btn-surat-dynamic"
                                                        data-penerima-insentif="<?= esc($peranLabel) ?>"
                                                        target="_blank" title="Surat Rekomendasi (Khusus Guru Ngaji)">Rekom</a>
                                                     <a href="<?= base_url('backend/guru/printLampiran/' . $idGuru) ?>"
@@ -613,29 +635,120 @@ $statusBadgeMap = [
                                     </div>
                                 </div>
 
+                                <?php
+                                $scaleOptions = [
+                                    'color'     => 'Berwarna (Asli / Color)',
+                                    'grayscale' => 'Grayscale Halus (Abu-abu Standar)',
+                                    'bw_soft'   => 'B&W Jelas (Kontras Ringan - Aman Foto KTP)',
+                                    'bw_medium' => 'B&W Tegas (Kontras Sedang - Rekening/KK)',
+                                    'bw_high'   => 'B&W Tajam (Kontras Tinggi / Fotokopi)',
+                                ];
+                                $printCfgLocal = $lampiranPrintConfig ?? ['ktp' => true, 'bpr' => true, 'brk' => false, 'kk' => true, 'default_scale_mode' => 'color', 'item_scale_modes' => []];
+                                $defaultScaleMode = $printCfgLocal['default_scale_mode'] ?? 'color';
+                                $customPrintState = [];
+                                foreach (($customLampiranAll ?? []) as $cla) {
+                                    $customPrintState[strtolower(trim((string) ($cla['nama'] ?? '')))] = !empty($cla['include_in_print']);
+                                }
+                                ?>
+
+                                <!-- Bar Aksi Cepat Pilih / Clear & Set Skala Warna -->
+                                <div class="border rounded p-2 mb-3 bg-light">
+                                    <div class="row align-items-center" style="row-gap: 8px;">
+                                        <div class="col-md-3">
+                                            <span class="small font-weight-bold d-block mb-1">Syarat Wajib (Matriks):</span>
+                                            <button type="button" class="btn btn-xs btn-outline-primary" id="btnCheckAllWajib">
+                                                <i class="fas fa-check-double"></i> Pilih Semua
+                                            </button>
+                                            <button type="button" class="btn btn-xs btn-outline-secondary" id="btnClearAllWajib">
+                                                <i class="fas fa-eraser"></i> Clear Semua
+                                            </button>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <span class="small font-weight-bold d-block mb-1">Ikut Cetak PDF Lampiran:</span>
+                                            <button type="button" class="btn btn-xs btn-outline-success" id="btnCheckAllPrint">
+                                                <i class="fas fa-check-double"></i> Pilih Semua
+                                            </button>
+                                            <button type="button" class="btn btn-xs btn-outline-secondary" id="btnClearAllPrint">
+                                                <i class="fas fa-eraser"></i> Clear Semua
+                                            </button>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <span class="small font-weight-bold d-block mb-1">Terapkan Mode Skala ke Semua Berkas (Cepat):</span>
+                                            <div class="input-group input-group-sm">
+                                                <select id="quickAllScaleSelect" class="form-control">
+                                                    <?php foreach ($scaleOptions as $sKey => $sLabel): ?>
+                                                        <option value="<?= esc($sKey) ?>" <?= $defaultScaleMode === $sKey ? 'selected' : '' ?>>
+                                                            <?= esc($sLabel) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                                <div class="input-group-append">
+                                                    <button type="button" class="btn btn-info" id="btnApplyScaleAll">
+                                                        <i class="fas fa-fill-drip"></i> Terapkan ke Semua
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-secondary" id="btnResetScaleColor" title="Kembalikan semua ke Berwarna (Asli)">
+                                                        Reset Color
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <div class="table-responsive">
                                     <table class="table table-bordered table-sm">
                                         <thead class="thead-light">
                                             <tr>
-                                                <th width="50" class="text-center">Wajib</th>
+                                                <th width="65" class="text-center">Wajib</th>
+                                                <th width="80" class="text-center">Cetak PDF</th>
                                                 <th>Nama Berkas (Kolom Matriks)</th>
                                                 <th>Mapping Sumber di <code>tbl_guru_berkas</code></th>
+                                                <th width="270">Mode Skala Cetak PDF (Color / B&amp;W)</th>
                                                 <th>Keterangan</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php foreach ($berkasMasterActive as $bm): ?>
-                                                <?php $bmId = (int) $bm['id']; ?>
+                                                <?php
+                                                $bmId = (int) $bm['id'];
+                                                $pairKey = strtolower(trim((string) $bm['MapNamaBerkas']) . '||' . trim((string) ($bm['MapDataBerkas'] ?? '')));
+                                                if ($pairKey === 'ktp||') {
+                                                    $isPrintOn = !empty($printCfgLocal['ktp']);
+                                                } elseif ($pairKey === 'buku rekening||bpr') {
+                                                    $isPrintOn = !empty($printCfgLocal['bpr']);
+                                                } elseif ($pairKey === 'buku rekening||brk') {
+                                                    $isPrintOn = !empty($printCfgLocal['brk']);
+                                                } elseif ($pairKey === 'kk||') {
+                                                    $isPrintOn = !empty($printCfgLocal['kk']);
+                                                } else {
+                                                    $isPrintOn = $customPrintState[strtolower(trim((string) $bm['MapNamaBerkas']))] ?? false;
+                                                }
+                                                $curScale = $printCfgLocal['item_scale_modes'][$pairKey] ?? $defaultScaleMode;
+                                                ?>
                                                 <tr>
                                                     <td class="text-center align-middle">
                                                         <input type="checkbox" class="chk-berkas-setting"
                                                                value="<?= $bmId ?>"
                                                                <?= in_array($bmId, $requiredBerkasIds, true) ? 'checked' : '' ?>>
                                                     </td>
+                                                    <td class="text-center align-middle">
+                                                        <input type="checkbox" class="chk-berkas-print"
+                                                               value="<?= $bmId ?>"
+                                                               <?= $isPrintOn ? 'checked' : '' ?>>
+                                                    </td>
                                                     <td class="align-middle font-weight-bold"><?= esc($bm['NamaBerkas']) ?></td>
                                                     <td class="align-middle">
                                                         <code><?= esc($bm['MapNamaBerkas']) ?></code>
                                                         <?= !empty($bm['MapDataBerkas']) ? ' &rarr; <code>' . esc($bm['MapDataBerkas']) . '</code>' : '' ?>
+                                                    </td>
+                                                    <td class="align-middle">
+                                                        <select class="form-control form-control-sm sel-berkas-scale" data-bm-id="<?= $bmId ?>">
+                                                            <?php foreach ($scaleOptions as $sKey => $sLabel): ?>
+                                                                <option value="<?= esc($sKey) ?>" <?= $curScale === $sKey ? 'selected' : '' ?>>
+                                                                    <?= esc($sLabel) ?>
+                                                                </option>
+                                                            <?php endforeach; ?>
+                                                        </select>
                                                     </td>
                                                     <td class="align-middle text-muted small"><?= esc($bm['Keterangan'] ?? '-') ?></td>
                                                 </tr>
@@ -644,9 +757,33 @@ $statusBadgeMap = [
                                     </table>
                                 </div>
 
-                                <button type="button" class="btn btn-primary" id="btnSaveBerkasSetting" data-id-list="<?= $activeListId ?>">
-                                    <i class="fas fa-save"></i> Simpan Setting Berkas Wajib
-                                </button>
+                                <div class="d-flex flex-wrap align-items-center justify-content-between mt-3" style="gap: 10px;">
+                                    <button type="button" class="btn btn-primary" id="btnSaveBerkasSetting" data-id-list="<?= $activeListId ?>">
+                                        <i class="fas fa-save"></i> Simpan Setting Berkas &amp; Mode Cetak
+                                    </button>
+
+                                    <?php if (!empty($pesertaRows)): ?>
+                                        <div class="form-inline border rounded px-2 py-1 bg-light">
+                                            <span class="small font-weight-bold mr-2"><i class="fas fa-vial text-info"></i> Uji Hasil Skala PDF:</span>
+                                            <select id="sampleTestGuru" class="form-control form-control-sm mr-1" style="max-width: 190px;">
+                                                <?php foreach (array_slice($pesertaRows, 0, 50) as $sr): ?>
+                                                    <option value="<?= esc($sr['IdGuru']) ?>">
+                                                        <?= esc($sr['guru']['Nama'] ?? $sr['IdGuru']) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <select id="sampleTestScale" class="form-control form-control-sm mr-1" style="max-width: 210px;">
+                                                <option value="">Sesuai Setting Tersimpan</option>
+                                                <?php foreach ($scaleOptions as $sKey => $sLabel): ?>
+                                                    <option value="<?= esc($sKey) ?>"><?= esc($sLabel) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="button" class="btn btn-sm btn-outline-info" id="btnTestSampleLampiran">
+                                                <i class="fas fa-eye"></i> Tes Buka PDF
+                                            </button>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1090,24 +1227,67 @@ $statusBadgeMap = [
         });
     });
 
+    // Quick Actions Setting Berkas & Skala
+    $('#btnCheckAllWajib').on('click', function() {
+        $('.chk-berkas-setting').prop('checked', true);
+    });
+    $('#btnClearAllWajib').on('click', function() {
+        $('.chk-berkas-setting').prop('checked', false);
+    });
+    $('#btnCheckAllPrint').on('click', function() {
+        $('.chk-berkas-print').prop('checked', true);
+    });
+    $('#btnClearAllPrint').on('click', function() {
+        $('.chk-berkas-print').prop('checked', false);
+    });
+    $('#btnApplyScaleAll').on('click', function() {
+        const mode = $('#quickAllScaleSelect').val() || 'color';
+        $('.sel-berkas-scale').val(mode);
+    });
+    $('#btnResetScaleColor').on('click', function() {
+        $('#quickAllScaleSelect').val('color');
+        $('.sel-berkas-scale').val('color');
+    });
+
+    $('#btnTestSampleLampiran').on('click', function() {
+        const idGuru = $('#sampleTestGuru').val();
+        const scale  = $('#sampleTestScale').val();
+        if (!idGuru) return;
+        const url = BASE_URL + 'backend/guru/printLampiran/' + idGuru + (scale ? ('?scale=' + encodeURIComponent(scale)) : '');
+        window.open(url, '_blank');
+    });
+
     // Save Berkas Setting
     $('#btnSaveBerkasSetting').on('click', function() {
         const idList    = $(this).data('id-list');
         const cekBerkas = $('#switchCekBerkasList').is(':checked') ? 1 : 0;
         const berkasIds = [];
+        const printIds  = [];
+        const scaleModes = {};
+
         $('.chk-berkas-setting:checked').each(function() {
             berkasIds.push($(this).val());
+        });
+        $('.chk-berkas-print:checked').each(function() {
+            printIds.push($(this).val());
+        });
+        $('.sel-berkas-scale').each(function() {
+            scaleModes[$(this).data('bm-id')] = $(this).val();
         });
 
         $.post(BASE_URL + 'backend/insentif/save-berkas-setting', {
             idList: idList,
             cekBerkas: cekBerkas,
-            berkasIds: berkasIds
+            berkasIds: berkasIds,
+            savePrintConfig: '1',
+            printIds: printIds,
+            defaultScaleMode: $('#quickAllScaleSelect').val() || 'color',
+            scaleModes: scaleModes
         }).done(function(res) {
             if (res.success) {
                 Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1300, showConfirmButton: false })
                     .then(() => {
-                        window.location.href = BASE_URL + 'backend/insentif?list=' + idList + '&tab=peserta';
+                        window.location.href = BASE_URL + 'backend/insentif?list=' + idList + '&tab=berkas';
                     });
             } else {
                 Swal.fire('Gagal', res.message, 'error');
@@ -1192,7 +1372,9 @@ $statusBadgeMap = [
         }
 
         const openAllPdf = function() {
-            window.open(BASE_URL + 'backend/guru/printAllDocuments/' + idGuru, '_blank');
+            const presetId = $('#selectActiveListSuratPreset').val() || '';
+            const qs = '?idList=' + ACTIVE_LIST_ID + (presetId ? ('&preset=' + encodeURIComponent(presetId)) : '');
+            window.open(BASE_URL + 'backend/guru/printAllDocuments/' + idGuru + qs, '_blank');
         };
 
         if (Array.isArray(missing) && missing.length > 0) {
@@ -1561,6 +1743,8 @@ $statusBadgeMap = [
         params.set('fileTypes', fileTypes.join(','));
         if ($('#bulkListKatStatus').val()) params.set('idKategoriStatus', $('#bulkListKatStatus').val());
         if ($('#bulkListKatPeran').val()) params.set('idKategoriPeran', $('#bulkListKatPeran').val());
+        if ($('#bulkListSuratPreset').val()) params.set('preset', $('#bulkListSuratPreset').val());
+        if ($('#bulkListScaleMode').val()) params.set('scale', $('#bulkListScaleMode').val());
         if ($('#bulkListOnlyComplete').is(':checked')) params.set('onlyCompleteBerkas', '1');
         if ($('#bulkListSingleZip').is(':checked')) params.set('singleZip', '1');
         const tpqs = $('#bulkListFilterTpq').val() || [];
@@ -1617,6 +1801,223 @@ $statusBadgeMap = [
         }).catch((err) => {
             Swal.fire('Error', err.message || 'Gagal membuat bulk PDF.', 'error');
         });
+    });
+
+    // ==================== PENGATURAN DINAMIS SURAT & NOMOR ====================
+    function applyPresetToLinks(presetId) {
+        $('.btn-surat-dynamic').each(function() {
+            const base = $(this).data('base-href');
+            if (base) {
+                $(this).attr('href', base + '?idList=' + ACTIVE_LIST_ID + '&preset=' + encodeURIComponent(presetId));
+            }
+        });
+        if ($('#bulkListSuratPreset').length) {
+            $('#bulkListSuratPreset').val(presetId);
+        }
+    }
+
+    $('#selectActiveListSuratPreset').on('change', function() {
+        const presetId = $(this).val();
+        if (!ACTIVE_LIST_ID || !presetId) return;
+        $.post(BASE_URL + 'backend/insentif/set-list-surat-preset', {
+            idList: ACTIVE_LIST_ID,
+            presetId: presetId
+        }).done(function(res) {
+            if (res.success) {
+                applyPresetToLinks(presetId);
+                if (typeof toastr !== 'undefined') {
+                    toastr.success(res.message);
+                }
+            } else {
+                Swal.fire('Gagal', res.message || 'Gagal mengubah profil surat.', 'error');
+            }
+        }).fail(function(xhr) {
+            Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan pilihan profil surat.', 'error');
+        });
+    });
+
+    function syncTahunUsulanModeInput() {
+        const mode = $('#spTahunMode').val();
+        if (mode === 'manual') {
+            $('#spTahunManual').prop('readonly', false).focus();
+            if ($('#spTahunManual').val().startsWith('{')) {
+                $('#spTahunManual').val('<?= date('Y') ?>');
+            }
+        } else {
+            $('#spTahunManual').val(mode).prop('readonly', true);
+        }
+    }
+
+    function syncTanggalModeInput() {
+        if ($('#spModeTanggal').val() === 'custom') {
+            $('#wrapSpTanggalCustom').show();
+        } else {
+            $('#wrapSpTanggalCustom').hide();
+        }
+    }
+
+    $('#spTahunMode').on('change', syncTahunUsulanModeInput);
+    $('#spModeTanggal').on('change', syncTanggalModeInput);
+
+    $('.btn-add-token').on('click', function() {
+        const token = $(this).data('token');
+        const inp   = $('#spNomorSurat');
+        inp.val((inp.val() || '') + token).focus();
+    });
+
+    function fillSuratForm(p) {
+        $('#spId').val(p.id || '');
+        $('#spNamaPreset').val(p.nama_preset || '');
+        $('#spNomorSurat').val(p.nomor_surat || '');
+        $('#spPerihal').val(p.perihal || 'Rekomendasi Guru TPQ');
+
+        const tu = String(p.tahun_usulan || '{TAHUN_LIST}');
+        if (tu === '{TAHUN_LIST}' || tu === '{TAHUN_SEKARANG}' || tu === '{TAHUN_DEPAN}') {
+            $('#spTahunMode').val(tu);
+            $('#spTahunManual').val(tu).prop('readonly', true);
+        } else {
+            $('#spTahunMode').val('manual');
+            $('#spTahunManual').val(tu).prop('readonly', false);
+        }
+
+        $('#spTujuanJabatan').val(p.tujuan_jabatan || '');
+        $('#spTujuanCq').val(p.tujuan_cq || '');
+        $('#spTujuanWilayah').val(p.tujuan_wilayah || '');
+        $('#spTujuanTempat').val(p.tujuan_tempat || 'Tempat');
+        $('#spProgramUsulan').val(p.program_usulan || '');
+        $('#spInstansiKas').val(p.instansi_kas_daerah || '');
+        $('#spTempatSurat').val(p.tempat_surat || 'Seri Kuala Lobam');
+        $('#spModeTanggal').val(p.mode_tanggal === 'custom' ? 'custom' : 'auto');
+        $('#spTanggalCustom').val(p.tanggal_custom || '<?= date('Y-m-d') ?>');
+        $('#spJabatanTtd').val(p.jabatan_ttd || 'Ketua FKPQ');
+        $('#spNamaTtd').val(p.nama_ttd || '');
+        $('#spSetDefault').prop('checked', false);
+        $('#spAssignList').prop('checked', ACTIVE_LIST_ID > 0);
+        syncTanggalModeInput();
+    }
+
+    $('#btnNewSuratPreset').on('click', function() {
+        fillSuratForm({
+            id: '',
+            nama_preset: '',
+            nomor_surat: '015/FKPQ-SKL/{BULAN_ROMAWI}/{TAHUN}',
+            perihal: 'Rekomendasi Guru TPQ',
+            tahun_usulan: '{TAHUN_LIST}',
+            tujuan_jabatan: 'Bupati Bintan',
+            tujuan_cq: 'Bagian Kesejahteraan Rakyat (KESRA)',
+            tujuan_wilayah: 'Kabupaten Bintan',
+            tujuan_tempat: 'Tempat',
+            program_usulan: 'Penerima Insentif Guru Ngaji Kabupaten Bintan',
+            instansi_kas_daerah: 'Pemerintah Kabupaten Bintan melalui rekening kas daerah Kabupaten Bintan',
+            tempat_surat: 'Seri Kuala Lobam',
+            mode_tanggal: 'auto',
+            tanggal_custom: '<?= date('Y-m-d') ?>',
+            jabatan_ttd: 'Ketua FKPQ',
+            nama_ttd: ''
+        });
+        $('#spNamaPreset').focus();
+    });
+
+    $('#btnTplSuratKab').on('click', function() {
+        const curId = $('#spId').val();
+        fillSuratForm({
+            id: curId,
+            nama_preset: $('#spNamaPreset').val() || 'Insentif Kabupaten Bintan',
+            nomor_surat: '013/FKPQ-SKL/{BULAN_ROMAWI}/{TAHUN}',
+            perihal: 'Rekomendasi Guru TPQ',
+            tahun_usulan: '{TAHUN_LIST}',
+            tujuan_jabatan: 'Bupati Bintan',
+            tujuan_cq: 'Bagian Kesejahteraan Rakyat (KESRA)',
+            tujuan_wilayah: 'Kabupaten Bintan',
+            tujuan_tempat: 'Tempat',
+            program_usulan: 'Penerima Insentif Guru Ngaji Kabupaten Bintan',
+            instansi_kas_daerah: 'Pemerintah Kabupaten Bintan melalui rekening kas daerah Kabupaten Bintan',
+            tempat_surat: 'Seri Kuala Lobam',
+            mode_tanggal: 'auto',
+            jabatan_ttd: 'Ketua FKPQ',
+            nama_ttd: ''
+        });
+    });
+
+    $('#btnTplSuratProv').on('click', function() {
+        const curId = $('#spId').val();
+        fillSuratForm({
+            id: curId,
+            nama_preset: $('#spNamaPreset').val() || 'Insentif Provinsi Kepulauan Riau',
+            nomor_surat: '014/FKPQ-SKL/{BULAN_ROMAWI}/{TAHUN}',
+            perihal: 'Rekomendasi Guru TPQ',
+            tahun_usulan: '{TAHUN_LIST}',
+            tujuan_jabatan: 'Gubernur Kepulauan Riau',
+            tujuan_cq: 'Biro Kesejahteraan Rakyat (KESRA)',
+            tujuan_wilayah: 'Provinsi Kepulauan Riau',
+            tujuan_tempat: 'Tempat',
+            program_usulan: 'Penerima Insentif Guru Ngaji Provinsi Kepulauan Riau',
+            instansi_kas_daerah: 'Pemerintah Provinsi Kepulauan Riau melalui rekening kas daerah Provinsi Kepulauan Riau',
+            tempat_surat: 'Seri Kuala Lobam',
+            mode_tanggal: 'auto',
+            jabatan_ttd: 'Ketua FKPQ',
+            nama_ttd: ''
+        });
+    });
+
+    $(document).on('click', '.btn-edit-surat-preset', function() {
+        fillSuratForm($(this).data('preset') || {});
+    });
+
+    $(document).on('click', '.btn-default-surat-preset', function() {
+        $.post(BASE_URL + 'backend/insentif/set-default-surat-preset', { id: $(this).data('id') })
+            .done(function(res) {
+                if (res.success) location.reload();
+                else Swal.fire('Gagal', res.message, 'error');
+            });
+    });
+
+    $(document).on('click', '.btn-delete-surat-preset', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Hapus Profil Surat?',
+            showCancelButton: true,
+            confirmButtonText: 'Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/insentif/delete-surat-preset', { id: id })
+                .done(function(res) {
+                    if (res.success) location.reload();
+                    else Swal.fire('Gagal', res.message, 'error');
+                })
+                .fail(function(xhr) {
+                    Swal.fire('Gagal', xhr.responseJSON?.message || 'Tidak dapat menghapus profil surat.', 'error');
+                });
+        });
+    });
+
+    $('#formSuratPreset').on('submit', function(e) {
+        e.preventDefault();
+        $.post(BASE_URL + 'backend/insentif/save-surat-preset', $(this).serialize())
+            .done(function(res) {
+                if (res.success) {
+                    Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1200, showConfirmButton: false })
+                        .then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal', res.message, 'error');
+                }
+            })
+            .fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan profil surat.', 'error');
+            });
+    });
+
+    $('#btnPreviewSuratRekom').on('click', function() {
+        const idGuru = $(this).data('sample-guru');
+        if (!idGuru) {
+            Swal.fire('Belum Ada Peserta', 'Tambahkan minimal 1 peserta ke list untuk pratinjau surat.', 'info');
+            return;
+        }
+        const presetId = $('#spId').val() || ($('#selectActiveListSuratPreset').val() || '');
+        const url = BASE_URL + 'backend/guru/printSuratRekomendasi/' + idGuru + '?idList=' + ACTIVE_LIST_ID + (presetId ? ('&preset=' + encodeURIComponent(presetId)) : '');
+        window.open(url, '_blank');
     });
 })(jQuery);
 </script>

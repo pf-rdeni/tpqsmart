@@ -3,6 +3,8 @@
 namespace App\Controllers\Backend;
 
 use App\Controllers\BaseController;
+use App\Libraries\InsentifSuratConfig;
+use App\Models\FkpqModel;
 use App\Models\GuruModel;
 use App\Models\HelpFunctionModel;
 use App\Models\InsentifBerkasMasterModel;
@@ -123,18 +125,38 @@ class InsentifPeserta extends BaseController
         $wilayah = $this->getDistinctWilayah();
         $tpqList = $this->helpFunction->getDataTpq();
 
-        // Info pengaturan cetak lampiran PDF lama untuk ditampilkan di modal bulk print
+        // Info pengaturan cetak lampiran PDF untuk tab Setting Berkas & modal bulk print
         $printCfg = $this->getLampiranPrintConfig();
+        $customLampiranAll = $this->getCustomLampiranSettings(false);
         $customLampiranPrint = array_values(array_filter(
-            $this->getCustomLampiranSettings(true),
-            static fn($item) => !empty($item['include_in_print'])
+            $customLampiranAll,
+            static fn($item) => !empty($item['aktif']) && !empty($item['include_in_print'])
         ));
+
+        // Pengaturan dinamis surat (Nomor surat, tahun usulan, tujuan, dll.)
+        $fkpqData = (new FkpqModel())->GetData();
+        $fkpqRow  = (!empty($fkpqData) && !empty($fkpqData[0])) ? $fkpqData[0] : null;
+        $suratLib = new InsentifSuratConfig();
+        $suratConfig = $suratLib->getConfig();
+        $activeSuratPresetId = $activeList !== null
+            ? $suratLib->getPresetIdForList($activeList, $suratConfig)
+            : $suratConfig['default_preset_id'];
+
+        $resolvedPresets = [];
+        foreach ($suratConfig['presets'] as $pId => $pData) {
+            $resolvedPresets[$pId] = $suratLib->resolveForPrint(
+                (string) $pId,
+                $activeList ? (int) $activeList['id'] : null,
+                $fkpqRow
+            );
+        }
 
         return view('backend/insentif/index', [
             'page_title'            => 'Daftar Peserta Insentif',
             'lists'                 => $lists,
             'listSummaryMap'        => $listSummaryMap,
             'activeList'            => $activeList,
+            'activeListId'          => $activeList ? (int) $activeList['id'] : 0,
             'isOverview'            => $isOverview,
             'activeTab'             => $activeTab,
             'pesertaRows'           => $hydrated['rows'],
@@ -149,7 +171,12 @@ class InsentifPeserta extends BaseController
             'wilayah'               => $wilayah,
             'tpqList'               => $tpqList,
             'lampiranPrintConfig'   => $printCfg,
+            'customLampiranAll'     => $customLampiranAll,
             'customLampiranPrint'   => $customLampiranPrint,
+            'suratConfig'           => $suratConfig,
+            'activeSuratPresetId'   => $activeSuratPresetId,
+            'resolvedPresets'       => $resolvedPresets,
+            'fkpqRow'               => $fkpqRow,
         ]);
     }
 
@@ -702,9 +729,10 @@ class InsentifPeserta extends BaseController
             return $deny;
         }
 
-        $idList    = (int) ($this->request->getPost('idList') ?? 0);
-        $cekBerkas = (int) ($this->request->getPost('cekBerkas') ?? 0) === 1 ? 1 : 0;
-        $berkasIds = $this->request->getPost('berkasIds');
+        $idList          = (int) ($this->request->getPost('idList') ?? 0);
+        $cekBerkas       = (int) ($this->request->getPost('cekBerkas') ?? 0) === 1 ? 1 : 0;
+        $berkasIds       = $this->request->getPost('berkasIds');
+        $savePrintConfig = (string) ($this->request->getPost('savePrintConfig') ?? '') === '1';
 
         if ($idList <= 0 || !$this->listModel->find($idList)) {
             return $this->jsonError('Daftar insentif tidak ditemukan.', 404);
@@ -732,15 +760,124 @@ class InsentifPeserta extends BaseController
                 }
             }
 
+            if ($savePrintConfig) {
+                $this->persistLampiranPrintSettings();
+            }
+
             $db->transCommit();
             return $this->response->setJSON([
                 'success' => true,
-                'message' => 'Pengaturan berkas wajib berhasil disimpan (' . count($cleanIds) . ' berkas dipilih).',
+                'message' => 'Pengaturan berkas wajib & mode cetak PDF berhasil disimpan (' . count($cleanIds) . ' berkas wajib dipilih).',
             ]);
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'InsentifPeserta::saveBerkasSetting error: ' . $e->getMessage());
             return $this->jsonError('Gagal menyimpan pengaturan berkas: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Simpan pengaturan cetak PDF & mode skala Color/B&W ke tbl_tools tanpa migrasi tabel.
+     */
+    private function persistLampiranPrintSettings(): void
+    {
+        $validModes = ['color', 'grayscale', 'bw_soft', 'bw_medium', 'bw_high'];
+        $printIdsRaw = $this->request->getPost('printIds');
+        $cleanPrintIds = is_array($printIdsRaw)
+            ? array_values(array_unique(array_filter(array_map('intval', $printIdsRaw))))
+            : [];
+
+        $scaleModesPost = $this->request->getPost('scaleModes');
+        if (!is_array($scaleModesPost)) {
+            $scaleModesPost = [];
+        }
+
+        $defaultScale = trim((string) ($this->request->getPost('defaultScaleMode') ?? 'color'));
+        if (!in_array($defaultScale, $validModes, true)) {
+            $defaultScale = 'color';
+        }
+
+        $current = $this->getLampiranPrintConfig();
+        $itemScaleModes = $current['item_scale_modes'] ?? [];
+        $printKtp = $current['ktp'];
+        $printBpr = $current['bpr'];
+        $printBrk = $current['brk'];
+        $printKk  = $current['kk'];
+        $customPrintMap = [];
+
+        foreach ($this->berkasMasterModel->getAllOrdered(true) as $bm) {
+            $bmId = (int) $bm['id'];
+            $pairKey = strtolower(trim((string) $bm['MapNamaBerkas']) . '||' . trim((string) ($bm['MapDataBerkas'] ?? '')));
+            $isPrintChecked = in_array($bmId, $cleanPrintIds, true);
+
+            $mode = isset($scaleModesPost[$bmId]) ? (string) $scaleModesPost[$bmId] : ($itemScaleModes[$pairKey] ?? $defaultScale);
+            if (!in_array($mode, $validModes, true)) {
+                $mode = $defaultScale;
+            }
+            $itemScaleModes[$pairKey] = $mode;
+
+            if ($pairKey === 'ktp||') {
+                $printKtp = $isPrintChecked;
+            } elseif ($pairKey === 'buku rekening||bpr') {
+                $printBpr = $isPrintChecked;
+            } elseif ($pairKey === 'buku rekening||brk') {
+                $printBrk = $isPrintChecked;
+            } elseif ($pairKey === 'kk||') {
+                $printKk = $isPrintChecked;
+            } else {
+                $customPrintMap[strtolower(trim((string) $bm['MapNamaBerkas']))] = $isPrintChecked;
+            }
+        }
+
+        $payload = [
+            'ktp'                => $printKtp,
+            'bpr'                => $printBpr,
+            'brk'                => $printBrk,
+            'kk'                 => $printKk,
+            'default_scale_mode' => $defaultScale,
+            'item_scale_modes'   => $itemScaleModes,
+        ];
+
+        $existing = $this->toolsModel
+            ->where(['IdTpq' => 'default', 'SettingKey' => 'guru_berkas_print_config'])
+            ->first();
+        $row = [
+            'IdTpq'        => 'default',
+            'SettingKey'   => 'guru_berkas_print_config',
+            'SettingValue' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            'SettingType'  => 'json',
+            'Description'  => 'Pengaturan lampiran bawaan guru & mode skala Color/B&W saat cetak PDF',
+        ];
+        if ($existing) {
+            $this->toolsModel->update($existing['id'], $row);
+        } else {
+            $this->toolsModel->insert($row);
+        }
+
+        // Sinkronkan status include_in_print pada custom lampiran di tbl_tools tanpa menghapus field lainnya
+        if (!empty($customPrintMap)) {
+            $existingCustom = $this->toolsModel
+                ->where(['IdTpq' => 'default', 'SettingKey' => 'guru_berkas_lampiran_custom'])
+                ->first();
+            $rawCustom = $this->toolsModel->getSetting('default', 'guru_berkas_lampiran_custom');
+            if ($existingCustom && is_array($rawCustom)) {
+                $changed = false;
+                foreach ($rawCustom as $idx => $item) {
+                    if (!is_array($item) || empty($item['nama'])) {
+                        continue;
+                    }
+                    $key = strtolower(trim((string) $item['nama']));
+                    if (array_key_exists($key, $customPrintMap)) {
+                        $rawCustom[$idx]['include_in_print'] = $customPrintMap[$key];
+                        $changed = true;
+                    }
+                }
+                if ($changed) {
+                    $this->toolsModel->update($existingCustom['id'], [
+                        'SettingValue' => json_encode(array_values($rawCustom), JSON_UNESCAPED_UNICODE),
+                    ]);
+                }
+            }
         }
     }
 
@@ -1289,16 +1426,38 @@ class InsentifPeserta extends BaseController
 
     private function getLampiranPrintConfig(): array
     {
-        $defaults = ['ktp' => true, 'bpr' => true, 'brk' => false, 'kk' => true];
+        $validModes = ['color', 'grayscale', 'bw_soft', 'bw_medium', 'bw_high'];
+        $defaults = [
+            'ktp'                => true,
+            'bpr'                => true,
+            'brk'                => false,
+            'kk'                 => true,
+            'default_scale_mode' => 'color',
+            'item_scale_modes'   => [],
+        ];
         $saved = $this->toolsModel->getSetting('default', 'guru_berkas_print_config');
         if (!is_array($saved)) {
             return $defaults;
         }
+        $defaultScale = (string) ($saved['default_scale_mode'] ?? 'color');
+        if (!in_array($defaultScale, $validModes, true)) {
+            $defaultScale = 'color';
+        }
+        $itemScales = [];
+        if (!empty($saved['item_scale_modes']) && is_array($saved['item_scale_modes'])) {
+            foreach ($saved['item_scale_modes'] as $k => $v) {
+                if (in_array((string) $v, $validModes, true)) {
+                    $itemScales[strtolower((string) $k)] = (string) $v;
+                }
+            }
+        }
         return [
-            'ktp' => isset($saved['ktp']) ? (bool) $saved['ktp'] : true,
-            'bpr' => isset($saved['bpr']) ? (bool) $saved['bpr'] : true,
-            'brk' => isset($saved['brk']) ? (bool) $saved['brk'] : false,
-            'kk'  => isset($saved['kk']) ? (bool) $saved['kk'] : true,
+            'ktp'                => isset($saved['ktp']) ? (bool) $saved['ktp'] : true,
+            'bpr'                => isset($saved['bpr']) ? (bool) $saved['bpr'] : true,
+            'brk'                => isset($saved['brk']) ? (bool) $saved['brk'] : false,
+            'kk'                 => isset($saved['kk']) ? (bool) $saved['kk'] : true,
+            'default_scale_mode' => $defaultScale,
+            'item_scale_modes'   => $itemScales,
         ];
     }
 
@@ -1326,6 +1485,182 @@ class InsentifPeserta extends BaseController
             ];
         }
         return $items;
+    }
+
+    /**
+     * Simpan atau perbarui profil pengaturan surat (Nomor Surat, Tahun Usulan, Tujuan, dll.).
+     */
+    public function saveSuratPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $suratLib = new InsentifSuratConfig();
+        $config   = $suratLib->getConfig();
+
+        $id               = trim((string) ($this->request->getPost('id') ?? ''));
+        $namaPreset       = trim((string) ($this->request->getPost('nama_preset') ?? ''));
+        $nomorSurat       = trim((string) ($this->request->getPost('nomor_surat') ?? ''));
+        $perihal          = trim((string) ($this->request->getPost('perihal') ?? 'Rekomendasi Guru TPQ'));
+        $tahunUsulan      = trim((string) ($this->request->getPost('tahun_usulan') ?? '{TAHUN_LIST}'));
+        $tujuanJabatan    = trim((string) ($this->request->getPost('tujuan_jabatan') ?? ''));
+        $tujuanCq         = trim((string) ($this->request->getPost('tujuan_cq') ?? ''));
+        $tujuanWilayah    = trim((string) ($this->request->getPost('tujuan_wilayah') ?? ''));
+        $tujuanTempat     = trim((string) ($this->request->getPost('tujuan_tempat') ?? 'Tempat'));
+        $programUsulan    = trim((string) ($this->request->getPost('program_usulan') ?? ''));
+        $instansiKas      = trim((string) ($this->request->getPost('instansi_kas_daerah') ?? ''));
+        $tempatSurat      = trim((string) ($this->request->getPost('tempat_surat') ?? 'Seri Kuala Lobam'));
+        $modeTanggal      = ($this->request->getPost('mode_tanggal') === 'custom') ? 'custom' : 'auto';
+        $tanggalCustom    = trim((string) ($this->request->getPost('tanggal_custom') ?? date('Y-m-d')));
+        $jabatanTtd       = trim((string) ($this->request->getPost('jabatan_ttd') ?? 'Ketua FKPQ'));
+        $namaTtd          = trim((string) ($this->request->getPost('nama_ttd') ?? ''));
+        $assignIdList     = (int) ($this->request->getPost('assign_id_list') ?? 0);
+        $setAsDefault     = (string) ($this->request->getPost('set_as_default') ?? '') === '1';
+
+        if ($namaPreset === '') {
+            return $this->jsonError('Nama profil surat wajib diisi.');
+        }
+        if ($nomorSurat === '') {
+            return $this->jsonError('Nomor surat wajib diisi.');
+        }
+
+        if ($id === '' || !isset($config['presets'][$id])) {
+            $baseId = url_title($namaPreset, '_', true) ?: 'surat';
+            $id     = $baseId;
+            $suffix = 1;
+            while (isset($config['presets'][$id])) {
+                $id = $baseId . '_' . $suffix++;
+            }
+        }
+
+        $config['presets'][$id] = [
+            'id'                  => $id,
+            'nama_preset'         => $namaPreset,
+            'nomor_surat'         => $nomorSurat,
+            'perihal'             => $perihal !== '' ? $perihal : 'Rekomendasi Guru TPQ',
+            'tahun_usulan'        => $tahunUsulan !== '' ? $tahunUsulan : '{TAHUN_LIST}',
+            'tujuan_jabatan'      => $tujuanJabatan,
+            'tujuan_cq'           => $tujuanCq,
+            'tujuan_wilayah'      => $tujuanWilayah,
+            'tujuan_tempat'       => $tujuanTempat !== '' ? $tujuanTempat : 'Tempat',
+            'program_usulan'      => $programUsulan,
+            'instansi_kas_daerah' => $instansiKas,
+            'tempat_surat'        => $tempatSurat !== '' ? $tempatSurat : 'Seri Kuala Lobam',
+            'mode_tanggal'        => $modeTanggal,
+            'tanggal_custom'      => preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggalCustom) ? $tanggalCustom : date('Y-m-d'),
+            'jabatan_ttd'         => $jabatanTtd !== '' ? $jabatanTtd : 'Ketua FKPQ',
+            'nama_ttd'            => $namaTtd,
+        ];
+
+        if ($setAsDefault) {
+            $config['default_preset_id'] = $id;
+        }
+        if ($assignIdList > 0) {
+            $config['list_preset_map'][(string) $assignIdList] = $id;
+        }
+
+        $ok = $suratLib->saveConfig($config);
+        return $this->response->setJSON([
+            'success' => $ok,
+            'id'      => $id,
+            'message' => $ok ? 'Profil pengaturan surat berhasil disimpan.' : 'Gagal menyimpan pengaturan surat.',
+        ]);
+    }
+
+    /**
+     * Hapus profil pengaturan surat.
+     */
+    public function deleteSuratPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id       = trim((string) ($this->request->getPost('id') ?? ''));
+        $suratLib = new InsentifSuratConfig();
+        $config   = $suratLib->getConfig();
+
+        if (!isset($config['presets'][$id])) {
+            return $this->jsonError('Profil surat tidak ditemukan.', 404);
+        }
+        if (count($config['presets']) <= 1) {
+            return $this->jsonError('Minimal harus tersisa satu profil pengaturan surat.');
+        }
+
+        unset($config['presets'][$id]);
+        if ($config['default_preset_id'] === $id) {
+            $config['default_preset_id'] = (string) array_key_first($config['presets']);
+        }
+        foreach ($config['list_preset_map'] as $lid => $pid) {
+            if ($pid === $id) {
+                unset($config['list_preset_map'][$lid]);
+            }
+        }
+
+        $ok = $suratLib->saveConfig($config);
+        return $this->response->setJSON([
+            'success' => $ok,
+            'message' => $ok ? 'Profil surat berhasil dihapus.' : 'Gagal menghapus profil surat.',
+        ]);
+    }
+
+    /**
+     * Tetapkan profil surat default global.
+     */
+    public function setDefaultSuratPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $id       = trim((string) ($this->request->getPost('id') ?? ''));
+        $suratLib = new InsentifSuratConfig();
+        $config   = $suratLib->getConfig();
+
+        if (!isset($config['presets'][$id])) {
+            return $this->jsonError('Profil surat tidak ditemukan.', 404);
+        }
+
+        $config['default_preset_id'] = $id;
+        $ok = $suratLib->saveConfig($config);
+        return $this->response->setJSON([
+            'success' => $ok,
+            'message' => $ok ? 'Profil surat default berhasil diperbarui.' : 'Gagal memperbarui default.',
+        ]);
+    }
+
+    /**
+     * Tetapkan profil surat aktif untuk suatu list insentif tertentu.
+     */
+    public function setListSuratPreset()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idList   = (int) ($this->request->getPost('idList') ?? 0);
+        $presetId = trim((string) ($this->request->getPost('presetId') ?? ''));
+
+        $suratLib = new InsentifSuratConfig();
+        $config   = $suratLib->getConfig();
+
+        if ($idList <= 0 || !$this->listModel->find($idList)) {
+            return $this->jsonError('Daftar insentif tidak ditemukan.', 404);
+        }
+        if (!isset($config['presets'][$presetId])) {
+            return $this->jsonError('Profil surat tidak ditemukan.', 404);
+        }
+
+        $config['list_preset_map'][(string) $idList] = $presetId;
+        $ok = $suratLib->saveConfig($config);
+        $resolved = $suratLib->resolveForPrint($presetId, $idList);
+
+        return $this->response->setJSON([
+            'success'  => $ok,
+            'resolved' => $resolved,
+            'message'  => $ok ? 'Profil surat untuk list berhasil diperbarui.' : 'Gagal menyimpan pilihan profil surat.',
+        ]);
     }
 
     /**
