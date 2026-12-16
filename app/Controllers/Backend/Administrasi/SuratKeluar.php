@@ -1521,6 +1521,7 @@ class SuratKeluar extends BaseController
 
             $items[] = [
                 'id'              => $p['Id'],
+                'idRef'           => $refId,
                 'nama'            => $nama,
                 'sapaan'          => $sapaan,
                 'jabatan'         => $p['JabatanPenerima'] ?? '',

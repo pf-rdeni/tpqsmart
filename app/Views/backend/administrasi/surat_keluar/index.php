@@ -1152,6 +1152,40 @@ document.addEventListener('DOMContentLoaded', function() {
     // ---- Modal Tambah / Kelola Tujuan Penerima Surat ----
     let kelolaPenerimaDirty = false;
     let kelolaDbItemsCache = [];
+    let kelolaExistingItemsCache = [];
+
+    function normalizeKelolaTipe(raw) {
+        const t = String(raw || '').trim().toLowerCase();
+        if (t === 'tujuan_master' || t === 'tujuanmaster' || t === 'master') return 'tujuan_master';
+        if (t === 'guru') return 'guru';
+        if (t === 'wali_santri' || t === 'walisantri' || t === 'wali santri') return 'wali_santri';
+        if (t === 'santri') return 'santri';
+        return t;
+    }
+
+    function isAlreadyInKelolaExisting(dbItem, sourceType) {
+        if (!Array.isArray(kelolaExistingItemsCache) || kelolaExistingItemsCache.length === 0) {
+            return false;
+        }
+        const normType = normalizeKelolaTipe(sourceType);
+        const dbId = String(dbItem.id ?? '').trim();
+        const dbNama = String(dbItem.nama ?? '').trim().toLowerCase();
+        const dbWali = String(dbItem.wali ?? '').trim().toLowerCase();
+
+        return kelolaExistingItemsCache.some(function(ex) {
+            const exType = normalizeKelolaTipe(ex.tipe);
+            const exRef  = String(ex.idRef ?? '').trim();
+            const exNama = String(ex.nama ?? '').trim().toLowerCase();
+
+            if (dbId !== '' && exRef !== '' && dbId === exRef && exType === normType) {
+                return true;
+            }
+            if (exNama !== '' && (exNama === dbNama || (dbWali !== '' && exNama === dbWali))) {
+                return true;
+            }
+            return false;
+        });
+    }
 
     function escapeHtmlIdx(str) {
         return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1159,15 +1193,18 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function loadKelolaPenerimaExisting(idSurat) {
         $('#tableKelolaPenerimaExisting tbody').html('<tr><td colspan="3" class="text-center text-muted py-2"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat...</td></tr>');
-        $.get('<?= base_url('backend/administrasi/surat-keluar/penerima-links') ?>/' + idSurat, function(res) {
+        $.get('<?= base_url('backend/administrasi/surat-keluar/penerima-links') ?>/' + idSurat + '?_=' + Date.now(), function(res) {
             if (!res.success) {
+                kelolaExistingItemsCache = [];
                 $('#tableKelolaPenerimaExisting tbody').html('<tr><td colspan="3" class="text-center text-danger py-2">Gagal memuat data</td></tr>');
                 return;
             }
             const items = res.items || [];
+            kelolaExistingItemsCache = items;
             $('#kelolaPenerimaCount').text(items.length);
             if (items.length === 0) {
                 $('#tableKelolaPenerimaExisting tbody').html('<tr><td colspan="3" class="text-center text-muted py-2">Belum ada penerima</td></tr>');
+                renderKelolaDbList();
                 return;
             }
             let rows = '';
@@ -1180,6 +1217,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 '</tr>';
             });
             $('#tableKelolaPenerimaExisting tbody').html(rows);
+            renderKelolaDbList();
         }, 'json');
     }
 
@@ -1199,11 +1237,18 @@ document.addEventListener('DOMContentLoaded', function() {
     function renderKelolaDbList() {
         const q = ($('#kelolaDbSearch').val() || '').trim().toLowerCase();
         const type = $('#kelolaDbSourceType').val() || 'tujuan_master';
-        const filtered = kelolaDbItemsCache.filter(function(item) {
+        const available = kelolaDbItemsCache.filter(function(item) {
+            return !isAlreadyInKelolaExisting(item, type);
+        });
+        const filtered = available.filter(function(item) {
             if (!q) return true;
             const hay = ((item.nama || '') + ' ' + (item.info || '') + ' ' + (item.jabatan || '') + ' ' + (item.instansi || '')).toLowerCase();
             return hay.indexOf(q) !== -1;
         });
+        if (available.length === 0 && kelolaDbItemsCache.length > 0) {
+            $('#kelolaDbList').html('<div class="text-center text-success small py-2"><i class="fas fa-check-circle mr-1"></i> Semua data dari sumber ini sudah dimasukkan sebagai penerima.</div>');
+            return;
+        }
         if (filtered.length === 0) {
             $('#kelolaDbList').html('<div class="text-center text-muted small py-2">Tidak ada data yang cocok</div>');
             return;
