@@ -61,25 +61,36 @@ $statusBadgeMap = [
                         Manajemen Daftar Peserta Insentif (Admin)
                     </h3>
                 </div>
-                <div class="d-flex flex-wrap" style="gap: 6px;">
+                <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
                     <button type="button" class="btn btn-primary btn-sm" id="btnOpenNewList">
-                        <i class="fas fa-plus"></i> Buat List Baru
+                        <i class="fas fa-plus mr-1"></i> Buat List Baru
                     </button>
-                    <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#modalKelolaKategori">
-                        <i class="fas fa-tags"></i> Kelola Kategori
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-toggle="modal" data-target="#modalMasterBerkas">
-                        <i class="fas fa-file-alt"></i> Master Berkas
-                    </button>
-                    <button type="button" class="btn btn-dark btn-sm" data-toggle="modal" data-target="#modalSettingSurat">
-                        <i class="fas fa-envelope-open-text"></i> Setting Surat &amp; Nomor
-                    </button>
-                    <button type="button" class="btn btn-outline-success btn-sm" data-toggle="modal" data-target="#modalSettingExcel">
-                        <i class="fas fa-table"></i> Setting Export Excel
-                    </button>
-                    <a href="<?= base_url('backend/guru/showBerkasLampiran') ?>" class="btn btn-outline-primary btn-sm">
-                        <i class="fas fa-folder-open"></i> Berkas Lampiran Guru
-                    </a>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="fas fa-cog mr-1"></i> Pengaturan &amp; Master
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-right shadow-sm">
+                            <h6 class="dropdown-header">Data Master</h6>
+                            <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modalKelolaKategori">
+                                <i class="fas fa-tags fa-fw text-info mr-1"></i> Kelola Kategori
+                            </button>
+                            <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modalMasterBerkas">
+                                <i class="fas fa-file-alt fa-fw text-secondary mr-1"></i> Master Berkas
+                            </button>
+                            <div class="dropdown-divider"></div>
+                            <h6 class="dropdown-header">Format Cetak &amp; Export</h6>
+                            <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modalSettingSurat">
+                                <i class="fas fa-envelope-open-text fa-fw text-dark mr-1"></i> Setting Surat &amp; Nomor
+                            </button>
+                            <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modalSettingExcel">
+                                <i class="fas fa-table fa-fw text-success mr-1"></i> Setting Export Excel
+                            </button>
+                            <div class="dropdown-divider"></div>
+                            <a href="<?= base_url('backend/guru/showBerkasLampiran') ?>" class="dropdown-item">
+                                <i class="fas fa-folder-open fa-fw text-primary mr-1"></i> Berkas Lampiran Guru
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -250,7 +261,7 @@ $statusBadgeMap = [
                 $stBadge  = $statusBadgeMap[$activeList['Status']] ?? 'badge-secondary';
                 ?>
                 <div class="callout callout-info py-2 px-3 mb-3">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start" style="gap: 10px;">
                         <div>
                             <h5 class="mb-1">
                                 <span class="badge <?= $lvlBadge['class'] ?> mr-1"><?= esc(strtoupper($activeList['Level'])) ?></span>
@@ -267,59 +278,85 @@ $statusBadgeMap = [
                                     &nbsp;|&nbsp; <?= esc($activeList['Keterangan']) ?>
                                 <?php endif; ?>
                             </div>
-                            <div class="d-flex flex-wrap align-items-center mt-2" style="gap: 6px;">
-                                <span class="small font-weight-bold text-primary">
-                                    <i class="fas fa-file-signature mr-1"></i> Profil Surat Cetak:
-                                </span>
-                                <select id="selectActiveListSuratPreset" class="form-control form-control-sm" style="width: auto; max-width: 440px;">
-                                    <?php foreach (($suratConfig['presets'] ?? []) as $pId => $pRow): ?>
-                                        <?php $rp = $resolvedPresets[$pId] ?? $pRow; ?>
-                                        <option value="<?= esc($pId) ?>" <?= ($activeSuratPresetId ?? '') === $pId ? 'selected' : '' ?>>
-                                            <?= esc($pRow['nama_preset']) ?> — No: <?= esc($rp['nomor_surat'] ?? '') ?> (Usulan <?= esc($rp['tahun_usulan'] ?? '') ?>)
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="button" class="btn btn-xs btn-outline-dark" data-toggle="modal" data-target="#modalSettingSurat">
-                                    <i class="fas fa-cog"></i> Atur / Tambah Profil Surat
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                            <button type="button" class="btn btn-success btn-sm" id="btnOpenTambahGuru">
+                                <i class="fas fa-user-plus mr-1"></i> Pilih / Tambah Guru
+                            </button>
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="fas fa-print mr-1"></i> Cetak &amp; Export
                                 </button>
+                                <div class="dropdown-menu dropdown-menu-right shadow-sm">
+                                    <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modalPrintBulkList">
+                                        <i class="fas fa-print fa-fw text-primary mr-1"></i> Print Bulk PDF / ZIP
+                                    </button>
+                                    <a href="<?= base_url('backend/insentif/export-excel/' . $activeListId . (!empty($activeExcelPresetId) ? '?preset=' . urlencode($activeExcelPresetId) : '')) ?>"
+                                       id="btnExportExcelActive"
+                                       class="dropdown-item btn-export-filtered"
+                                       data-base-url="<?= base_url('backend/insentif/export-excel/' . $activeListId) ?>">
+                                        <i class="fas fa-file-excel fa-fw text-success mr-1"></i> Export Excel
+                                    </a>
+                                    <a href="<?= base_url('backend/insentif/export-pdf/' . $activeListId) ?>"
+                                       target="_blank"
+                                       class="dropdown-item btn-export-filtered"
+                                       data-base-url="<?= base_url('backend/insentif/export-pdf/' . $activeListId) ?>">
+                                        <i class="fas fa-file-pdf fa-fw text-danger mr-1"></i> Export PDF Rekap
+                                    </a>
+                                    <div class="dropdown-divider"></div>
+                                    <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modalSettingSurat">
+                                        <i class="fas fa-envelope-open-text fa-fw text-dark mr-1"></i> Atur Profil Surat...
+                                    </button>
+                                    <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modalSettingExcel">
+                                        <i class="fas fa-table fa-fw text-success mr-1"></i> Atur Format Excel...
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="fas fa-ellipsis-h mr-1"></i> Kelola List
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-right shadow-sm">
+                                    <button type="button" class="dropdown-item btn-edit-list"
+                                            data-list="<?= esc(json_encode($activeList), 'attr') ?>">
+                                        <i class="fas fa-edit fa-fw text-warning mr-1"></i> Edit List
+                                    </button>
+                                    <button type="button" class="dropdown-item btn-duplicate-list"
+                                            data-id="<?= $activeListId ?>"
+                                            data-nama="<?= esc($activeList['NamaList']) ?>"
+                                            data-tahun="<?= esc($activeList['TahunAnggaran']) ?>">
+                                        <i class="fas fa-copy fa-fw text-info mr-1"></i> Duplikasi List
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                        <div class="d-flex flex-wrap" style="gap: 5px;">
-                            <button type="button" class="btn btn-success btn-sm" id="btnOpenTambahGuru">
-                                <i class="fas fa-user-plus"></i> Pilih / Tambah Guru
-                            </button>
-                            <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#modalPrintBulkList">
-                                <i class="fas fa-print"></i> Print Bulk PDF / ZIP
-                            </button>
-                            <select id="selectActiveListExcelPreset" class="custom-select custom-select-sm d-inline-block" style="width: auto; max-width: 215px;" title="Pilih format kolom Export Excel untuk list ini">
-                                <?php foreach (($excelConfig['presets'] ?? []) as $epId => $ep): ?>
-                                    <option value="<?= esc($epId) ?>" <?= ($activeExcelPresetId ?? '') === $epId ? 'selected' : '' ?>>
-                                        Excel: <?= esc($ep['name']) ?>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center pt-2 mt-2 border-top" style="gap: 10px;">
+                        <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                            <span class="small font-weight-bold text-primary text-nowrap">
+                                <i class="fas fa-file-signature mr-1"></i> Profil Surat:
+                            </span>
+                            <select id="selectActiveListSuratPreset" class="form-control form-control-sm" style="width: auto; max-width: 350px;">
+                                <?php foreach (($suratConfig['presets'] ?? []) as $pId => $pRow): ?>
+                                    <?php $rp = $resolvedPresets[$pId] ?? $pRow; ?>
+                                    <option value="<?= esc($pId) ?>" <?= ($activeSuratPresetId ?? '') === $pId ? 'selected' : '' ?>>
+                                        <?= esc($pRow['nama_preset']) ?> — No: <?= esc($rp['nomor_surat'] ?? '') ?> (Usulan <?= esc($rp['tahun_usulan'] ?? '') ?>)
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <a href="<?= base_url('backend/insentif/export-excel/' . $activeListId . (!empty($activeExcelPresetId) ? '?preset=' . urlencode($activeExcelPresetId) : '')) ?>"
-                               id="btnExportExcelActive"
-                               class="btn btn-outline-success btn-sm btn-export-filtered"
-                               data-base-url="<?= base_url('backend/insentif/export-excel/' . $activeListId) ?>">
-                                <i class="fas fa-file-excel"></i> Excel
-                            </a>
-                            <a href="<?= base_url('backend/insentif/export-pdf/' . $activeListId) ?>"
-                               target="_blank"
-                               class="btn btn-outline-danger btn-sm btn-export-filtered"
-                               data-base-url="<?= base_url('backend/insentif/export-pdf/' . $activeListId) ?>">
-                                <i class="fas fa-file-pdf"></i> PDF Rekap
-                            </a>
-                            <button type="button" class="btn btn-outline-info btn-sm btn-duplicate-list"
-                                    data-id="<?= $activeListId ?>"
-                                    data-nama="<?= esc($activeList['NamaList']) ?>"
-                                    data-tahun="<?= esc($activeList['TahunAnggaran']) ?>">
-                                <i class="fas fa-copy"></i> Duplikasi
-                            </button>
-                            <button type="button" class="btn btn-outline-warning btn-sm btn-edit-list"
-                                    data-list="<?= esc(json_encode($activeList), 'attr') ?>">
-                                <i class="fas fa-edit"></i> Edit List
-                            </button>
+                        </div>
+                        <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                            <span class="small font-weight-bold text-success text-nowrap">
+                                <i class="fas fa-file-excel mr-1"></i> Format Excel:
+                            </span>
+                            <select id="selectActiveListExcelPreset" class="custom-select custom-select-sm" style="width: auto; max-width: 240px;" title="Pilih format kolom Export Excel untuk list ini">
+                                <?php foreach (($excelConfig['presets'] ?? []) as $epId => $ep): ?>
+                                    <option value="<?= esc($epId) ?>" <?= ($activeExcelPresetId ?? '') === $epId ? 'selected' : '' ?>>
+                                        <?= esc($ep['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                     </div>
                 </div>
@@ -351,53 +388,95 @@ $statusBadgeMap = [
                 <div class="tab-content">
                     <!-- ========== SUB-TAB 1: PESERTA & MATRIKS BERKAS ========== -->
                     <div class="tab-pane fade <?= $activeTab === 'peserta' ? 'show active' : '' ?>" id="tabPeserta" role="tabpanel">
-                        <!-- Bar Filter Pills Kategori & Wilayah -->
+                        <!-- Bar Filter Dropdown Kategori, TPQ & Kelengkapan -->
                         <div class="border rounded p-2 mb-3 bg-light">
-                            <div class="row align-items-center mb-2">
-                                <div class="col-md-12 mb-1">
-                                    <span class="small font-weight-bold text-muted mr-2">Status Kepegawaian:</span>
-                                    <button type="button" class="btn btn-xs btn-outline-dark filter-pill-btn filter-status-pill active" data-val="">
-                                        Semua <span class="badge badge-dark ml-1" id="cntStatusAll"><?= $pesertaSummary['totalPeserta'] ?></span>
-                                    </button>
-                                    <?php foreach ($kategoriStatusActive as $ks): ?>
-                                        <?php $sid = (int) $ks['id']; ?>
-                                        <button type="button"
-                                                class="btn btn-xs btn-outline-<?= esc($ks['Warna']) ?> filter-pill-btn filter-status-pill"
-                                                data-val="<?= $sid ?>">
-                                            <?= esc($ks['Nama']) ?>
-                                            <span class="badge badge-<?= esc($ks['Warna']) ?> ml-1 cnt-status-badge" data-kat-id="<?= $sid ?>">
-                                                <?= $pesertaSummary['byStatus'][$sid] ?? 0 ?>
-                                            </span>
-                                        </button>
-                                    <?php endforeach; ?>
-                                    <button type="button" class="btn btn-xs btn-outline-secondary filter-pill-btn filter-status-pill" data-val="unassigned">
-                                        Belum Diatur <span class="badge badge-secondary ml-1" id="cntStatusUnassigned"><?= $pesertaSummary['byStatus']['unassigned'] ?? 0 ?></span>
-                                    </button>
-                                </div>
-                                <div class="col-md-12">
-                                    <span class="small font-weight-bold text-muted mr-2">Kategori / Peran:</span>
-                                    <button type="button" class="btn btn-xs btn-outline-dark filter-pill-btn filter-peran-pill active" data-val="">
-                                        Semua <span class="badge badge-dark ml-1" id="cntPeranAll"><?= $pesertaSummary['totalPeserta'] ?></span>
-                                    </button>
-                                    <?php foreach ($kategoriPeranActive as $kp): ?>
-                                        <?php $pid = (int) $kp['id']; ?>
-                                        <button type="button"
-                                                class="btn btn-xs btn-outline-<?= esc($kp['Warna']) ?> filter-pill-btn filter-peran-pill"
-                                                data-val="<?= $pid ?>">
-                                            <?= esc($kp['Nama']) ?>
-                                            <span class="badge badge-<?= esc($kp['Warna']) ?> ml-1 cnt-peran-badge" data-kat-id="<?= $pid ?>">
-                                                <?= $pesertaSummary['byPeran'][$pid] ?? 0 ?>
-                                            </span>
-                                        </button>
-                                    <?php endforeach; ?>
-                                    <button type="button" class="btn btn-xs btn-outline-secondary filter-pill-btn filter-peran-pill" data-val="unassigned">
-                                        Belum Diatur <span class="badge badge-secondary ml-1" id="cntPeranUnassigned"><?= $pesertaSummary['byPeran']['unassigned'] ?? 0 ?></span>
-                                    </button>
-                                </div>
-                            </div>
                             <div class="row align-items-end">
-                                <div class="col-md-4 mb-1">
-                                    <label class="small mb-0">Filter Lembaga TPQ</label>
+                                <div class="col-md-6 col-lg-3 mb-2 mb-lg-0">
+                                    <label class="small font-weight-bold text-muted mb-1 d-block">Status Kepegawaian</label>
+                                    <div class="dropdown w-100">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-dark dropdown-toggle w-100 d-flex justify-content-between align-items-center"
+                                                id="btnFilterStatusDropdown"
+                                                data-toggle="dropdown"
+                                                aria-haspopup="true"
+                                                aria-expanded="false">
+                                            <span class="text-truncate" id="filterStatusActiveLabel">
+                                                Semua <span class="badge badge-dark ml-1"><?= $pesertaSummary['totalPeserta'] ?></span>
+                                            </span>
+                                        </button>
+                                        <div class="dropdown-menu w-100 shadow-sm" aria-labelledby="btnFilterStatusDropdown">
+                                            <button type="button" class="dropdown-item d-flex justify-content-between align-items-center filter-status-pill active"
+                                                    data-val="" data-label="Semua" data-warna="dark">
+                                                <span><i class="fas fa-circle text-dark mr-1" style="font-size:9px;"></i> Semua</span>
+                                                <span class="badge badge-dark ml-2" id="cntStatusAll"><?= $pesertaSummary['totalPeserta'] ?></span>
+                                            </button>
+                                            <?php foreach ($kategoriStatusActive as $ks): ?>
+                                                <?php $sid = (int) $ks['id']; ?>
+                                                <button type="button"
+                                                        class="dropdown-item d-flex justify-content-between align-items-center filter-status-pill"
+                                                        data-val="<?= $sid ?>"
+                                                        data-label="<?= esc($ks['Nama']) ?>"
+                                                        data-warna="<?= esc($ks['Warna']) ?>">
+                                                    <span><i class="fas fa-circle text-<?= esc($ks['Warna']) ?> mr-1" style="font-size:9px;"></i> <?= esc($ks['Nama']) ?></span>
+                                                    <span class="badge badge-<?= esc($ks['Warna']) ?> ml-2 cnt-status-badge" data-kat-id="<?= $sid ?>">
+                                                        <?= $pesertaSummary['byStatus'][$sid] ?? 0 ?>
+                                                    </span>
+                                                </button>
+                                            <?php endforeach; ?>
+                                            <div class="dropdown-divider"></div>
+                                            <button type="button" class="dropdown-item d-flex justify-content-between align-items-center filter-status-pill"
+                                                    data-val="unassigned" data-label="Belum Diatur" data-warna="secondary">
+                                                <span><i class="fas fa-circle text-secondary mr-1" style="font-size:9px;"></i> Belum Diatur</span>
+                                                <span class="badge badge-secondary ml-2" id="cntStatusUnassigned"><?= $pesertaSummary['byStatus']['unassigned'] ?? 0 ?></span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6 col-lg-3 mb-2 mb-lg-0">
+                                    <label class="small font-weight-bold text-muted mb-1 d-block">Kategori / Peran</label>
+                                    <div class="dropdown w-100">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-dark dropdown-toggle w-100 d-flex justify-content-between align-items-center"
+                                                id="btnFilterPeranDropdown"
+                                                data-toggle="dropdown"
+                                                aria-haspopup="true"
+                                                aria-expanded="false">
+                                            <span class="text-truncate" id="filterPeranActiveLabel">
+                                                Semua <span class="badge badge-dark ml-1"><?= $pesertaSummary['totalPeserta'] ?></span>
+                                            </span>
+                                        </button>
+                                        <div class="dropdown-menu w-100 shadow-sm" aria-labelledby="btnFilterPeranDropdown">
+                                            <button type="button" class="dropdown-item d-flex justify-content-between align-items-center filter-peran-pill active"
+                                                    data-val="" data-label="Semua" data-warna="dark">
+                                                <span><i class="fas fa-circle text-dark mr-1" style="font-size:9px;"></i> Semua</span>
+                                                <span class="badge badge-dark ml-2" id="cntPeranAll"><?= $pesertaSummary['totalPeserta'] ?></span>
+                                            </button>
+                                            <?php foreach ($kategoriPeranActive as $kp): ?>
+                                                <?php $pid = (int) $kp['id']; ?>
+                                                <button type="button"
+                                                        class="dropdown-item d-flex justify-content-between align-items-center filter-peran-pill"
+                                                        data-val="<?= $pid ?>"
+                                                        data-label="<?= esc($kp['Nama']) ?>"
+                                                        data-warna="<?= esc($kp['Warna']) ?>">
+                                                    <span><i class="fas fa-circle text-<?= esc($kp['Warna']) ?> mr-1" style="font-size:9px;"></i> <?= esc($kp['Nama']) ?></span>
+                                                    <span class="badge badge-<?= esc($kp['Warna']) ?> ml-2 cnt-peran-badge" data-kat-id="<?= $pid ?>">
+                                                        <?= $pesertaSummary['byPeran'][$pid] ?? 0 ?>
+                                                    </span>
+                                                </button>
+                                            <?php endforeach; ?>
+                                            <div class="dropdown-divider"></div>
+                                            <button type="button" class="dropdown-item d-flex justify-content-between align-items-center filter-peran-pill"
+                                                    data-val="unassigned" data-label="Belum Diatur" data-warna="secondary">
+                                                <span><i class="fas fa-circle text-secondary mr-1" style="font-size:9px;"></i> Belum Diatur</span>
+                                                <span class="badge badge-secondary ml-2" id="cntPeranUnassigned"><?= $pesertaSummary['byPeran']['unassigned'] ?? 0 ?></span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-5 col-lg-2 mb-2 mb-lg-0">
+                                    <label class="small font-weight-bold text-muted mb-1 d-block">Filter Lembaga TPQ</label>
                                     <select id="filterPesertaTpq" class="form-control form-control-sm">
                                         <option value="">Semua TPQ</option>
                                         <?php foreach ($pesertaSummary['byTpq'] as $tpqOpt): ?>
@@ -407,20 +486,22 @@ $statusBadgeMap = [
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
+
                                 <?php if (!empty($requiredBerkas)): ?>
-                                    <div class="col-md-4 mb-1">
-                                        <label class="small mb-0">Filter Kelengkapan Berkas</label>
+                                    <div class="col-md-4 col-lg-2 mb-2 mb-lg-0">
+                                        <label class="small font-weight-bold text-muted mb-1 d-block">Kelengkapan Berkas</label>
                                         <select id="filterPesertaKelengkapan" class="form-control form-control-sm">
-                                            <option value="">Semua Status Berkas</option>
-                                            <option value="lengkap">Sudah Ready / Lengkap (<?= $pesertaSummary['completeCount'] ?>)</option>
+                                            <option value="">Semua Status</option>
+                                            <option value="lengkap">Lengkap (<?= $pesertaSummary['completeCount'] ?>)</option>
                                             <option value="belum">Belum Lengkap (<?= $pesertaSummary['incompleteCount'] ?>)</option>
                                         </select>
                                     </div>
                                 <?php endif; ?>
-                                <div class="col-md-4 mb-1 text-md-right">
+
+                                <div class="col-md-3 col-lg-2 text-md-right">
                                     <a href="<?= base_url('backend/insentif?list=' . $activeListId . '&tab=peserta') ?>"
-                                       class="btn btn-sm btn-outline-secondary" title="Baca ulang status berkas terbaru dari tbl_guru_berkas">
-                                        <i class="fas fa-sync-alt"></i> Refresh Status Berkas
+                                       class="btn btn-sm btn-outline-secondary w-100" title="Baca ulang status berkas terbaru dari tbl_guru_berkas">
+                                        <i class="fas fa-sync-alt mr-1"></i> Refresh Berkas
                                     </a>
                                 </div>
                             </div>
@@ -1106,13 +1187,30 @@ $statusBadgeMap = [
             const id = String($(this).data('kat-id'));
             $(this).text(peranCounts[id] || 0);
         });
+        syncFilterDropdownButton('#btnFilterStatusDropdown', '#filterStatusActiveLabel', '.filter-status-pill.active');
+        syncFilterDropdownButton('#btnFilterPeranDropdown', '#filterPeranActiveLabel', '.filter-peran-pill.active');
     }
 
-    // Filter pills & dropdowns
+    function syncFilterDropdownButton(btnSel, labelSel, activeItemSel) {
+        const $item = $(activeItemSel).first();
+        if (!$item.length) return;
+        const label = String($item.data('label') || 'Semua');
+        const warna = String($item.data('warna') || 'dark');
+        const cnt   = $item.find('.badge').text().trim();
+        const $btn  = $(btnSel);
+        $btn.removeClass('btn-outline-dark btn-outline-primary btn-outline-secondary btn-outline-success btn-outline-danger btn-outline-warning btn-outline-info')
+            .addClass('btn-outline-' + warna);
+        $(labelSel).html(
+            $('<div>').text(label).html() + ' <span class="badge badge-' + warna + ' ml-1">' + $('<div>').text(cnt).html() + '</span>'
+        );
+    }
+
+    // Filter dropdowns (Status Kepegawaian & Kategori/Peran)
     $(document).on('click', '.filter-status-pill', function() {
         $('.filter-status-pill').removeClass('active');
         $(this).addClass('active');
         filterStatusVal = String($(this).data('val') || '');
+        syncFilterDropdownButton('#btnFilterStatusDropdown', '#filterStatusActiveLabel', '.filter-status-pill.active');
         if (pesertaDT) pesertaDT.draw();
         syncExportLinks();
     });
@@ -1121,6 +1219,7 @@ $statusBadgeMap = [
         $('.filter-peran-pill').removeClass('active');
         $(this).addClass('active');
         filterPeranVal = String($(this).data('val') || '');
+        syncFilterDropdownButton('#btnFilterPeranDropdown', '#filterPeranActiveLabel', '.filter-peran-pill.active');
         if (pesertaDT) pesertaDT.draw();
         syncExportLinks();
     });
