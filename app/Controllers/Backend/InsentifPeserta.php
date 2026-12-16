@@ -185,6 +185,8 @@ class InsentifPeserta extends BaseController
             'fkpqRow'               => $fkpqRow,
             'excelConfig'           => $excelConfig,
             'excelAvailableColumns' => InsentifExcelConfig::getAvailableColumns(),
+            'excelDateFormats'      => InsentifExcelConfig::getDateFormatOptions(),
+            'excelCombineSeps'      => InsentifExcelConfig::getCombineSeparatorOptions(),
             'activeExcelPresetId'   => $activeExcelPresetId,
         ]);
     }
@@ -1208,6 +1210,7 @@ class InsentifPeserta extends BaseController
         $availableCols  = InsentifExcelConfig::getAvailableColumns();
         $columns        = $preset['columns'] ?? [];
         $rowHeightPx    = (int) ($preset['row_height_px'] ?? 24);
+        $dateFormat     = (string) ($preset['date_format'] ?? 'd F Y');
         $showHeader     = !isset($preset['show_header_title']) || (bool) $preset['show_header_title'];
 
         // Hitung total kolom aktual (termasuk ekspansi berkas_matrix)
@@ -1296,7 +1299,9 @@ class InsentifPeserta extends BaseController
                                     endif;
 
                                     $cellMeta     = $availableCols[$key] ?? ['is_text_number' => false, 'align' => 'left'];
-                                    $isTextNumber = !empty($cellMeta['is_text_number']);
+                                    $combineKeys  = !empty($col['combine_keys']) && is_array($col['combine_keys']) ? $col['combine_keys'] : [];
+                                    $combineSep   = (string) ($col['combine_sep'] ?? ', ');
+                                    $isTextNumber = !empty($cellMeta['is_text_number']) && empty($combineKeys);
                                     $classes      = [$cellMeta['align'] ?? 'left'];
                                     if ($isTextNumber) {
                                         $classes[] = 'text-cell';
@@ -1304,9 +1309,27 @@ class InsentifPeserta extends BaseController
                                     if ($key === 'tanda_tangan') {
                                         $classes[] = 'ttd-cell';
                                     }
-                                    $val = $this->resolveExcelCellValue($key, $idx, $r, $g);
+
+                                    $val = $this->resolveExcelCellValue($key, $idx, $r, $g, $dateFormat);
+                                    if (!empty($combineKeys)) {
+                                        $combinedParts = [];
+                                        if ($val !== '' && $val !== '-') {
+                                            $combinedParts[] = $val;
+                                        }
+                                        foreach ($combineKeys as $ck) {
+                                            $extraVal = $this->resolveExcelCellValue((string) $ck, $idx, $r, $g, $dateFormat);
+                                            if ($extraVal !== '' && $extraVal !== '-') {
+                                                $combinedParts[] = $extraVal;
+                                            }
+                                        }
+                                        $val = !empty($combinedParts) ? implode($combineSep, $combinedParts) : '-';
+                                    }
+
+                                    $cellHtml = ($combineSep === "\n" && strpos($val, "\n") !== false)
+                                        ? implode('<br style="mso-data-placement:same-cell;">', array_map('esc', explode("\n", $val)))
+                                        : esc($val);
                                     ?>
-                                    <td class="<?= esc(implode(' ', $classes)) ?>"<?= $isTextNumber ? ' x:str="' . esc($val) . '" style="mso-number-format:\'\\@\';"' : '' ?>><?= esc($val) ?></td>
+                                    <td class="<?= esc(implode(' ', $classes)) ?>"<?= $isTextNumber ? ' x:str="' . esc($val) . '" style="mso-number-format:\'\\@\';"' : '' ?>><?= $cellHtml ?></td>
                                 <?php endforeach; ?>
                             </tr>
                         <?php endforeach; ?>
@@ -1324,7 +1347,7 @@ class InsentifPeserta extends BaseController
     /**
      * Ambil dan format nilai satu sel Excel sesuai key kolom.
      */
-    private function resolveExcelCellValue(string $key, int $idx, array $r, array $g): string
+    private function resolveExcelCellValue(string $key, int $idx, array $r, array $g, string $dateFormat = 'd F Y'): string
     {
         switch ($key) {
             case 'no_urut':
@@ -1365,23 +1388,17 @@ class InsentifPeserta extends BaseController
                 }
                 return !empty($g['KelurahanDesa']) ? toTitleCase((string) $g['KelurahanDesa']) : '-';
             case 'tmt_mengajar':
-                $tmt = trim((string) ($g['TanggalMulaiTugas'] ?? ''));
-                if ($tmt === '' || $tmt === '0000-00-00') {
-                    return '-';
-                }
-                return function_exists('formatTanggalIndonesia')
-                    ? (string) formatTanggalIndonesia($tmt, 'd-m-Y')
-                    : $tmt;
+                return InsentifExcelConfig::formatDateValue($g['TanggalMulaiTugas'] ?? '', $dateFormat);
             case 'nik':
                 return (string) ($r['IdGuru'] ?? ($g['IdGuru'] ?? '-'));
             case 'no_hp':
                 return !empty($g['NoHp']) ? (string) $g['NoHp'] : '-';
             case 'ttl':
                 $tmp = !empty($g['TempatLahir']) ? toTitleCase((string) $g['TempatLahir']) : '';
-                $tgl = trim((string) ($g['TanggalLahir'] ?? ''));
-                $tglFmt = ($tgl !== '' && $tgl !== '0000-00-00' && function_exists('formatTanggalIndonesia'))
-                    ? (string) formatTanggalIndonesia($tgl, 'd-m-Y')
-                    : '';
+                $tglFmt = InsentifExcelConfig::formatDateValue($g['TanggalLahir'] ?? '', $dateFormat);
+                if ($tglFmt === '-') {
+                    $tglFmt = '';
+                }
                 if ($tmp !== '' && $tglFmt !== '') {
                     return $tmp . ', ' . $tglFmt;
                 }
@@ -1863,6 +1880,7 @@ class InsentifPeserta extends BaseController
             'name'              => $name,
             'show_header_title' => !empty($payload['show_header_title']),
             'row_height_px'     => (int) ($payload['row_height_px'] ?? 28),
+            'date_format'       => (string) ($payload['date_format'] ?? 'd F Y'),
             'columns'           => $rawCols,
         ]);
 
@@ -2010,6 +2028,7 @@ class InsentifPeserta extends BaseController
             'name'              => trim((string) ($payload['name'] ?? 'Preview Format Excel')) ?: 'Preview Format Excel',
             'show_header_title' => !empty($payload['show_header_title']),
             'row_height_px'     => (int) ($payload['row_height_px'] ?? 28),
+            'date_format'       => (string) ($payload['date_format'] ?? 'd F Y'),
             'columns'           => $rawCols,
         ]);
 

@@ -179,12 +179,13 @@ class InsentifExcelConfig
                 'name' => 'Format Tanda Terima BPR & TMT',
                 'show_header_title' => true,
                 'row_height_px' => 36,
+                'date_format' => 'd-m-Y',
                 'columns' => [
                     ['key' => 'no_urut', 'label' => 'No Urut'],
                     ['key' => 'nama', 'label' => 'Nama'],
                     ['key' => 'no_rek_bpr', 'label' => 'No Rekening BPR'],
                     ['key' => 'alamat_lengkap', 'label' => 'Alamat'],
-                    ['key' => 'nama_tpq', 'label' => 'Sekolah Tempat Bertugas (Nama TPQ)'],
+                    ['key' => 'nama_tpq', 'label' => 'Sekolah Tempat Bertugas (Nama TPQ)', 'combine_keys' => [], 'combine_sep' => ', '],
                     ['key' => 'tmt_mengajar', 'label' => 'TMT Mengajar'],
                     ['key' => 'nik', 'label' => 'No NIK'],
                     ['key' => 'no_hp', 'label' => 'No HP'],
@@ -196,6 +197,7 @@ class InsentifExcelConfig
                 'name' => 'Format Rekap Lengkap + Matriks Berkas',
                 'show_header_title' => true,
                 'row_height_px' => 22,
+                'date_format' => 'd F Y',
                 'columns' => [
                     ['key' => 'no_urut', 'label' => 'No'],
                     ['key' => 'nik', 'label' => 'NIK'],
@@ -360,13 +362,96 @@ class InsentifExcelConfig
     }
 
     /**
+     * Pilihan format tampilan tanggal untuk kolom tanggal (TMT Mengajar, TTL).
+     */
+    public static function getDateFormatOptions(): array
+    {
+        return [
+            'd-m-Y'    => '02-01-2025 (dd-mm-yyyy)',
+            'd/m/Y'    => '02/01/2025 (dd/mm/yyyy)',
+            'd F Y'    => '02 Januari 2025 (dd Bulan yyyy)',
+            'd M Y'    => '02 Jan 2025 (dd Bln yyyy)',
+            'Y-m-d'    => '2025-01-02 (yyyy-mm-dd)',
+            'l, d F Y' => 'Kamis, 02 Januari 2025',
+        ];
+    }
+
+    /**
+     * Pilihan pemisah saat menggabungkan beberapa field ke dalam satu kolom.
+     */
+    public static function getCombineSeparatorOptions(): array
+    {
+        return [
+            ', '  => 'Koma (, )',
+            ' - ' => 'Strip ( - )',
+            ' / ' => 'Garis Miring ( / )',
+            ' | ' => 'Garis Tegak ( | )',
+            "\n"  => 'Baris Baru (Enter)',
+            ' '   => 'Spasi',
+        ];
+    }
+
+    /**
+     * Format tanggal Indonesia/numerik sesuai pilihan preset.
+     */
+    public static function formatDateValue(?string $rawDate, string $dateFormat = 'd F Y'): string
+    {
+        $raw = trim((string) $rawDate);
+        if ($raw === '' || $raw === '0000-00-00') {
+            return '-';
+        }
+        $ts = strtotime($raw);
+        if ($ts === false) {
+            return $raw;
+        }
+
+        $bulanFull = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $bulanShort = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+        $hari = [
+            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu',
+        ];
+
+        $d = date('d', $ts);
+        $m = (int) date('m', $ts);
+        $y = date('Y', $ts);
+
+        switch ($dateFormat) {
+            case 'd-m-Y':
+                return date('d-m-Y', $ts);
+            case 'd/m/Y':
+                return date('d/m/Y', $ts);
+            case 'Y-m-d':
+                return date('Y-m-d', $ts);
+            case 'd M Y':
+                return $d . ' ' . ($bulanShort[$m] ?? date('M', $ts)) . ' ' . $y;
+            case 'l, d F Y':
+                $dayName = $hari[date('l', $ts)] ?? date('l', $ts);
+                return $dayName . ', ' . $d . ' ' . ($bulanFull[$m] ?? date('F', $ts)) . ' ' . $y;
+            case 'd F Y':
+            default:
+                return $d . ' ' . ($bulanFull[$m] ?? date('F', $ts)) . ' ' . $y;
+        }
+    }
+
+    /**
      * Normalisasi struktur satu preset agar kolom & label selalu valid.
      */
     public static function normalizePreset(string $id, array $raw): array
     {
-        $available = self::getAvailableColumns();
-        $columns = [];
-        $seen = [];
+        $available  = self::getAvailableColumns();
+        $sepOptions = self::getCombineSeparatorOptions();
+        $dateOpts   = self::getDateFormatOptions();
+        $columns    = [];
+        $seen       = [];
 
         if (!empty($raw['columns']) && is_array($raw['columns'])) {
             foreach ($raw['columns'] as $col) {
@@ -382,9 +467,27 @@ class InsentifExcelConfig
                 if ($label === '') {
                     $label = $available[$key]['default_label'];
                 }
+
+                $combineKeys = [];
+                if ($key !== 'berkas_matrix' && !empty($col['combine_keys']) && is_array($col['combine_keys'])) {
+                    foreach ($col['combine_keys'] as $ck) {
+                        $ckStr = trim((string) $ck);
+                        if ($ckStr !== '' && $ckStr !== $key && $ckStr !== 'berkas_matrix' && isset($available[$ckStr]) && !in_array($ckStr, $combineKeys, true)) {
+                            $combineKeys[] = $ckStr;
+                        }
+                    }
+                }
+
+                $combineSep = (string) ($col['combine_sep'] ?? ', ');
+                if (!isset($sepOptions[$combineSep])) {
+                    $combineSep = ', ';
+                }
+
                 $columns[] = [
-                    'key' => $key,
-                    'label' => $label,
+                    'key'          => $key,
+                    'label'        => $label,
+                    'combine_keys' => $combineKeys,
+                    'combine_sep'  => $combineSep,
                 ];
             }
         }
@@ -401,11 +504,17 @@ class InsentifExcelConfig
             $rowHeight = 80;
         }
 
+        $dateFormat = (string) ($raw['date_format'] ?? 'd F Y');
+        if (!isset($dateOpts[$dateFormat])) {
+            $dateFormat = 'd F Y';
+        }
+
         return [
             'id' => $id,
             'name' => trim((string) ($raw['name'] ?? $id)) ?: $id,
             'show_header_title' => !isset($raw['show_header_title']) || (bool) $raw['show_header_title'],
             'row_height_px' => $rowHeight,
+            'date_format' => $dateFormat,
             'columns' => $columns,
         ];
     }

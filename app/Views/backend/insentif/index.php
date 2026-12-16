@@ -2537,6 +2537,16 @@ $statusBadgeMap = [
     // =========================================================================
     const EXCEL_CONFIG = <?= json_encode($excelConfig ?? ['default_preset_id' => '', 'presets' => []], JSON_UNESCAPED_UNICODE) ?>;
     const EXCEL_AVAILABLE_COLS = <?= json_encode($excelAvailableColumns ?? [], JSON_UNESCAPED_UNICODE) ?>;
+    const EXCEL_COMBINE_SEPS = <?= json_encode($excelCombineSeps ?? [', ' => 'Koma (, )'], JSON_UNESCAPED_UNICODE) ?>;
+
+    function createCombineChip(key) {
+        const meta = EXCEL_AVAILABLE_COLS[key];
+        const label = meta ? meta.default_label : key;
+        return $('<span class="badge badge-info mr-1 mb-1 excel-combine-chip" style="font-size:11px;font-weight:normal;">')
+            .attr('data-combine-key', key)
+            .text('+ ' + label + ' ')
+            .append($('<a href="#" class="text-white ml-1 btn-remove-combine-chip" title="Hapus">&times;</a>'));
+    }
 
     function buildExcelColumnRows(selectedCols) {
         const tbody = $('#excelColumnsBuilderBody');
@@ -2547,7 +2557,11 @@ $statusBadgeMap = [
         const orderedKeys = [];
         (selectedCols || []).forEach(function(col) {
             if (col && col.key && EXCEL_AVAILABLE_COLS[col.key] && !selectedMap[col.key]) {
-                selectedMap[col.key] = col.label || EXCEL_AVAILABLE_COLS[col.key].default_label;
+                selectedMap[col.key] = {
+                    label: col.label || EXCEL_AVAILABLE_COLS[col.key].default_label,
+                    combine_keys: Array.isArray(col.combine_keys) ? col.combine_keys : [],
+                    combine_sep: col.combine_sep || ', '
+                };
                 orderedKeys.push(col.key);
             }
         });
@@ -2560,7 +2574,7 @@ $statusBadgeMap = [
         orderedKeys.forEach(function(key) {
             const meta = EXCEL_AVAILABLE_COLS[key];
             const isChecked = Object.prototype.hasOwnProperty.call(selectedMap, key);
-            const labelVal = isChecked ? selectedMap[key] : meta.default_label;
+            const colCfg = isChecked ? selectedMap[key] : { label: meta.default_label, combine_keys: [], combine_sep: ', ' };
             const tr = $('<tr>').attr('data-col-key', key);
 
             tr.append($('<td class="text-center">').append(
@@ -2571,8 +2585,39 @@ $statusBadgeMap = [
                 '<div class="text-muted" style="font-size:11px;">' + $('<div>').text(meta.description || '').html() + '</div>'
             ));
             tr.append($('<td>').append(
-                $('<input type="text" class="form-control form-control-sm excel-col-label">').val(labelVal)
+                $('<input type="text" class="form-control form-control-sm excel-col-label">').val(colCfg.label)
             ));
+
+            const combineTd = $('<td>');
+            if (key === 'berkas_matrix') {
+                combineTd.html('<span class="text-muted small font-italic">Matriks otomatis</span>');
+            } else {
+                const chipList = $('<div class="excel-combine-list mb-1">');
+                (colCfg.combine_keys || []).forEach(function(ck) {
+                    if (ck !== key && EXCEL_AVAILABLE_COLS[ck]) {
+                        chipList.append(createCombineChip(ck));
+                    }
+                });
+
+                const addSelect = $('<select class="form-control form-control-sm excel-combine-add" style="font-size:11px;height:26px;padding:2px 4px;">')
+                    .append('<option value="">+ Gabung field...</option>');
+                Object.keys(EXCEL_AVAILABLE_COLS).forEach(function(ck) {
+                    if (ck !== key && ck !== 'berkas_matrix') {
+                        addSelect.append($('<option>').val(ck).text(EXCEL_AVAILABLE_COLS[ck].default_label));
+                    }
+                });
+
+                const sepSelect = $('<select class="form-control form-control-sm excel-combine-sep" style="font-size:11px;height:26px;padding:2px 4px;max-width:115px;" title="Pemisah antar field">');
+                Object.keys(EXCEL_COMBINE_SEPS).forEach(function(sk) {
+                    sepSelect.append($('<option>').val(sk).text(EXCEL_COMBINE_SEPS[sk]));
+                });
+                sepSelect.val(colCfg.combine_sep || ', ');
+
+                const ctrlWrap = $('<div class="d-flex" style="gap:4px;">').append(addSelect).append(sepSelect);
+                combineTd.append(chipList).append(ctrlWrap);
+            }
+            tr.append(combineTd);
+
             tr.append($('<td class="text-center text-nowrap">').html(
                 '<button type="button" class="btn btn-xs btn-outline-secondary btn-excel-col-up" title="Naikkan urutan"><i class="fas fa-arrow-up"></i></button> ' +
                 '<button type="button" class="btn btn-xs btn-outline-secondary btn-excel-col-down" title="Turunkan urutan"><i class="fas fa-arrow-down"></i></button>'
@@ -2585,6 +2630,7 @@ $statusBadgeMap = [
         if (!preset) return;
         $('#epId').val(preset.id || '');
         $('#epName').val(preset.name || '');
+        $('#epDateFormat').val(preset.date_format || 'd F Y');
         $('#epRowHeight').val(preset.row_height_px || 30);
         $('#epShowHeaderTitle').prop('checked', preset.show_header_title !== false);
         $('#epFormTitle').text(preset.id ? ('Edit Profil: ' + preset.name) : 'Buat Profil Export Excel Baru');
@@ -2635,9 +2681,25 @@ $statusBadgeMap = [
         $('#excelColumnsBuilderBody .excel-col-check').prop('checked', false);
     });
 
+    $(document).on('change', '.excel-combine-add', function() {
+        const keyToAdd = $(this).val();
+        if (!keyToAdd) return;
+        const list = $(this).closest('td').find('.excel-combine-list');
+        if (list.find('.excel-combine-chip[data-combine-key="' + keyToAdd + '"]').length === 0) {
+            list.append(createCombineChip(keyToAdd));
+        }
+        $(this).val('');
+    });
+
+    $(document).on('click', '.btn-remove-combine-chip', function(e) {
+        e.preventDefault();
+        $(this).closest('.excel-combine-chip').remove();
+    });
+
     $('#btnExcelNewPreset').on('click', function() {
         $('#epId').val('');
         $('#epName').val('');
+        $('#epDateFormat').val('d-m-Y');
         $('#epRowHeight').val(32);
         $('#epShowHeaderTitle').prop('checked', true);
         $('#epSetDefault').prop('checked', false);
@@ -2697,15 +2759,23 @@ $statusBadgeMap = [
         $('#excelColumnsBuilderBody tr').each(function() {
             const tr = $(this);
             if (tr.find('.excel-col-check').is(':checked')) {
+                const combineKeys = [];
+                tr.find('.excel-combine-chip').each(function() {
+                    const ck = $(this).attr('data-combine-key');
+                    if (ck) combineKeys.push(ck);
+                });
                 cols.push({
                     key: tr.attr('data-col-key'),
-                    label: $.trim(tr.find('.excel-col-label').val())
+                    label: $.trim(tr.find('.excel-col-label').val()),
+                    combine_keys: combineKeys,
+                    combine_sep: tr.find('.excel-combine-sep').val() || ', '
                 });
             }
         });
         return {
             id: $('#epId').val(),
             name: $('#epName').val(),
+            date_format: $('#epDateFormat').val() || 'd F Y',
             row_height_px: $('#epRowHeight').val(),
             show_header_title: $('#epShowHeaderTitle').is(':checked') ? 1 : 0,
             set_as_default: $('#epSetDefault').is(':checked') ? 1 : 0,

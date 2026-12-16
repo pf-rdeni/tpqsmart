@@ -931,22 +931,30 @@
                     </div>
 
                     <div class="row">
-                        <div class="col-md-5 form-group mb-2">
+                        <div class="col-md-4 form-group mb-2">
                             <label class="small font-weight-bold mb-1">Nama Profil Format Excel</label>
                             <input type="text" id="epName" class="form-control form-control-sm" required placeholder="Misal: Format Tanda Terima BPR">
                         </div>
                         <div class="col-md-3 form-group mb-2">
-                            <label class="small font-weight-bold mb-1">Tinggi Baris (px, untuk TTD)</label>
+                            <label class="small font-weight-bold mb-1">Format Tanggal (TMT / TTL)</label>
+                            <select id="epDateFormat" class="form-control form-control-sm">
+                                <?php foreach (($excelDateFormats ?? ['d F Y' => '02 Januari 2025']) as $dfKey => $dfLabel): ?>
+                                    <option value="<?= esc($dfKey) ?>"><?= esc($dfLabel) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-2 form-group mb-2">
+                            <label class="small font-weight-bold mb-1">Tinggi Baris (px)</label>
                             <input type="number" id="epRowHeight" class="form-control form-control-sm" min="18" max="80" value="36">
                         </div>
-                        <div class="col-md-4 form-group mb-2 d-flex align-items-end" style="gap: 14px;">
+                        <div class="col-md-3 form-group mb-2 d-flex align-items-end" style="gap: 10px;">
                             <div class="custom-control custom-checkbox mb-1">
                                 <input type="checkbox" class="custom-control-input" id="epShowHeaderTitle" checked>
-                                <label class="custom-control-label small" for="epShowHeaderTitle">Tampilkan Judul List</label>
+                                <label class="custom-control-label small" for="epShowHeaderTitle">Judul List</label>
                             </div>
                             <div class="custom-control custom-checkbox mb-1">
                                 <input type="checkbox" class="custom-control-input" id="epSetDefault">
-                                <label class="custom-control-label small" for="epSetDefault">Default Global</label>
+                                <label class="custom-control-label small" for="epSetDefault">Default</label>
                             </div>
                         </div>
                     </div>
@@ -957,8 +965,9 @@
                                 <tr>
                                     <th class="text-center" style="width: 45px;">Pakai</th>
                                     <th>Kolom Data</th>
-                                    <th style="width: 300px;">Label Header di Excel</th>
-                                    <th class="text-center" style="width: 90px;">Urutan</th>
+                                    <th style="width: 230px;">Label Header di Excel</th>
+                                    <th style="width: 280px;">Kombinasi Field Tambahan</th>
+                                    <th class="text-center" style="width: 80px;">Urutan</th>
                                 </tr>
                             </thead>
                             <tbody id="excelColumnsBuilderBody"></tbody>
