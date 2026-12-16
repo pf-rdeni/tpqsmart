@@ -366,25 +366,38 @@
                             <span class="small font-weight-bold text-dark">
                                 <i class="fas fa-comment-alt text-success mr-1"></i> Template Pesan WhatsApp:
                             </span>
-                            <div class="btn-group btn-group-sm btn-group-toggle" data-toggle="buttons" id="waTemplateModeGroup">
-                                <label class="btn btn-outline-success">
-                                    <input type="radio" name="waTemplateMode" value="simple"> Simple
-                                </label>
-                                <label class="btn btn-outline-success active">
-                                    <input type="radio" name="waTemplateMode" value="medium" checked> Medium
-                                </label>
-                                <label class="btn btn-outline-success">
-                                    <input type="radio" name="waTemplateMode" value="detail"> Detail
-                                </label>
-                                <label class="btn btn-outline-success">
-                                    <input type="radio" name="waTemplateMode" value="custom"> Custom
-                                </label>
+                            <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                                <select id="waSapaanOverride" class="form-control form-control-sm" style="width: auto; max-width: 175px;" title="Pilih sapaan untuk penerima">
+                                    <option value="auto" selected>Sapaan: Otomatis</option>
+                                    <option value="Bapak/Ibu">Sapaan: Bapak/Ibu</option>
+                                    <option value="Ustadz/Ustadzah">Sapaan: Ustadz/Ustadzah</option>
+                                    <option value="Bapak">Sapaan: Bapak</option>
+                                    <option value="Ibu">Sapaan: Ibu</option>
+                                    <option value="Ustadz">Sapaan: Ustadz</option>
+                                    <option value="Ustadzah">Sapaan: Ustadzah</option>
+                                    <option value="none">Tanpa Sapaan</option>
+                                </select>
+                                <input type="text" id="waLembagaInput" class="form-control form-control-sm" style="width: 170px;" placeholder="Nama pengirim/lembaga" title="Nama lembaga pengirim pada pesan WA">
+                                <div class="btn-group btn-group-sm btn-group-toggle" data-toggle="buttons" id="waTemplateModeGroup">
+                                    <label class="btn btn-outline-success">
+                                        <input type="radio" name="waTemplateMode" value="simple"> Simple
+                                    </label>
+                                    <label class="btn btn-outline-success active">
+                                        <input type="radio" name="waTemplateMode" value="medium" checked> Medium
+                                    </label>
+                                    <label class="btn btn-outline-success">
+                                        <input type="radio" name="waTemplateMode" value="detail"> Detail
+                                    </label>
+                                    <label class="btn btn-outline-success">
+                                        <input type="radio" name="waTemplateMode" value="custom"> Custom
+                                    </label>
+                                </div>
                             </div>
                         </div>
                         <div id="waCustomEditorWrap" class="mb-2" style="display: none;">
                             <textarea id="waCustomTemplateInput" class="form-control form-control-sm" rows="4" placeholder="Tulis template pesan custom..."></textarea>
                             <small class="text-muted d-block mt-1">
-                                Variabel tersedia: <code>{nama}</code>, <code>{jabatan}</code>, <code>{lembaga}</code>, <code>{nomor}</code>, <code>{tanggal}</code>, <code>{hal}</code>, <code>{link}</code>
+                                Variabel tersedia: <code>{sapaan}</code>, <code>{nama}</code>, <code>{jabatan}</code>, <code>{lembaga}</code>, <code>{nomor}</code>, <code>{tanggal}</code>, <code>{hal}</code>, <code>{link}</code>
                             </small>
                         </div>
                         <div class="p-2 rounded border small" id="waLivePreviewBox" style="background: #dcf8c6; white-space: pre-wrap; font-family: inherit; max-height: 160px; overflow-y: auto; color: #1e293b;">
@@ -798,12 +811,27 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let currentPenerimaModalData = { surat: null, items: [] };
 
+    function resolveWaSapaan(item) {
+        const override = $('#waSapaanOverride').val() || 'auto';
+        if (override === 'none') {
+            return '';
+        }
+        if (override !== 'auto') {
+            return override;
+        }
+        return (item && item.sapaan) ? item.sapaan : 'Bapak/Ibu';
+    }
+
     function buildWaMessageByMode(surat, item, mode) {
         const nama = item ? item.nama : 'Bapak/Ibu';
+        const sapaan = resolveWaSapaan(item);
+        const alreadyHasSapaan = /^(bapak|ibu|ustadz|ustadzah|yth)\b/i.test(String(nama || '').trim());
+        const sapaanPrefix = (sapaan && !alreadyHasSapaan) ? (sapaan + ' ') : '';
         const jabatanPlain = (item && item.jabatan) ? item.jabatan : '';
         const jabatan = jabatanPlain ? ' (' + jabatanPlain + ')' : '';
         const viewUrl = item ? item.viewUrl : '';
-        const lembaga = (surat && surat.lembaga) ? surat.lembaga : 'TPQ Smart';
+        const lembagaInput = ($('#waLembagaInput').val() || '').trim();
+        const lembaga = lembagaInput || ((surat && surat.lembaga) ? surat.lembaga : 'TPQ Smart');
         const nomor = (surat && surat.nomor) ? surat.nomor : '-';
         const hal = (surat && surat.hal) ? surat.hal : '-';
         const tanggal = (surat && surat.tanggal) ? surat.tanggal : '-';
@@ -811,6 +839,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (mode === 'custom') {
             let tpl = $('#waCustomTemplateInput').val() || '';
             return tpl
+                .replace(/\{sapaan\}/gi, sapaan)
                 .replace(/\{nama\}/gi, nama)
                 .replace(/\{jabatan\}/gi, jabatanPlain)
                 .replace(/\{lembaga\}/gi, lembaga)
@@ -820,11 +849,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 .replace(/\{link\}/gi, viewUrl);
         }
         if (mode === 'simple') {
-            return "Assalamu'alaikum " + nama + ", berikut surat resmi (" + hal + "): " + viewUrl;
+            return "Assalamu'alaikum " + sapaanPrefix + nama + ", berikut surat resmi (" + hal + "): " + viewUrl;
         }
         if (mode === 'detail') {
             return "Assalamu'alaikum Wr. Wb.\n"
-                + "Kepada Yth. *" + nama + "*" + jabatan + "\n\n"
+                + "Kepada Yth. " + sapaanPrefix + "*" + nama + "*" + jabatan + "\n\n"
                 + "Dengan hormat, bersama ini kami sampaikan surat resmi dari *" + lembaga + "*:\n"
                 + "• *Nomor Surat:* " + nomor + "\n"
                 + "• *Tanggal Surat:* " + tanggal + "\n"
@@ -835,7 +864,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 + "Wassalamu'alaikum Wr. Wb.";
         }
         return "Assalamu'alaikum Wr. Wb.\n"
-            + "Yth. *" + nama + "*,\n\n"
+            + "Yth. " + sapaanPrefix + "*" + nama + "*,\n\n"
             + "Berikut kami sampaikan surat resmi dari *" + lembaga + "*:\n"
             + "• *Nomor:* " + nomor + "\n"
             + "• *Perihal:* " + hal + "\n\n"
@@ -860,13 +889,21 @@ document.addEventListener('DOMContentLoaded', function() {
         if (mode === 'custom') {
             if (!$('#waCustomTemplateInput').val().trim()) {
                 $('#waCustomTemplateInput').val(
-                    "Assalamu'alaikum *{nama}*,\nBerikut surat resmi *{hal}* (No: {nomor}) dari *{lembaga}*:\n{link}"
+                    "Assalamu'alaikum Yth. {sapaan} *{nama}*,\nBerikut surat resmi *{hal}* (No: {nomor}) dari *{lembaga}*:\n{link}"
                 );
             }
             $('#waCustomEditorWrap').slideDown(150);
         } else {
             $('#waCustomEditorWrap').slideUp(150);
         }
+        renderWaLivePreview();
+    });
+
+    $(document).on('change', '#waSapaanOverride', function() {
+        renderWaLivePreview();
+    });
+
+    $(document).on('input', '#waLembagaInput', function() {
         renderWaLivePreview();
     });
 
@@ -956,6 +993,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             currentPenerimaModalData = { surat: res.surat, items: res.items || [] };
+            $('#waLembagaInput').val((res.surat && res.surat.lembaga) ? res.surat.lembaga : '');
             renderWaLivePreview();
 
             $('#modalPenerimaSuratInfo').html(

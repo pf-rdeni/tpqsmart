@@ -1296,10 +1296,43 @@ class SuratKeluar extends BaseController
         }
 
         $db    = \Config\Database::connect();
-        $tpq   = !empty($surat['IdTpq']) ? $this->tpqModel->find($surat['IdTpq']) : null;
-        $lembaga = $tpq['NamaTpq'] ?? 'TPQ Smart';
+        helper('kop_surat');
+        $sumberKop = (string) ($surat['SumberKop'] ?? '');
+        $idTpqSurat = (string) ($surat['IdTpq'] ?? '');
+        $lembaga = '';
+
+        if ($sumberKop === 'Kepanitiaan' && !empty($surat['IdKopCustom'])) {
+            $kopRow = $db->table('tbl_surat_kop_custom')->select('NamaKop')->where('Id', (int) $surat['IdKopCustom'])->get()->getRowArray();
+            $lembaga = trim((string) ($kopRow['NamaKop'] ?? ''));
+        } elseif ($sumberKop === 'MDA') {
+            $mda = ($idTpqSurat !== '' && $idTpqSurat !== '0')
+                ? $db->table('tbl_mda')->where('IdTpq', $idTpqSurat)->get()->getRowArray()
+                : $db->table('tbl_mda')->get()->getRowArray();
+            $lembaga = trim((string) ($mda['NamaTpq'] ?? ($mda['NamaMda'] ?? '')));
+        } elseif ($sumberKop === 'FKPQ' || $idTpqSurat === '' || $idTpqSurat === '0') {
+            $fkpq = $db->table('tbl_fkpq')->get()->getRowArray();
+            $lembaga = trim((string) ($fkpq['NamaFkpq'] ?? ($fkpq['NamaLembaga'] ?? '')));
+        }
+
+        if ($lembaga === '' && $idTpqSurat !== '' && $idTpqSurat !== '0') {
+            $tpq = $this->tpqModel->find($idTpqSurat);
+            $lembaga = trim((string) ($tpq['NamaTpq'] ?? ''));
+        }
+        if ($lembaga === '') {
+            $fkpq = $db->table('tbl_fkpq')->get()->getRowArray();
+            $lembaga = trim((string) ($fkpq['NamaFkpq'] ?? ($fkpq['NamaLembaga'] ?? 'TPQ Smart')));
+        }
+
         $nomor = $surat['NomorSurat'] ?: '-';
         $hal   = $surat['Hal'] ?: '-';
+
+        $tujuanConfig = [];
+        if (!empty($surat['TujuanConfig'])) {
+            $decodedCfg = is_string($surat['TujuanConfig']) ? json_decode($surat['TujuanConfig'], true) : $surat['TujuanConfig'];
+            if (is_array($decodedCfg)) {
+                $tujuanConfig = $decodedCfg;
+            }
+        }
 
         $items = [];
         foreach ($penerimaList as $p) {
@@ -1310,56 +1343,92 @@ class SuratKeluar extends BaseController
                 $updateRow['AccessToken'] = $token;
             }
 
-            $noWa = trim((string) ($p['NoWa'] ?? ''));
-            if ($noWa === '') {
-                $refId = $p['IdReferensi'] ?? null;
-                $tipe  = $p['TipePenerima'] ?? 'Manual';
-                if ($tipe === 'Guru') {
-                    $g = null;
-                    if (!empty($refId) && (string) $refId !== '2147483647') {
-                        $g = $db->table('tbl_guru')->select('NoHp')->where('IdGuru', $refId)->get()->getRowArray();
+            $refId = $p['IdReferensi'] ?? null;
+            $tipe  = $p['TipePenerima'] ?? 'Manual';
+            $noWa  = trim((string) ($p['NoWa'] ?? ''));
+            $jkVal = '';
+            $sapaanOtomatis = '';
+            $sapaanWali = '';
+
+            if ($tipe === 'Guru') {
+                $g = null;
+                if (!empty($refId) && (string) $refId !== '2147483647') {
+                    $g = $db->table('tbl_guru')->select('NoHp, JenisKelamin')->where('IdGuru', $refId)->get()->getRowArray();
+                }
+                if (!$g && !empty($p['NamaPenerima'])) {
+                    $cleanNama = trim(explode(',', (string) $p['NamaPenerima'])[0]);
+                    $gBuilder  = $db->table('tbl_guru')->select('NoHp, JenisKelamin');
+                    if (!empty($surat['IdTpq']) && (string) $surat['IdTpq'] !== '0') {
+                        $gBuilder->where('IdTpq', $surat['IdTpq']);
                     }
-                    if (!$g && !empty($p['NamaPenerima'])) {
-                        $cleanNama = trim(explode(',', (string) $p['NamaPenerima'])[0]);
-                        $gBuilder  = $db->table('tbl_guru')->select('NoHp');
-                        if (!empty($surat['IdTpq']) && (string) $surat['IdTpq'] !== '0') {
-                            $gBuilder->where('IdTpq', $surat['IdTpq']);
-                        }
-                        $g = $gBuilder->groupStart()
-                                ->where('LOWER(Nama)', strtolower(trim((string) $p['NamaPenerima'])))
-                                ->orLike('Nama', $cleanNama, 'both')
-                            ->groupEnd()
-                            ->get()->getRowArray();
-                    }
-                    $noWa = trim((string) ($g['NoHp'] ?? ''));
-                } elseif ($tipe === 'TujuanMaster' && !empty($refId)) {
-                    $tm = $db->table('tbl_surat_tujuan_master')->select('NoHp')->where('Id', $refId)->get()->getRowArray();
-                    $noWa = trim((string) ($tm['NoHp'] ?? ''));
-                } elseif (in_array($tipe, ['Santri', 'WaliSantri'], true) && !empty($refId)) {
-                    $s = $db->table('tbl_santri_baru')
-                        ->select('NoHpWali, NoHpAyah, NoHpIbu, NoHpSantri')
-                        ->groupStart()
-                            ->where('id', $refId)
-                            ->orWhere('IdSantri', $refId)
+                    $g = $gBuilder->groupStart()
+                            ->where('LOWER(Nama)', strtolower(trim((string) $p['NamaPenerima'])))
+                            ->orLike('Nama', $cleanNama, 'both')
                         ->groupEnd()
                         ->get()->getRowArray();
-                    if ($s) {
+                }
+                if ($noWa === '') {
+                    $noWa = trim((string) ($g['NoHp'] ?? ''));
+                }
+                $jkVal = strtoupper(trim((string) ($g['JenisKelamin'] ?? '')));
+                $sapaanOtomatis = ($jkVal === 'L' || strpos($jkVal, 'L') === 0) ? 'Ustadz' : (($jkVal === 'P' || strpos($jkVal, 'P') === 0) ? 'Ustadzah' : 'Ustadz/Ustadzah');
+            } elseif (in_array($tipe, ['TujuanMaster', 'Master'], true) && !empty($refId)) {
+                $tm = $db->table('tbl_surat_tujuan_master')->select('NoHp, JenisKelamin')->where('Id', $refId)->get()->getRowArray();
+                if ($noWa === '') {
+                    $noWa = trim((string) ($tm['NoHp'] ?? ''));
+                }
+                $jkVal = strtoupper(trim((string) ($tm['JenisKelamin'] ?? '')));
+                $sapaanOtomatis = ($jkVal === 'L') ? 'Bapak' : (($jkVal === 'P') ? 'Ibu' : 'Bapak/Ibu');
+            } elseif (in_array($tipe, ['Santri', 'WaliSantri'], true) && !empty($refId)) {
+                $s = $db->table('tbl_santri_baru')
+                    ->select('NoHpWali, NoHpAyah, NoHpIbu, NoHpSantri, NamaAyah, NamaIbu')
+                    ->groupStart()
+                        ->where('id', $refId)
+                        ->orWhere('IdSantri', $refId)
+                    ->groupEnd()
+                    ->get()->getRowArray();
+                if ($s) {
+                    if ($noWa === '') {
                         $noWa = trim((string) ($s['NoHpWali'] ?: ($s['NoHpAyah'] ?: ($s['NoHpIbu'] ?: ($s['NoHpSantri'] ?? '')))));
                     }
+                    $sapaanWali = !empty($s['NamaAyah']) ? 'Bapak' : (!empty($s['NamaIbu']) ? 'Ibu' : 'Bapak/Ibu');
                 }
-                if ($noWa !== '') {
-                    $updateRow['NoWa'] = $noWa;
-                }
+            }
+
+            if ($noWa !== '' && empty($p['NoWa'])) {
+                $updateRow['NoWa'] = $noWa;
             }
 
             if (!empty($updateRow)) {
                 $this->penerimaModel->update($p['Id'], $updateRow);
             }
 
+            if ($jkVal === '' && !empty($tujuanConfig['manual_jk'])) {
+                $jkVal = strtoupper(trim((string) $tujuanConfig['manual_jk']));
+                $sapaanOtomatis = ($jkVal === 'L') ? 'Bapak' : (($jkVal === 'P') ? 'Ibu' : 'Bapak/Ibu');
+            }
+
+            if (!empty($tujuanConfig) && function_exists('resolveSapaanPenerima')) {
+                $sapaan = resolveSapaanPenerima([
+                    'jenis_kelamin'   => $jkVal,
+                    'sapaan_otomatis' => $sapaanOtomatis,
+                    'sapaan_wali'     => $sapaanWali ?: 'Bapak/Ibu',
+                ], $tujuanConfig, false);
+            } else {
+                $sapaan = $sapaanOtomatis ?: ($sapaanWali ?: 'Bapak/Ibu');
+            }
+
             $viewUrl = base_url('surat/lihat/' . $token);
-            $nama    = $p['NamaPenerima'] ?: 'Bapak/Ibu';
+            $rawNama = $p['NamaPenerima'] ?: 'Bapak/Ibu';
+            $nama    = ($rawNama !== 'Bapak/Ibu' && function_exists('formatNamaGelar'))
+                ? formatNamaGelar($rawNama)
+                : $rawNama;
+            $sapaanPrefix = ($sapaan !== '' && !preg_match('/^(bapak|ibu|ustadz|ustadzah|yth)\b/i', $nama))
+                ? ($sapaan . ' ')
+                : '';
+
             $waText  = "Assalamu'alaikum Wr. Wb.\n"
-                     . "Yth. *{$nama}*,\n\n"
+                     . "Yth. {$sapaanPrefix}*{$nama}*,\n\n"
                      . "Berikut kami sampaikan surat resmi dari *{$lembaga}*:\n"
                      . "• *Nomor:* {$nomor}\n"
                      . "• *Perihal:* {$hal}\n\n"
@@ -1372,8 +1441,9 @@ class SuratKeluar extends BaseController
             $items[] = [
                 'id'              => $p['Id'],
                 'nama'            => $nama,
+                'sapaan'          => $sapaan,
                 'jabatan'         => $p['JabatanPenerima'] ?? '',
-                'tipe'            => $p['TipePenerima'] ?? 'Manual',
+                'tipe'            => $tipe,
                 'noWa'            => $noWa,
                 'statusKirim'     => $p['StatusKirim'] ?? 'Belum',
                 'tanggalKirim'    => !empty($p['TanggalKirim']) ? date('d/m/Y', strtotime($p['TanggalKirim'])) : null,
