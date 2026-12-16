@@ -2524,12 +2524,198 @@ class Santri extends BaseController
         }
     }
 
+    /**
+     * Periksa keterkaitan IdSantri di seluruh tabel histori/relasi sebelum penghapusan.
+     */
+    public function analyzeSantriDeleteSafety(string $idSantri): array
+    {
+        $db = \Config\Database::connect();
+        $checks = [
+            ['table' => 'tbl_kelas_santri',              'col' => 'IdSantri', 'label' => 'Riwayat Kelas Santri'],
+            ['table' => 'tbl_nilai',                     'col' => 'IdSantri', 'label' => 'Data Nilai Santri'],
+            ['table' => 'tbl_absensi_santri',            'col' => 'IdSantri', 'label' => 'Absensi Santri'],
+            ['table' => 'tbl_iuran_bulanan',             'col' => 'IdSantri', 'label' => 'Iuran Bulanan'],
+            ['table' => 'tbl_tabungan_santri',           'col' => 'IdSantri', 'label' => 'Tabungan Santri'],
+            ['table' => 'tbl_prestasi',                  'col' => 'IdSantri', 'label' => 'Prestasi Santri'],
+            ['table' => 'tbl_rombel',                    'col' => 'IdSantri', 'label' => 'Rombongan Belajar'],
+            ['table' => 'tbl_serah_terima_rapor',        'col' => 'IdSantri', 'label' => 'Serah Terima Rapor'],
+            ['table' => 'tbl_raport_setting',            'col' => 'IdSantri', 'label' => 'Pengaturan Rapor'],
+            ['table' => 'tbl_tanda_tangan',              'col' => 'IdSantri', 'label' => 'Tanda Tangan / QR Rapor'],
+            ['table' => 'tbl_munaqosah_peserta',         'col' => 'IdSantri', 'label' => 'Peserta Munaqosah'],
+            ['table' => 'tbl_munaqosah_nilai',           'col' => 'IdSantri', 'label' => 'Nilai Munaqosah'],
+            ['table' => 'tbl_munaqosah_antrian',         'col' => 'IdSantri', 'label' => 'Antrian Munaqosah'],
+            ['table' => 'tbl_munaqosah_registrasi_uji',  'col' => 'IdSantri', 'label' => 'Registrasi Ujian Munaqosah'],
+            ['table' => 'tbl_lomba_peserta',             'col' => 'IdSantri', 'label' => 'Peserta Lomba'],
+            ['table' => 'tbl_penghargaan_penerima',      'col' => 'IdSantri', 'label' => 'Penerima Penghargaan'],
+            ['table' => 'tbl_santri_emis',               'col' => 'IdSantri', 'label' => 'Data Sinkronisasi EMIS'],
+            ['table' => 'tbl_ujian_mdta_sesi',           'col' => 'IdSantri', 'label' => 'Sesi Ujian MDTA'],
+            ['table' => 'tbl_ujian_mdta_nilai_komponen', 'col' => 'IdSantri', 'label' => 'Nilai Komponen Ujian MDTA'],
+        ];
+
+        $relatedTables = [];
+        $totalRelated  = 0;
+
+        foreach ($checks as $chk) {
+            try {
+                if (!$db->tableExists($chk['table'])) {
+                    continue;
+                }
+                $cnt = (int) $db->table($chk['table'])->where($chk['col'], $idSantri)->countAllResults();
+                if ($cnt > 0) {
+                    $relatedTables[] = [
+                        'table' => $chk['table'],
+                        'label' => $chk['label'],
+                        'count' => $cnt,
+                    ];
+                    $totalRelated += $cnt;
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return [
+            'isSafe'        => $totalRelated === 0,
+            'status'        => $totalRelated === 0 ? 'safe' : 'danger',
+            'totalRelated'  => $totalRelated,
+            'relatedTables' => $relatedTables,
+        ];
+    }
+
+    /**
+     * AJAX: Cek keamanan penghapusan santri (Aman vs Danger) beserta daftar tabel terkait.
+     */
+    public function checkDeleteSafety($IdSantri = null)
+    {
+        if (empty($IdSantri)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success' => false,
+                'message' => 'ID Santri tidak boleh kosong.',
+            ]);
+        }
+
+        $santri = $this->DataSantriBaru->where('IdSantri', $IdSantri)->first();
+        if (!$santri) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Data santri tidak ditemukan.',
+            ]);
+        }
+
+        $isAdmin = function_exists('in_groups') && in_groups('Admin');
+        $sessionIdTpq = session()->get('IdTpq');
+        if (!$isAdmin && !empty($sessionIdTpq) && (string) ($santri['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses ke data santri lembaga lain.',
+            ]);
+        }
+
+        $safety = $this->analyzeSantriDeleteSafety((string) $IdSantri);
+        $activeVal = (int) ($santri['Active'] ?? 0);
+
+        return $this->response->setJSON([
+            'success'       => true,
+            'isAdmin'       => $isAdmin,
+            'canDelete'     => $isAdmin || $safety['isSafe'],
+            'isSafe'        => $safety['isSafe'],
+            'status'        => $safety['status'],
+            'totalRelated'  => $safety['totalRelated'],
+            'relatedTables' => $safety['relatedTables'],
+            'santri'        => [
+                'id'       => $santri['id'] ?? null,
+                'IdSantri' => $santri['IdSantri'],
+                'Nama'     => $santri['NamaSantri'] ?? 'Santri',
+                'Active'   => $activeVal,
+                'isNonAktif' => ($activeVal === 2),
+            ],
+        ]);
+    }
+
+    /**
+     * AJAX: Nonaktifkan santri (Active = 2 & nonaktifkan kelas pada TA berjalan) tanpa menghapus data histori.
+     */
+    public function nonaktifkan($IdSantri = null)
+    {
+        if (empty($IdSantri)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success' => false,
+                'message' => 'ID Santri tidak boleh kosong.',
+            ]);
+        }
+
+        $santri = $this->DataSantriBaru->where('IdSantri', $IdSantri)->first();
+        if (!$santri) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Data santri tidak ditemukan.',
+            ]);
+        }
+
+        $isAdmin = function_exists('in_groups') && in_groups('Admin');
+        $sessionIdTpq = session()->get('IdTpq');
+        if (!$isAdmin && !empty($sessionIdTpq) && (string) ($santri['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses untuk mengubah status santri lembaga lain.',
+            ]);
+        }
+
+        $this->DataSantriBaru->where('IdSantri', $IdSantri)->set(['Active' => 2])->update();
+
+        $db = \Config\Database::connect();
+        $idTahunAjaranAktif = session()->get('IdTahunAjaran') ?: $this->helpFunction->getTahunAjaranSaatIni();
+        if (!empty($idTahunAjaranAktif)) {
+            $db->table('tbl_kelas_santri')
+                ->where('IdSantri', $IdSantri)
+                ->where('IdTahunAjaran', $idTahunAjaranAktif)
+                ->update(['Status' => 0]);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Santri berhasil dinonaktifkan. Seluruh data histori tetap aman tersimpan.',
+        ]);
+    }
+
     public function deleteSantriBaru($IdSantri = null)
     {
         try {
             // Validasi IdSantri
             if ($IdSantri === null) {
                 throw new \Exception('ID Santri tidak boleh kosong');
+            }
+
+            $santri = $this->DataSantriBaru->where('IdSantri', $IdSantri)->first();
+            if (!$santri) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false,
+                    'message' => 'Data santri tidak ditemukan',
+                ]);
+            }
+
+            $isAdmin = function_exists('in_groups') && in_groups('Admin');
+            $sessionIdTpq = session()->get('IdTpq');
+            if (!$isAdmin && !empty($sessionIdTpq) && (string) ($santri['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Akses ditolak. Anda tidak dapat menghapus data santri lembaga lain.',
+                ]);
+            }
+
+            if (!$isAdmin) {
+                $safety = $this->analyzeSantriDeleteSafety((string) $IdSantri);
+                if (!$safety['isSafe']) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success'       => false,
+                        'blocked'       => true,
+                        'status'        => 'danger',
+                        'totalRelated'  => $safety['totalRelated'],
+                        'relatedTables' => $safety['relatedTables'],
+                        'message'       => 'Penghapusan permanen ditolak. ID Santri sudah digunakan pada ' . $safety['totalRelated']
+                            . ' data di ' . count($safety['relatedTables']) . ' tabel histori lain. Silakan Nonaktifkan santri atau hubungi Admin.',
+                    ]);
+                }
             }
 
             // Ambil data attachment
@@ -5167,6 +5353,22 @@ class Santri extends BaseController
             return redirect()->to('backend/santri/showAturSantriBaru')->with('error', 'Data santri tidak ditemukan');
         }
 
+        $isAdmin = function_exists('in_groups') && in_groups('Admin');
+        $sessionIdTpq = session()->get('IdTpq');
+        if (!$isAdmin && !empty($sessionIdTpq) && (string) ($santri['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+            return redirect()->to('backend/santri/showAturSantriBaru')->with('error', 'Akses ditolak. Anda tidak dapat menghapus data santri lembaga lain.');
+        }
+        if (!$isAdmin) {
+            $safety = $this->analyzeSantriDeleteSafety((string) $IdSantri);
+            if (!$safety['isSafe']) {
+                return redirect()->to('backend/santri/showAturSantriBaru')->with(
+                    'error',
+                    'Penghapusan permanen oleh Lembaga diblokir karena santri sudah memiliki ' . $safety['totalRelated']
+                        . ' data histori di ' . count($safety['relatedTables']) . ' tabel lain. Silakan nonaktifkan santri saja atau hubungi Admin.'
+                );
+            }
+        }
+
         $currentTahunAjaran = $this->helpFunction->getTahunAjaranSaatIni();
 
         // Cek data nilai yang ada
@@ -5225,6 +5427,26 @@ class Santri extends BaseController
             $santriData = $this->DataSantriBaru->where('IdSantri', $IdSantri)->first();
             if (!$santriData) {
                 return $this->response->setJSON(['success' => false, 'message' => 'Data santri tidak ditemukan']);
+            }
+
+            $isAdmin = function_exists('in_groups') && in_groups('Admin');
+            $sessionIdTpq = session()->get('IdTpq');
+            if (!$isAdmin && !empty($sessionIdTpq) && (string) ($santriData['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Akses ditolak. Anda tidak dapat menghapus data santri lembaga lain.',
+                ]);
+            }
+            if (!$isAdmin) {
+                $safety = $this->analyzeSantriDeleteSafety((string) $IdSantri);
+                if (!$safety['isSafe']) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'blocked' => true,
+                        'message' => 'Penghapusan permanen ditolak. Santri sudah memiliki ' . $safety['totalRelated']
+                            . ' data histori di ' . count($safety['relatedTables']) . ' tabel lain. Silakan Nonaktifkan santri atau hubungi Admin.',
+                    ]);
+                }
             }
 
             // Mulai transaksi database

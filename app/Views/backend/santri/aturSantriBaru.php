@@ -1176,16 +1176,241 @@
     }
 </style>
 <script>
-    /*=== Modal Delete santri===*/
+    /*=== Modal Delete santri (dengan Cek Relasi Aman / Danger) ===*/
+    function executeDeleteSantriPermanent(IdSantri) {
+        Swal.fire({
+            title: 'Menghapus...',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+
+        fetch('<?= base_url('backend/santri/deleteSantriBaru/') ?>' + encodeURIComponent(IdSantri), {
+                method: 'DELETE',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Berhasil!',
+                        text: data.message || 'Data santri berhasil dihapus.',
+                        icon: 'success',
+                        confirmButtonText: 'OK'
+                    }).then(() => {
+                        location.reload();
+                    });
+                } else {
+                    throw new Error(data.message || 'Gagal menghapus data santri.');
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    title: 'Gagal!',
+                    text: error.message || 'Terjadi kesalahan saat menghapus data.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            });
+    }
+
+    function executeNonaktifkanSantri(IdSantri) {
+        Swal.fire({
+            title: 'Menonaktifkan Santri...',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+
+        fetch('<?= base_url('backend/santri/nonaktifkan/') ?>' + encodeURIComponent(IdSantri), {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Santri Dinonaktifkan!',
+                        text: data.message || 'Status santri berhasil dinonaktifkan. Data histori tetap aman.',
+                        icon: 'success',
+                        confirmButtonText: 'OK'
+                    }).then(() => {
+                        location.reload();
+                    });
+                } else {
+                    throw new Error(data.message || 'Gagal menonaktifkan santri.');
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    title: 'Gagal!',
+                    text: error.message || 'Terjadi kesalahan saat menonaktifkan santri.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            });
+    }
+
+    function openDeleteSantriSafetyPopup(IdSantri, namaSantri, useConfirmPageForAdmin) {
+        Swal.fire({
+            title: 'Memeriksa Keterkaitan Data...',
+            text: 'Mengecek penggunaan ID Santri pada tabel histori lainnya.',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+
+        fetch('<?= base_url('backend/santri/check-delete-safety/') ?>' + encodeURIComponent(IdSantri), {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(res => {
+                if (!res.success) {
+                    throw new Error(res.message || 'Gagal memeriksa keterkaitan data santri.');
+                }
+
+                const escHtml = (s) => $('<div>').text(String(s ?? '')).html();
+                const displayNama = res.santri?.Nama || namaSantri || 'Santri';
+                const isNonAktif = !!res.santri?.isNonAktif;
+                const related = Array.isArray(res.relatedTables) ? res.relatedTables : [];
+
+                if (res.isSafe) {
+                    Swal.fire({
+                        title: 'Konfirmasi Hapus Data Santri',
+                        icon: 'success',
+                        html: `
+                            <div class="mb-2">
+                                <span class="badge badge-success px-3 py-1" style="font-size: 0.9rem;">
+                                    <i class="fas fa-shield-alt mr-1"></i> STATUS: AMAN DIHAPUS
+                                </span>
+                            </div>
+                            <p class="mb-2">
+                                Santri <strong>${escHtml(displayNama)}</strong> (ID: <code>${escHtml(IdSantri)}</code>) belum memiliki keterkaitan data pada tabel histori lainnya (<strong>0 relasi</strong>).
+                            </p>
+                            <div class="alert alert-light border text-left small mb-0">
+                                <i class="fas fa-info-circle text-success mr-1"></i>
+                                Penghapusan permanen <strong>aman dilakukan</strong> karena belum ada histori kelas, nilai, absensi, iuran, tabungan, maupun ujian.
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: '<i class="fas fa-trash mr-1"></i> Ya, Hapus Permanen',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            executeDeleteSantriPermanent(IdSantri);
+                        }
+                    });
+                    return;
+                }
+
+                let listHtml = '<ul class="list-group list-group-flush text-left small border rounded mb-2" style="max-height: 170px; overflow-y: auto;">';
+                related.forEach(item => {
+                    listHtml += `<li class="list-group-item py-1 px-2 d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-database text-danger mr-1"></i> ${escHtml(item.label)}</span>
+                        <span class="badge badge-danger badge-pill">${escHtml(item.count)} data</span>
+                    </li>`;
+                });
+                listHtml += '</ul>';
+
+                if (!res.isAdmin) {
+                    Swal.fire({
+                        title: 'Penghapusan Permanen Diblokir',
+                        icon: 'error',
+                        width: 560,
+                        html: `
+                            <div class="mb-2">
+                                <span class="badge badge-danger px-3 py-1" style="font-size: 0.9rem;">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i> STATUS: DANGER (BERISIKO HILANG HISTORI)
+                                </span>
+                            </div>
+                            <p class="small mb-2">
+                                Santri <strong>${escHtml(displayNama)}</strong> (ID: <code>${escHtml(IdSantri)}</code>) sudah digunakan pada
+                                <strong>${escHtml(res.totalRelated)} data</strong> di <strong>${related.length} tabel histori</strong>:
+                            </p>
+                            ${listHtml}
+                            <div class="alert alert-warning text-left small mb-0">
+                                <strong>Informasi untuk Admin Lembaga:</strong><br>
+                                Untuk mencegah hilangnya data histori, akun Lembaga <strong>tidak diizinkan menghapus permanen</strong> santri yang sudah memiliki riwayat data.
+                                ${!isNonAktif
+                                    ? 'Silakan gunakan opsi <strong>Nonaktifkan Santri</strong> di bawah ini, atau hubungi <strong>Admin Utama</strong> jika memang perlu dihapus permanen.'
+                                    : 'Santri ini sudah berstatus <strong>Non-Aktif / Alumni</strong>. Hubungi <strong>Admin Utama</strong> jika memang perlu dihapus permanen.'}
+                            </div>
+                        `,
+                        showConfirmButton: !isNonAktif,
+                        confirmButtonColor: '#f39c12',
+                        confirmButtonText: '<i class="fas fa-user-slash mr-1"></i> Nonaktifkan Santri',
+                        showCancelButton: true,
+                        cancelButtonColor: '#6c757d',
+                        cancelButtonText: !isNonAktif ? 'Batal' : 'Tutup'
+                    }).then((result) => {
+                        if (result.isConfirmed && !isNonAktif) {
+                            executeNonaktifkanSantri(IdSantri);
+                        }
+                    });
+                } else {
+                    Swal.fire({
+                        title: 'Peringatan Hapus Santri (Admin)',
+                        icon: 'warning',
+                        width: 560,
+                        html: `
+                            <div class="mb-2">
+                                <span class="badge badge-danger px-3 py-1" style="font-size: 0.9rem;">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i> STATUS: DANGER (${escHtml(res.totalRelated)} DATA TERKAIT)
+                                </span>
+                            </div>
+                            <p class="small mb-2">
+                                Santri <strong>${escHtml(displayNama)}</strong> (ID: <code>${escHtml(IdSantri)}</code>) masih tercatat pada
+                                <strong>${related.length} tabel histori</strong> berikut:
+                            </p>
+                            ${listHtml}
+                            <div class="alert alert-danger text-left small mb-0">
+                                Menghapus permanen akan memengaruhi riwayat data di atas. Disarankan memilih <strong>Nonaktifkan Saja</strong> kecuali benar-benar diperlukan.
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        showDenyButton: !isNonAktif,
+                        confirmButtonColor: '#d33',
+                        denyButtonColor: '#f39c12',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: useConfirmPageForAdmin ? '<i class="fas fa-arrow-right mr-1"></i> Lanjut Halaman Hapus' : '<i class="fas fa-trash mr-1"></i> Tetap Hapus Permanen',
+                        denyButtonText: '<i class="fas fa-user-slash mr-1"></i> Nonaktifkan Saja',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            if (useConfirmPageForAdmin) {
+                                window.location.href = '<?= base_url('backend/santri/konfirmasiDeleteSantri/') ?>' + encodeURIComponent(IdSantri);
+                            } else {
+                                executeDeleteSantriPermanent(IdSantri);
+                            }
+                        } else if (result.isDenied) {
+                            executeNonaktifkanSantri(IdSantri);
+                        }
+                    });
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    title: 'Gagal!',
+                    text: error.message || 'Terjadi kesalahan saat memeriksa data santri.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            });
+    }
+
     function deleteSantri(IdSantri) {
-        console.log('deleteSantri called with IdSantri:', IdSantri);
-        console.log('selectedSantriName:', selectedSantriName);
-        console.log('event available:', typeof event !== 'undefined');
-
-        // Dapatkan nama santri dari baris tabel atau dari selectedSantriName
         let namaSantri = selectedSantriName || 'Santri';
-
-        // Jika ada event (dipanggil dari button langsung), gunakan data dari row
         if (typeof event !== 'undefined' && event.target) {
             const row = event.target.closest('tr');
             if (row) {
@@ -1195,62 +1420,7 @@
                 }
             }
         }
-
-        console.log('Final namaSantri:', namaSantri);
-
-        // Escape HTML untuk mencegah XSS dan menangani tanda petik
-        const escapedNamaSantri = $('<div>').text(namaSantri).html();
-        Swal.fire({
-            title: 'Apakah Anda yakin?',
-            html: `Data santri ID: <strong>${IdSantri}</strong> Nama: <strong>${escapedNamaSantri}</strong> akan dihapus permanen!`,
-            icon: 'question',
-            iconColor: '#d33',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Ya, hapus!',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                Swal.fire({
-                    title: 'Menghapus...',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                    }
-                });
-
-                fetch('<?= base_url('backend/santri/deleteSantriBaru/') ?>' + IdSantri, {
-                        method: 'DELETE',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            Swal.fire({
-                                title: 'Berhasil!',
-                                text: data.message || 'Data santri berhasil dihapus.',
-                                icon: 'success',
-                                confirmButtonText: 'OK'
-                            }).then(() => {
-                                location.reload();
-                            });
-                        } else {
-                            throw new Error(data.message || 'Gagal menghapus data santri.');
-                        }
-                    })
-                    .catch(error => {
-                        Swal.fire({
-                            title: 'Gagal!',
-                            text: error.message || 'Terjadi kesalahan saat menghapus data.',
-                            icon: 'error',
-                            confirmButtonText: 'OK'
-                        });
-                    });
-            }
-        });
+        openDeleteSantriSafetyPopup(IdSantri, namaSantri, false);
     }
 
     // Fungsi untuk Admin - menampilkan popup pilihan status
@@ -2610,36 +2780,12 @@
         }
     }
 
-    // Fungsi untuk menghapus santri dari modal
+    // Fungsi untuk menghapus santri dari modal (dengan Cek Relasi Aman / Danger)
     function deleteSantriFromModal() {
         if (selectedSantriId) {
-            console.log('deleteSantriFromModal called with ID:', selectedSantriId);
-            console.log('selectedSantriName:', selectedSantriName);
-
-            // Tutup modal edit options terlebih dahulu
             $('#editOptionsModal').modal('hide');
-
-            // Konfirmasi sebelum pindah ke halaman konfirmasi delete
-            // Escape HTML untuk mencegah XSS dan menangani tanda petik
-            const escapedName = $('<div>').text(selectedSantriName).html();
-            Swal.fire({
-                title: 'Konfirmasi Hapus Santri',
-                html: `Apakah Anda yakin ingin menghapus santri <strong>${escapedName}</strong>?<br><br>
-                       <small class="text-muted">Anda akan diarahkan ke halaman konfirmasi untuk melihat detail data yang akan dihapus.</small>`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#dc3545',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, Lanjutkan',
-                cancelButtonText: 'Batal'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    // Redirect ke halaman konfirmasi delete
-                    window.location.href = '<?= base_url('backend/santri/konfirmasiDeleteSantri/') ?>' + selectedSantriId;
-                }
-            });
+            openDeleteSantriSafetyPopup(selectedSantriId, selectedSantriName, true);
         } else {
-            console.error('selectedSantriId is null or undefined');
             Swal.fire({
                 title: 'Error!',
                 text: 'ID Santri tidak ditemukan',

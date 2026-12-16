@@ -293,58 +293,236 @@ $sessionIdTpq = $sessionIdTpq ?? null;
 <?= $this->endSection(); ?>
 <?= $this->section('scripts'); ?>
 <script>
-    function deleteGuru(IdGuru, namaGuru) {
+    function executeDeleteGuruPermanent(IdGuru) {
         Swal.fire({
-            title: 'Apakah Anda yakin?',
-            html: `Data guru ID: <strong>${IdGuru}</strong> Nama: <strong>${namaGuru}</strong> akan dihapus permanen!`,
-            icon: 'question',
-            iconColor: '#d33',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Ya, hapus!',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                Swal.fire({
-                    title: 'Menghapus...',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                    }
-                });
-
-                fetch('<?= base_url('backend/guru/delete/') ?>' + IdGuru, {
-                        method: 'DELETE',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            Swal.fire({
-                                title: 'Berhasil!',
-                                text: data.message || 'Data guru berhasil dihapus.',
-                                icon: 'success',
-                                confirmButtonText: 'OK'
-                            }).then(() => {
-                                location.reload();
-                            });
-                        } else {
-                            throw new Error(data.message || 'Gagal menghapus data guru.');
-                        }
-                    })
-                    .catch(error => {
-                        Swal.fire({
-                            title: 'Gagal!',
-                            text: error.message || 'Terjadi kesalahan saat menghapus data.',
-                            icon: 'error',
-                            confirmButtonText: 'OK'
-                        });
-                    });
+            title: 'Menghapus...',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
             }
         });
+
+        fetch('<?= base_url('backend/guru/delete/') ?>' + encodeURIComponent(IdGuru), {
+                method: 'DELETE',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Berhasil!',
+                        text: data.message || 'Data guru berhasil dihapus.',
+                        icon: 'success',
+                        confirmButtonText: 'OK'
+                    }).then(() => {
+                        location.reload();
+                    });
+                } else {
+                    throw new Error(data.message || 'Gagal menghapus data guru.');
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    title: 'Gagal!',
+                    text: error.message || 'Terjadi kesalahan saat menghapus data.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            });
+    }
+
+    function executeNonaktifkanGuru(IdGuru) {
+        Swal.fire({
+            title: 'Menonaktifkan Guru...',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+
+        fetch('<?= base_url('backend/guru/nonaktifkan/') ?>' + encodeURIComponent(IdGuru), {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Guru Dinonaktifkan!',
+                        text: data.message || 'Status guru diubah menjadi Tidak Aktif. Data histori tetap aman.',
+                        icon: 'success',
+                        confirmButtonText: 'OK'
+                    }).then(() => {
+                        location.reload();
+                    });
+                } else {
+                    throw new Error(data.message || 'Gagal menonaktifkan guru.');
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    title: 'Gagal!',
+                    text: error.message || 'Terjadi kesalahan saat menonaktifkan guru.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            });
+    }
+
+    function deleteGuru(IdGuru, namaGuru) {
+        Swal.fire({
+            title: 'Memeriksa Keterkaitan Data...',
+            text: 'Mengecek penggunaan ID Guru pada tabel histori lainnya.',
+            allowOutsideClick: false,
+            didOpen: () => {
+                Swal.showLoading();
+            }
+        });
+
+        fetch('<?= base_url('backend/guru/check-delete-safety/') ?>' + encodeURIComponent(IdGuru), {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(res => {
+                if (!res.success) {
+                    throw new Error(res.message || 'Gagal memeriksa keterkaitan data guru.');
+                }
+
+                const escHtml = (s) => $('<div>').text(String(s ?? '')).html();
+                const displayNama = res.guru?.Nama || namaGuru;
+                const isAktif = res.guru?.isAktif !== false;
+                const related = Array.isArray(res.relatedTables) ? res.relatedTables : [];
+
+                if (res.isSafe) {
+                    // STATUS AMAN: belum ada relasi di tabel lain
+                    Swal.fire({
+                        title: 'Konfirmasi Hapus Data Guru',
+                        icon: 'success',
+                        html: `
+                            <div class="mb-2">
+                                <span class="badge badge-success px-3 py-1" style="font-size: 0.9rem;">
+                                    <i class="fas fa-shield-alt mr-1"></i> STATUS: AMAN DIHAPUS
+                                </span>
+                            </div>
+                            <p class="mb-2">
+                                Guru <strong>${escHtml(displayNama)}</strong> (ID: <code>${escHtml(IdGuru)}</code>) belum memiliki keterkaitan data pada tabel histori lainnya (<strong>0 relasi</strong>).
+                            </p>
+                            <div class="alert alert-light border text-left small mb-0">
+                                <i class="fas fa-info-circle text-success mr-1"></i>
+                                Penghapusan permanen <strong>aman dilakukan</strong> karena tidak akan menghilangkan data histori penilaian, absensi, berkas, maupun insentif.
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: '<i class="fas fa-trash mr-1"></i> Ya, Hapus Permanen',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            executeDeleteGuruPermanent(IdGuru);
+                        }
+                    });
+                    return;
+                }
+
+                // STATUS DANGER: sudah ada relasi di tabel lain
+                let listHtml = '<ul class="list-group list-group-flush text-left small border rounded mb-2" style="max-height: 170px; overflow-y: auto;">';
+                related.forEach(item => {
+                    listHtml += `<li class="list-group-item py-1 px-2 d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-database text-danger mr-1"></i> ${escHtml(item.label)}</span>
+                        <span class="badge badge-danger badge-pill">${escHtml(item.count)} data</span>
+                    </li>`;
+                });
+                listHtml += '</ul>';
+
+                if (!res.isAdmin) {
+                    // NON-ADMIN (LEMBAGA): Blokir hapus permanen, arahkan ke Nonaktifkan Guru
+                    Swal.fire({
+                        title: 'Penghapusan Permanen Diblokir',
+                        icon: 'error',
+                        width: 560,
+                        html: `
+                            <div class="mb-2">
+                                <span class="badge badge-danger px-3 py-1" style="font-size: 0.9rem;">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i> STATUS: DANGER (BERISIKO HILANG HISTORI)
+                                </span>
+                            </div>
+                            <p class="small mb-2">
+                                Guru <strong>${escHtml(displayNama)}</strong> (ID: <code>${escHtml(IdGuru)}</code>) sudah digunakan pada
+                                <strong>${escHtml(res.totalRelated)} data</strong> di <strong>${related.length} tabel histori</strong>:
+                            </p>
+                            ${listHtml}
+                            <div class="alert alert-warning text-left small mb-0">
+                                <strong>Informasi untuk Admin Lembaga:</strong><br>
+                                Untuk mencegah hilangnya data histori, Lembaga <strong>tidak diizinkan menghapus permanen</strong> guru yang sudah memiliki riwayat data.
+                                ${isAktif
+                                    ? 'Silakan gunakan opsi <strong>Nonaktifkan Guru</strong> di bawah ini, atau hubungi <strong>Admin Utama</strong> jika memang perlu dihapus permanen.'
+                                    : 'Guru ini sudah berstatus <strong>Tidak Aktif</strong>. Hubungi <strong>Admin Utama</strong> jika memang perlu dihapus permanen.'}
+                            </div>
+                        `,
+                        showConfirmButton: isAktif,
+                        confirmButtonColor: '#f39c12',
+                        confirmButtonText: '<i class="fas fa-user-slash mr-1"></i> Nonaktifkan Guru',
+                        showCancelButton: true,
+                        cancelButtonColor: '#6c757d',
+                        cancelButtonText: isAktif ? 'Batal' : 'Tutup'
+                    }).then((result) => {
+                        if (result.isConfirmed && isAktif) {
+                            executeNonaktifkanGuru(IdGuru);
+                        }
+                    });
+                } else {
+                    // ADMIN UTAMA: Tampilkan peringatan DANGER + opsi Nonaktifkan atau Hapus Permanen
+                    Swal.fire({
+                        title: 'Peringatan Hapus Guru (Admin)',
+                        icon: 'warning',
+                        width: 560,
+                        html: `
+                            <div class="mb-2">
+                                <span class="badge badge-danger px-3 py-1" style="font-size: 0.9rem;">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i> STATUS: DANGER (${escHtml(res.totalRelated)} DATA TERKAIT)
+                                </span>
+                            </div>
+                            <p class="small mb-2">
+                                Guru <strong>${escHtml(displayNama)}</strong> (ID: <code>${escHtml(IdGuru)}</code>) masih tercatat pada
+                                <strong>${related.length} tabel histori</strong> berikut:
+                            </p>
+                            ${listHtml}
+                            <div class="alert alert-danger text-left small mb-0">
+                                Menghapus permanen dapat membuat data histori kehilangan referensi guru. Disarankan memilih <strong>Nonaktifkan Saja</strong> kecuali benar-benar diperlukan.
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        showDenyButton: isAktif,
+                        confirmButtonColor: '#d33',
+                        denyButtonColor: '#f39c12',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: '<i class="fas fa-trash mr-1"></i> Tetap Hapus Permanen',
+                        denyButtonText: '<i class="fas fa-user-slash mr-1"></i> Nonaktifkan Saja',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            executeDeleteGuruPermanent(IdGuru);
+                        } else if (result.isDenied) {
+                            executeNonaktifkanGuru(IdGuru);
+                        }
+                    });
+                }
+            })
+            .catch(error => {
+                Swal.fire({
+                    title: 'Gagal!',
+                    text: error.message || 'Terjadi kesalahan saat memeriksa data guru.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            });
     }
 
     function editGuru(id) {

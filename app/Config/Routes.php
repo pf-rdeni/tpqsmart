@@ -431,6 +431,8 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('santri/updateFileKk', 'Santri::updateFileKk');
     $routes->post('santri/uploadNewKk', 'Santri::uploadNewKk');
     $routes->post('santri/checkNikUnique', 'Santri::checkNikUnique');
+    $routes->get('santri/check-delete-safety/(:segment)', 'Santri::checkDeleteSafety/$1');
+    $routes->post('santri/nonaktifkan/(:segment)', 'Santri::nonaktifkan/$1');
 
     // Data Peserta MDT
     $routes->get('santri/dataPesertaMdt', 'Santri::showDataPesertaMdt');
@@ -804,6 +806,8 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('guru/toggle-lampiran-setting', 'Guru::toggleLampiranSetting');
     $routes->post('guru/delete-lampiran-setting', 'Guru::deleteLampiranSetting');
     $routes->post('guru/save-lampiran-print-config', 'Guru::saveLampiranPrintConfig');
+    $routes->get('guru/check-delete-safety/(:segment)', 'Guru::checkDeleteSafety/$1');
+    $routes->post('guru/nonaktifkan/(:segment)', 'Guru::nonaktifkan/$1');
 
     // Daftar Peserta Insentif Dinamis (Admin Only)
     $routes->get('insentif', 'InsentifPeserta::index');

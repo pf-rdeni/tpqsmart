@@ -177,6 +177,131 @@ class Guru extends BaseController
         ]);
     }
 
+    /**
+     * Periksa keterkaitan IdGuru di seluruh tabel histori/relasi sebelum penghapusan.
+     */
+    public function analyzeGuruDeleteSafety(string $idGuru): array
+    {
+        $db = \Config\Database::connect();
+        $checks = [
+            ['table' => 'tbl_guru_kelas',        'col' => 'IdGuru', 'label' => 'Penugasan Guru Kelas'],
+            ['table' => 'tbl_guru_berkas',       'col' => 'IdGuru', 'label' => 'Berkas Lampiran Guru'],
+            ['table' => 'tbl_nilai',             'col' => 'IdGuru', 'label' => 'Data Nilai Santri'],
+            ['table' => 'tbl_absensi_santri',    'col' => 'IdGuru', 'label' => 'Absensi Santri'],
+            ['table' => 'tbl_absensi_guru',      'col' => 'IdGuru', 'label' => 'Absensi Guru'],
+            ['table' => 'tbl_absensi_device',    'col' => 'IdGuru', 'label' => 'Perangkat Absensi Guru'],
+            ['table' => 'tbl_insentif_peserta',  'col' => 'IdGuru', 'label' => 'Daftar Peserta Insentif'],
+            ['table' => 'tbl_iuran_bulanan',     'col' => 'IdGuru', 'label' => 'Iuran Bulanan'],
+            ['table' => 'tbl_tabungan_santri',   'col' => 'IdGuru', 'label' => 'Tabungan Santri'],
+            ['table' => 'tbl_prestasi',          'col' => 'IdGuru', 'label' => 'Prestasi Santri'],
+            ['table' => 'tbl_rombel',            'col' => 'IdGuru', 'label' => 'Rombongan Belajar'],
+            ['table' => 'tbl_serah_terima_rapor','col' => 'IdGuru', 'label' => 'Serah Terima Rapor'],
+            ['table' => 'tbl_struktur_lembaga',  'col' => 'IdGuru', 'label' => 'Struktur Lembaga'],
+            ['table' => 'tbl_tanda_tangan',      'col' => 'IdGuru', 'label' => 'Tanda Tangan Digital / QR'],
+            ['table' => 'users',                 'col' => 'nik',    'label' => 'Akun Login Pengguna'],
+        ];
+
+        $relatedTables = [];
+        $totalRelated  = 0;
+
+        foreach ($checks as $chk) {
+            try {
+                if (!$db->tableExists($chk['table'])) {
+                    continue;
+                }
+                $cnt = (int) $db->table($chk['table'])->where($chk['col'], $idGuru)->countAllResults();
+                if ($cnt > 0) {
+                    $relatedTables[] = [
+                        'table' => $chk['table'],
+                        'label' => $chk['label'],
+                        'count' => $cnt,
+                    ];
+                    $totalRelated += $cnt;
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return [
+            'isSafe'        => $totalRelated === 0,
+            'status'        => $totalRelated === 0 ? 'safe' : 'danger',
+            'totalRelated'  => $totalRelated,
+            'relatedTables' => $relatedTables,
+        ];
+    }
+
+    /**
+     * AJAX: Cek keamanan penghapusan guru (Aman vs Danger) beserta daftar tabel terkait.
+     */
+    public function checkDeleteSafety($id)
+    {
+        $guru = $this->DataModels->find($id);
+        if (!$guru) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Data guru tidak ditemukan.',
+            ]);
+        }
+
+        $isAdmin = function_exists('in_groups') && in_groups('Admin');
+        $sessionIdTpq = session()->get('IdTpq');
+        if (!$isAdmin && !empty($sessionIdTpq) && (string) ($guru['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses ke data guru lembaga lain.',
+            ]);
+        }
+
+        $safety = $this->analyzeGuruDeleteSafety((string) $id);
+        $statusAktif = ((string) ($guru['Status'] ?? '0') === '1' || strtolower((string) ($guru['Status'] ?? '')) === 'aktif');
+
+        return $this->response->setJSON([
+            'success'       => true,
+            'isAdmin'       => $isAdmin,
+            'canDelete'     => $isAdmin || $safety['isSafe'],
+            'isSafe'        => $safety['isSafe'],
+            'status'        => $safety['status'],
+            'totalRelated'  => $safety['totalRelated'],
+            'relatedTables' => $safety['relatedTables'],
+            'guru'          => [
+                'IdGuru'  => $guru['IdGuru'],
+                'Nama'    => formatNamaGuru($guru['Nama'] ?? ''),
+                'isAktif' => $statusAktif,
+            ],
+        ]);
+    }
+
+    /**
+     * AJAX: Nonaktifkan guru (Status = 0) tanpa menghapus data histori.
+     */
+    public function nonaktifkan($id)
+    {
+        $guru = $this->DataModels->find($id);
+        if (!$guru) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Data guru tidak ditemukan.',
+            ]);
+        }
+
+        $isAdmin = function_exists('in_groups') && in_groups('Admin');
+        $sessionIdTpq = session()->get('IdTpq');
+        if (!$isAdmin && !empty($sessionIdTpq) && (string) ($guru['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses untuk mengubah status guru lembaga lain.',
+            ]);
+        }
+
+        $this->DataModels->update($id, ['Status' => 0]);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Guru berhasil dinonaktifkan. Seluruh data histori tetap aman tersimpan.',
+        ]);
+    }
+
     //fungsi untuk menghapus data guru
     public function delete($id)
     {
@@ -184,10 +309,40 @@ class Guru extends BaseController
             // Cek apakah data guru ada
             $guru = $this->DataModels->find($id);
             if (!$guru) {
-                return $this->response->setJSON([
+                return $this->response->setStatusCode(404)->setJSON([
                     'success' => false,
                     'message' => 'Data guru tidak ditemukan'
                 ]);
+            }
+
+            $isAdmin = function_exists('in_groups') && in_groups('Admin');
+            $sessionIdTpq = session()->get('IdTpq');
+            if (!$isAdmin && !empty($sessionIdTpq) && (string) ($guru['IdTpq'] ?? '') !== (string) $sessionIdTpq) {
+                $msg = 'Akses ditolak. Anda tidak dapat menghapus data guru milik lembaga lain.';
+                if ($this->request->isAJAX()) {
+                    return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => $msg]);
+                }
+                return redirect()->to(base_url('backend/guru/show'))->with('error', $msg);
+            }
+
+            // Proteksi server-side: Non-Admin (Lembaga) hanya boleh menghapus jika tidak ada relasi di tabel lain
+            if (!$isAdmin) {
+                $safety = $this->analyzeGuruDeleteSafety((string) $id);
+                if (!$safety['isSafe']) {
+                    $msg = 'Penghapusan permanen ditolak. ID Guru sudah digunakan pada ' . $safety['totalRelated']
+                        . ' data di ' . count($safety['relatedTables']) . ' tabel histori lain. Silakan Nonaktifkan guru atau hubungi Admin.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setStatusCode(403)->setJSON([
+                            'success'       => false,
+                            'blocked'       => true,
+                            'status'        => 'danger',
+                            'totalRelated'  => $safety['totalRelated'],
+                            'relatedTables' => $safety['relatedTables'],
+                            'message'       => $msg,
+                        ]);
+                    }
+                    return redirect()->to(base_url('backend/guru/show'))->with('error', $msg);
+                }
             }
 
             // Hapus data guru
