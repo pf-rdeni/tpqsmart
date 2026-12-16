@@ -23,7 +23,7 @@
         <h2>Daftar Peserta <?= esc($list['NamaList']) ?></h2>
         <div>
             Level: <?= esc(ucfirst($list['Level'])) ?> |
-            Wilayah: <?= esc($list['Provinsi'] ?: '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc($list['Kabupaten']) : '' ?> |
+            Wilayah: <?= esc(!empty($list['Provinsi']) ? toTitleCase($list['Provinsi']) : '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc(toTitleCase($list['Kabupaten'])) : '' ?> |
             Tahun Anggaran: <?= esc($list['TahunAnggaran']) ?>
         </div>
     </div>
@@ -66,7 +66,7 @@
                     <tr>
                         <td class="center"><?= $idx + 1 ?></td>
                         <td><?= esc($r['IdGuru']) ?></td>
-                        <td><?= esc($g['Nama'] ?? '-') ?></td>
+                        <td><?= esc(formatNamaGuru($g['Nama'] ?? '-')) ?></td>
                         <td><?= esc($r['NamaTpq']) ?> (<?= esc($r['KelurahanTpq']) ?>)</td>
                         <td class="center"><?= esc($r['namaStatus'] ?: '-') ?></td>
                         <td class="center"><?= esc($r['namaPeran'] ?: '-') ?></td>

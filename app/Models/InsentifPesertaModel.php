@@ -28,6 +28,9 @@ class InsentifPesertaModel extends Model
      */
     public function getHydratedPesertaByList(int $idList, array $requiredBerkas = []): array
     {
+        if (!function_exists('formatNamaGuru') || !function_exists('toTitleCase')) {
+            helper(['nilai', 'text_format']);
+        }
         $pesertaRows = $this->where('IdList', $idList)->findAll();
 
         $summary = [
@@ -123,8 +126,14 @@ class InsentifPesertaModel extends Model
 
             $idTpq = !empty($p['IdTpq']) ? $p['IdTpq'] : ($guru['IdTpq'] ?? '');
             $tpq = $tpqMap[$idTpq] ?? null;
-            $namaTpq = $tpq['NamaTpq'] ?? ($guru['TempatTugas'] ?? '-');
-            $kelurahanTpq = $tpq['KelurahanDesa'] ?? ($guru['KelurahanDesa'] ?? '-');
+            $rawNamaTpq = (string) ($tpq['NamaTpq'] ?? ($guru['TempatTugas'] ?? '-'));
+            $rawKelTpq  = (string) ($tpq['KelurahanDesa'] ?? ($guru['KelurahanDesa'] ?? '-'));
+            $namaTpq      = $rawNamaTpq !== '-' ? toTitleCase($rawNamaTpq) : '-';
+            $kelurahanTpq = $rawKelTpq !== '-' ? toTitleCase($rawKelTpq) : '-';
+
+            if (!empty($guru['Nama']) && $guru['Nama'] !== '[Guru tidak ditemukan]') {
+                $guru['Nama'] = formatNamaGuru($guru['Nama']);
+            }
 
             $idKatStatus = !empty($p['IdKategoriStatus']) ? (int) $p['IdKategoriStatus'] : null;
             $idKatPeran = !empty($p['IdKategoriPeran']) ? (int) $p['IdKategoriPeran'] : null;

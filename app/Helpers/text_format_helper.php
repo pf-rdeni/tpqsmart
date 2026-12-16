@@ -175,6 +175,35 @@ if (!function_exists('formatNamaGuru')) {
             'l.c' => 'Lc',
             's.sy' => 'S.Sy',
             'ssy' => 'S.Sy',
+            's.t.p' => 'S.T.P',
+            'stp' => 'S.T.P',
+            's.hum' => 'S.Hum',
+            'shum' => 'S.Hum',
+            's.ip' => 'S.IP',
+            'sip' => 'S.IP',
+            's.p' => 'S.P',
+            'sp' => 'S.P',
+            's.t' => 'S.T',
+            'st' => 'S.T',
+            's.e.i' => 'S.E.I',
+            'sei' => 'S.E.I',
+            's.sos.i' => 'S.Sos.I',
+            'ssosi' => 'S.Sos.I',
+            's.pd.aud' => 'S.Pd.AUD',
+            'spdaud' => 'S.Pd.AUD',
+            'a.md' => 'A.Md',
+            'amd' => 'A.Md',
+            'a.m.d' => 'A.Md',
+            'a.md.keb' => 'A.Md.Keb',
+            'amdkeb' => 'A.Md.Keb',
+            'a.md.kep' => 'A.Md.Kep',
+            'amdkep' => 'A.Md.Kep',
+            'm.e' => 'M.E',
+            'me' => 'M.E',
+            'm.h.i' => 'M.H.I',
+            'mhi' => 'M.H.I',
+            'm.hum' => 'M.Hum',
+            'mhum' => 'M.Hum',
         ];
 
         // Cek apakah ada gelar belakang yang tertulis langsung tanpa koma di bagian nama utama
@@ -271,7 +300,14 @@ if (!function_exists('formatNamaGuru')) {
             if ($matchedGelar !== null) {
                 $formattedRearTitles[] = $matchedGelar;
             } else {
-                if (strlen($gelarClean) <= 4) {
+                if (strpos($gelarClean, '.') !== false) {
+                    $dotParts = array_map(static function ($seg) {
+                        $seg = trim($seg);
+                        if ($seg === '') return '';
+                        return strlen($seg) <= 2 ? ucfirst(strtolower($seg)) : ucfirst(strtolower($seg));
+                    }, explode('.', $gelarClean));
+                    $formattedRearTitles[] = implode('.', $dotParts);
+                } elseif (strlen($gelarClean) <= 4) {
                     $formattedRearTitles[] = strtoupper($gelarClean);
                 } else {
                     $formattedRearTitles[] = function_exists('toTitleCase') ? toTitleCase($gelarClean) : ucwords(strtolower($gelarClean));

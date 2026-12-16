@@ -456,9 +456,10 @@ class InsentifPeserta extends BaseController
                 continue;
             }
 
-            $namaTpq = $tpq['NamaTpq'] ?? ($g['TempatTugas'] ?? '-');
+            $namaTpq = toTitleCase((string) ($tpq['NamaTpq'] ?? ($g['TempatTugas'] ?? '-')));
+            $namaGuruFormatted = formatNamaGuru((string) ($g['Nama'] ?? ''));
             if ($search !== '') {
-                $haystack = strtolower($g['IdGuru'] . ' ' . ($g['Nama'] ?? '') . ' ' . $namaTpq . ' ' . $gKel);
+                $haystack = strtolower($g['IdGuru'] . ' ' . ($g['Nama'] ?? '') . ' ' . $namaGuruFormatted . ' ' . $namaTpq . ' ' . $gKel);
                 if (strpos($haystack, strtolower($search)) === false) {
                     continue;
                 }
@@ -466,12 +467,12 @@ class InsentifPeserta extends BaseController
 
             $candidates[] = [
                 'IdGuru'                => $g['IdGuru'],
-                'Nama'                  => $g['Nama'],
+                'Nama'                  => $namaGuruFormatted,
                 'IdTpq'                 => $g['IdTpq'],
                 'NamaTpq'               => $namaTpq,
-                'KelurahanDesa'         => $gKel !== '' ? $gKel : '-',
-                'Kabupaten'             => $g['Kabupaten'] ?? '-',
-                'Provinsi'              => $g['Provinsi'] ?? '-',
+                'KelurahanDesa'         => $gKel !== '' ? toTitleCase($gKel) : '-',
+                'Kabupaten'             => !empty($g['Kabupaten']) ? toTitleCase((string) $g['Kabupaten']) : '-',
+                'Provinsi'              => !empty($g['Provinsi']) ? toTitleCase((string) $g['Provinsi']) : '-',
                 'JenisPenerimaInsentif' => $g['JenisPenerimaInsentif'] ?? '',
                 'Status'                => $g['Status'] ?? '0',
                 'alreadyInList'         => $alreadyInList,
@@ -1195,7 +1196,7 @@ class InsentifPeserta extends BaseController
         </head>
         <body>
             <h3><?= esc($list['NamaList']) ?> (<?= esc(ucfirst($list['Level'])) ?> - Tahun <?= esc($list['TahunAnggaran']) ?>)</h3>
-            <p>Wilayah: <?= esc($list['Provinsi'] ?? '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc($list['Kabupaten']) : '' ?> | Total Tampil: <?= count($rows) ?> Peserta | Dicetak: <?= date('d-m-Y H:i') ?></p>
+            <p>Wilayah: <?= esc(!empty($list['Provinsi']) ? toTitleCase($list['Provinsi']) : '-') ?><?= !empty($list['Kabupaten']) ? ' / ' . esc(toTitleCase($list['Kabupaten'])) : '' ?> | Total Tampil: <?= count($rows) ?> Peserta | Dicetak: <?= date('d-m-Y H:i') ?></p>
             <table>
                 <thead>
                     <tr>
@@ -1227,7 +1228,7 @@ class InsentifPeserta extends BaseController
                             <tr>
                                 <td class="center"><?= $idx + 1 ?></td>
                                 <td class="text-cell"><?= esc($r['IdGuru']) ?></td>
-                                <td><?= esc($g['Nama'] ?? '-') ?></td>
+                                <td><?= esc(formatNamaGuru($g['Nama'] ?? '-')) ?></td>
                                 <td><?= esc($r['NamaTpq']) ?></td>
                                 <td><?= esc($r['KelurahanTpq']) ?></td>
                                 <td class="center"><?= esc($r['namaStatus'] ?: '-') ?></td>
@@ -1403,13 +1404,13 @@ class InsentifPeserta extends BaseController
             $k = trim((string) ($r['Kabupaten'] ?? ''));
             $kl = trim((string) ($r['KelurahanDesa'] ?? ''));
             if ($p !== '') {
-                $provinsi[strtoupper($p)] = $p;
+                $provinsi[strtoupper($p)] = toTitleCase($p);
             }
             if ($k !== '') {
-                $kabupaten[strtoupper($k)] = $k;
+                $kabupaten[strtoupper($k)] = toTitleCase($k);
             }
             if ($kl !== '') {
-                $kelurahan[strtolower($kl)] = ucwords(strtolower($kl));
+                $kelurahan[strtolower($kl)] = toTitleCase($kl);
             }
         }
 

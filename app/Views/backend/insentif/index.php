@@ -190,8 +190,8 @@ $statusBadgeMap = [
                                         <span class="badge <?= $lvlBadge['class'] ?>"><?= esc(ucfirst($l['Level'])) ?></span>
                                     </td>
                                     <td>
-                                        <?= esc($l['Provinsi'] ?: '-') ?>
-                                        <?= !empty($l['Kabupaten']) ? '<br><small class="text-muted">' . esc($l['Kabupaten']) . '</small>' : '' ?>
+                                        <?= esc(!empty($l['Provinsi']) ? toTitleCase($l['Provinsi']) : '-') ?>
+                                        <?= !empty($l['Kabupaten']) ? '<br><small class="text-muted">' . esc(toTitleCase($l['Kabupaten'])) . '</small>' : '' ?>
                                     </td>
                                     <td class="text-center"><?= esc($l['TahunAnggaran']) ?></td>
                                     <td class="text-center">
@@ -256,8 +256,8 @@ $statusBadgeMap = [
                             </h5>
                             <div class="small text-muted">
                                 <i class="fas fa-map-marker-alt mr-1"></i>
-                                <?= esc($activeList['Provinsi'] ?: 'Semua Provinsi') ?>
-                                <?= !empty($activeList['Kabupaten']) ? ' &bull; ' . esc($activeList['Kabupaten']) : '' ?>
+                                <?= esc(!empty($activeList['Provinsi']) ? toTitleCase($activeList['Provinsi']) : 'Semua Provinsi') ?>
+                                <?= !empty($activeList['Kabupaten']) ? ' &bull; ' . esc(toTitleCase($activeList['Kabupaten'])) : '' ?>
                                 &nbsp;|&nbsp;
                                 <i class="fas fa-calendar-alt mr-1"></i> Tahun <?= esc($activeList['TahunAnggaran']) ?>
                                 <?php if (!empty($activeList['Keterangan'])): ?>
@@ -970,6 +970,7 @@ $statusBadgeMap = [
 <?= $this->endSection(); ?>
 
 <?= $this->section('scripts'); ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 (function($) {
     const BASE_URL = '<?= rtrim(base_url(), '/') ?>/';
@@ -1501,35 +1502,100 @@ $statusBadgeMap = [
         destroyInlineCropper();
     });
 
+    async function renderPdfPage1Client(file, maxSide) {
+        if (typeof pdfjsLib === 'undefined') {
+            throw new Error('PDF.js not loaded');
+        }
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        const page = await pdf.getPage(1);
+        const baseVp = page.getViewport({ scale: 1 });
+        const longest = Math.max(baseVp.width, baseVp.height) || 1000;
+        const targetSide = maxSide || 2000;
+        const scale = Math.min(3.0, Math.max(1.2, targetSide / longest));
+        const vp = page.getViewport({ scale: scale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        return canvas.toDataURL('image/jpeg', 0.90);
+    }
+
+    function downscaleImageDataUrlClient(dataUrl, maxSide, cb) {
+        const img = new Image();
+        img.onload = function() {
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            const longest = Math.max(w, h);
+            if (!longest || longest <= maxSide) {
+                cb(dataUrl);
+                return;
+            }
+            const ratio = maxSide / longest;
+            const nw = Math.max(1, Math.round(w * ratio));
+            const nh = Math.max(1, Math.round(h * ratio));
+            const c = document.createElement('canvas');
+            c.width = nw;
+            c.height = nh;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, nw, nh);
+            ctx.drawImage(img, 0, 0, nw, nh);
+            cb(c.toDataURL('image/jpeg', 0.90));
+        };
+        img.onerror = function() { cb(dataUrl); };
+        img.src = dataUrl;
+    }
+
     function loadInlineFile(file) {
         if (!file) return;
+        const MAX_BYTES = 26214400; // 25MB
+        if (file.size > MAX_BYTES) {
+            Swal.fire('File Terlalu Besar', 'Ukuran file maksimal 25MB.', 'error');
+            $('#ueFileInput').val('');
+            return;
+        }
         $('#ueFileLabel').text(file.name);
-        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-            const fd = new FormData();
-            fd.append('pdfFile', file);
-            Swal.fire({ title: 'Mengonversi PDF...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-            $.ajax({
-                url: BASE_URL + 'backend/guru/convertPdfForCrop',
-                type: 'POST',
-                data: fd,
-                processData: false,
-                contentType: false
-            }).done(function(res) {
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (isPdf) {
+            Swal.fire({ title: 'Memproses PDF...', text: 'Merender halaman pertama PDF...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            renderPdfPage1Client(file, 2000).then(function(imgData) {
                 Swal.close();
-                if (res.success && res.imageData) {
-                    initInlineCropperWithSrc(res.imageData);
-                } else {
-                    Swal.fire('Gagal', res.message || 'Gagal mengonversi PDF.', 'error');
-                }
-            }).fail(function(xhr) {
-                Swal.close();
-                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal memproses PDF.', 'error');
+                initInlineCropperWithSrc(imgData);
+            }).catch(function() {
+                // Fallback ke server-side Ghostscript / Imagick jika PDF.js gagal
+                const fd = new FormData();
+                fd.append('pdfFile', file);
+                $.ajax({
+                    url: BASE_URL + 'backend/guru/convertPdfForCrop',
+                    type: 'POST',
+                    data: fd,
+                    processData: false,
+                    contentType: false
+                }).done(function(res) {
+                    Swal.close();
+                    if (res.success && res.imageData) {
+                        initInlineCropperWithSrc(res.imageData);
+                    } else {
+                        Swal.fire('Gagal', res.message || 'Gagal mengonversi PDF.', 'error');
+                    }
+                }).fail(function(xhr) {
+                    Swal.close();
+                    Swal.fire('Error', xhr.responseJSON?.message || 'Gagal memproses PDF.', 'error');
+                });
             });
             return;
         }
         const reader = new FileReader();
         reader.onload = function(ev) {
-            initInlineCropperWithSrc(ev.target.result);
+            downscaleImageDataUrlClient(ev.target.result, 2400, function(readyDataUrl) {
+                initInlineCropperWithSrc(readyDataUrl);
+            });
         };
         reader.readAsDataURL(file);
     }

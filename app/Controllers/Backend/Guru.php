@@ -1071,6 +1071,8 @@ class Guru extends BaseController
      */
     private function convertPdfToImage($pdfPath)
     {
+        @ini_set('memory_limit', '512M');
+
         // Check if file exists
         if (!file_exists($pdfPath)) {
             throw new \Exception('File PDF tidak ditemukan');
@@ -1081,27 +1083,34 @@ class Guru extends BaseController
         $mimeType = finfo_file($finfo, $pdfPath);
         finfo_close($finfo);
 
-        if ($mimeType !== 'application/pdf') {
+        $ext = strtolower((string) pathinfo($pdfPath, PATHINFO_EXTENSION));
+        if (!in_array($mimeType, ['application/pdf', 'application/x-pdf'], true) && $ext !== 'pdf') {
             throw new \Exception('File bukan PDF yang valid');
         }
 
-        // 1. Try Imagick Extension (Best Quality)
+        // 1. Try Imagick Extension
         if (extension_loaded('imagick')) {
             try {
                 $imagick = new \Imagick();
-                $imagick->setResolution(300, 300);
+                $imagick->setResolution(180, 180);
                 $imagick->readImage($pdfPath . '[0]');
-                $imagick->setImageFormat('jpeg');
-                $imagick->setImageCompressionQuality(90);
                 $imagick->setImageBackgroundColor('white');
-                $imagick = $imagick->flattenImages();
+                $imagick = $imagick->mergeImageLayers(\Imagick::LAYERMETHOD_FLATTEN);
+
+                $w = $imagick->getImageWidth();
+                $h = $imagick->getImageHeight();
+                if ($w > 2200 || $h > 2200) {
+                    $imagick->resizeImage(2200, 2200, \Imagick::FILTER_LANCZOS, 1, true);
+                }
+
+                $imagick->setImageFormat('jpeg');
+                $imagick->setImageCompressionQuality(85);
                 $imageBlob = $imagick->getImageBlob();
                 $imagick->clear();
                 $imagick->destroy();
                 return 'data:image/jpeg;base64,' . base64_encode($imageBlob);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 log_message('error', 'Guru: convertPdfToImage - Imagick failed, trying Ghostscript. Error: ' . $e->getMessage());
-                // Continue to Ghostscript fallback
             }
         }
 
@@ -1111,7 +1120,7 @@ class Guru extends BaseController
             return $this->convertPdfWithGhostscript($pdfPath, $gsBin);
         }
 
-        throw new \Exception('Server tidak mendukung konversi PDF. Ekstensi Imagick tidak tersedia dan Ghostscript tidak ditemukan. Mohon hubungi administrator untuk mengaktifkan salah satunya.');
+        throw new \Exception('Server tidak mendukung konversi PDF. Ekstensi Imagick tidak tersedia dan Ghostscript tidak ditemukan.');
     }
 
     /**
@@ -1167,8 +1176,8 @@ class Guru extends BaseController
         try {
             $outputFile = tempnam(sys_get_temp_dir(), 'gs_conv_') . '.jpg';
             
-            // Command: gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=jpeg -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -r300 -dFirstPage=1 -dLastPage=1 -sOutputFile=output.jpg input.pdf
-            $cmd = "$gsBin -dSAFER -dBATCH -dNOPAUSE -sDEVICE=jpeg -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -r300 -dFirstPage=1 -dLastPage=1 -sOutputFile=\"$outputFile\" \"$pdfPath\"";
+            // Command: gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=jpeg -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -r180 -dFirstPage=1 -dLastPage=1 -sOutputFile=output.jpg input.pdf
+            $cmd = "$gsBin -dSAFER -dBATCH -dNOPAUSE -sDEVICE=jpeg -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -r180 -dFirstPage=1 -dLastPage=1 -sOutputFile=\"$outputFile\" \"$pdfPath\"";
             
             // Redirect stderr to stdout to capture errors
             $cmd .= ' 2>&1';
@@ -1191,13 +1200,12 @@ class Guru extends BaseController
                 throw new \Exception('Ghostscript did not generate output file');
             }
             
-            $imageData = file_get_contents($outputFile);
-            $base64 = base64_encode($imageData);
-            
-            // Cleanup
+            $imageData = (string) file_get_contents($outputFile);
             @unlink($outputFile);
-            
-            return 'data:image/jpeg;base64,' . $base64;
+
+            $optimized = $this->optimizeSavedBerkasImage($imageData, 2200, 2200, 900000);
+            $finalBytes = $optimized ?? $imageData;
+            return 'data:image/jpeg;base64,' . base64_encode($finalBytes);
             
         } catch (\Exception $e) {
             log_message('error', 'Guru: convertPdfWithGhostscript - Error: ' . $e->getMessage());
@@ -1839,25 +1847,26 @@ class Guru extends BaseController
                 ]);
             }
 
-            // Validate file size (max 20MB)
-            if ($file->getSize() > 20971520) { // 20MB in bytes
+            // Validate file size (max 25MB)
+            if ($file->getSize() > 26214400) {
                 return $this->response->setJSON([
                     'success' => false,
-                    'message' => 'Ukuran file terlalu besar. Maksimal 20MB'
+                    'message' => 'Ukuran file terlalu besar. Maksimal 25MB'
                 ]);
             }
 
-            // Validate MIME type
+            // Validate MIME type (dukung application/pdf, application/x-pdf, atau ekstensi .pdf)
             $mimeType = $file->getMimeType();
-            if ($mimeType !== 'application/pdf') {
+            $ext = strtolower((string) $file->getClientExtension());
+            if (!in_array($mimeType, ['application/pdf', 'application/x-pdf'], true) && $ext !== 'pdf') {
                 return $this->response->setJSON([
                     'success' => false,
                     'message' => 'File harus berformat PDF'
                 ]);
             }
 
-            // Create temp directory if not exists
-            $tempDir = FCPATH . 'writable/uploads/temp/';
+            // Create temp directory inside WRITEPATH
+            $tempDir = WRITEPATH . 'uploads/temp/';
             if (!is_dir($tempDir)) {
                 mkdir($tempDir, 0755, true);
             }
@@ -1873,11 +1882,13 @@ class Guru extends BaseController
                 ]);
             }
 
-            // Convert PDF to image
-            $imageBase64 = $this->convertPdfToImage($tempFilePath);
-
-            // Delete temp PDF file
-            @unlink($tempFilePath);
+            try {
+                $imageBase64 = $this->convertPdfToImage($tempFilePath);
+            } finally {
+                if (is_file($tempFilePath)) {
+                    @unlink($tempFilePath);
+                }
+            }
 
             return $this->response->setJSON([
                 'success' => true,
@@ -2029,17 +2040,32 @@ class Guru extends BaseController
                         ]);
                     }
 
+                    if (strlen($data) > 26214400) {
+                        return $this->response->setJSON([
+                            'success' => false,
+                            'message' => 'Ukuran file terlalu besar. Maksimal 25MB'
+                        ]);
+                    }
+
                     $extension = strtolower($type[1] ?? 'jpg');
                     if ($extension === 'jpeg') {
                         $extension = 'jpg';
                     }
 
                     // Validasi extension
-                    if (!in_array($extension, ['jpg', 'png', 'jpeg'])) {
+                    if (!in_array($extension, ['jpg', 'png', 'jpeg', 'webp'])) {
                         return $this->response->setJSON([
                             'success' => false,
-                            'message' => 'Format file tidak didukung. Hanya JPG, JPEG, dan PNG yang diperbolehkan'
+                            'message' => 'Format file tidak didukung. Hanya JPG, JPEG, PNG, dan WebP yang diperbolehkan'
                         ]);
+                    }
+
+                    // Optimasi ukuran & kompresi gambar di server agar hemat storage tetap jelas
+                    [$maxW, $maxH] = $this->getBerkasSaveDimensions($namaBerkas);
+                    $optimizedBytes = $this->optimizeSavedBerkasImage($data, $maxW, $maxH, 450000);
+                    if ($optimizedBytes !== null) {
+                        $data = $optimizedBytes;
+                        $extension = 'jpg';
                     }
 
                     // Generate nama file baru (untuk edit dan upload baru)
@@ -2141,6 +2167,78 @@ class Guru extends BaseController
                 'success' => false,
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage()
             ]);
+        }
+    }
+
+    /**
+     * Tentukan batas resolusi simpan maksimal berdasarkan jenis berkas.
+     */
+    private function getBerkasSaveDimensions(string $namaBerkas): array
+    {
+        if ($namaBerkas === 'KTP') {
+            return [1200, 1200];
+        }
+        if ($namaBerkas === 'KK') {
+            return [1800, 1800];
+        }
+        if ($namaBerkas === 'Buku Rekening') {
+            return [1400, 1400];
+        }
+        foreach ($this->getCustomLampiranSettings(false) as $cl) {
+            if (strcasecmp($cl['nama'], $namaBerkas) === 0) {
+                $w = (int) ($cl['save_max_width'] ?? 1600);
+                $h = (int) ($cl['save_max_height'] ?? 1600);
+                return [$w > 0 ? $w : 1600, $h > 0 ? $h : 1600];
+            }
+        }
+        return [1600, 1600];
+    }
+
+    /**
+     * Resize proporsional dan kompresi gambar berkas via GD agar hemat storage namun teks tetap tajam.
+     */
+    private function optimizeSavedBerkasImage(string $rawBinary, int $maxW = 1600, int $maxH = 1600, int $targetMaxBytes = 450000): ?string
+    {
+        if (!function_exists('imagecreatefromstring')) {
+            return null;
+        }
+        try {
+            $src = @imagecreatefromstring($rawBinary);
+            if (!$src) {
+                return null;
+            }
+            $origW = imagesx($src);
+            $origH = imagesy($src);
+            if ($origW <= 0 || $origH <= 0) {
+                imagedestroy($src);
+                return null;
+            }
+
+            $scale = min(1.0, $maxW / $origW, $maxH / $origH);
+            $newW  = max(1, (int) round($origW * $scale));
+            $newH  = max(1, (int) round($origH * $scale));
+
+            $canvas = imagecreatetruecolor($newW, $newH);
+            $white  = imagecolorallocate($canvas, 255, 255, 255);
+            imagefill($canvas, 0, 0, $white);
+            imagecopyresampled($canvas, $src, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+            imagedestroy($src);
+
+            $encoded = '';
+            foreach ([85, 78, 72, 65] as $q) {
+                ob_start();
+                imagejpeg($canvas, null, $q);
+                $encoded = (string) ob_get_clean();
+                if (strlen($encoded) <= $targetMaxBytes) {
+                    break;
+                }
+            }
+            imagedestroy($canvas);
+
+            return $encoded !== '' ? $encoded : null;
+        } catch (\Throwable $e) {
+            log_message('error', 'Guru: optimizeSavedBerkasImage - Error: ' . $e->getMessage());
+            return null;
         }
     }
 
@@ -2407,17 +2505,32 @@ class Guru extends BaseController
                         ]);
                     }
 
+                    if (strlen($data) > 26214400) {
+                        return $this->response->setJSON([
+                            'success' => false,
+                            'message' => 'Ukuran file terlalu besar. Maksimal 25MB'
+                        ]);
+                    }
+
                     $extension = strtolower($type[1] ?? 'jpg');
                     if ($extension === 'jpeg') {
                         $extension = 'jpg';
                     }
 
                     // Validasi extension
-                    if (!in_array($extension, ['jpg', 'png', 'jpeg'])) {
+                    if (!in_array($extension, ['jpg', 'png', 'jpeg', 'webp'])) {
                         return $this->response->setJSON([
                             'success' => false,
-                            'message' => 'Format file tidak didukung. Hanya JPG, JPEG, dan PNG yang diperbolehkan'
+                            'message' => 'Format file tidak didukung. Hanya JPG, JPEG, PNG, dan WebP yang diperbolehkan'
                         ]);
+                    }
+
+                    // Optimasi ukuran & kompresi gambar di server agar hemat storage tetap jelas
+                    [$maxW, $maxH] = $this->getBerkasSaveDimensions($namaBerkas);
+                    $optimizedBytes = $this->optimizeSavedBerkasImage($data, $maxW, $maxH, 450000);
+                    if ($optimizedBytes !== null) {
+                        $data = $optimizedBytes;
+                        $extension = 'jpg';
                     }
 
                     // Generate nama file baru

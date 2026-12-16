@@ -444,7 +444,7 @@
                     <div class="form-group">
                         <label for="fileBerkas">File Berkas <span class="text-danger">*</span></label>
                         <input type="file" class="form-control-file" id="fileBerkas" accept="image/jpeg,image/jpg,image/png,application/pdf">
-                        <small class="form-text text-muted">Format: JPG, JPEG, PNG, PDF. Maksimal 20MB. PDF akan dikonversi ke gambar (halaman pertama)</small>
+                        <small class="form-text text-muted">Format: JPG, JPEG, PNG, PDF. Maksimal 25MB (otomatis dikompres saat disimpan). PDF akan dikonversi ke gambar (halaman pertama)</small>
                         <small class="form-text text-info" id="editModeInfo" style="display: none;">
                             <i class="fas fa-info-circle"></i> Kosongkan jika tidak ingin mengganti gambar
                         </small>
@@ -579,7 +579,7 @@
                             </button>
                             <span id="editFileNameDisplay" class="ml-2" style="font-size: 14px; color: #666;"></span>
                         </div>
-                        <small class="form-text text-muted">Format: JPG, JPEG, PNG, PDF. Maksimal 20MB. PDF akan dikonversi ke gambar (halaman pertama). Kosongkan jika tidak ingin mengganti.</small>
+                        <small class="form-text text-muted">Format: JPG, JPEG, PNG, PDF. Maksimal 25MB (otomatis dikompres saat disimpan). PDF akan dikonversi ke gambar (halaman pertama). Kosongkan jika tidak ingin mengganti.</small>
                     </div>
                     <div class="form-group">
                         <div class="row">
@@ -1138,6 +1138,7 @@
 <?= $this->endSection(); ?>
 
 <?= $this->section('scripts'); ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <!-- Image Upload Helper -->
 <script src="<?= base_url('helpers/js/image-upload-helper.js') ?>"></script>
 <script>
@@ -1575,23 +1576,24 @@
             return;
         }
 
-        // Validasi ukuran file (max 20MB untuk PDF, 15MB untuk gambar)
-        const maxSize = file.type === 'application/pdf' ? 20971520 : 15728640; // 20MB or 15MB
+        // Validasi ukuran file (max 25MB untuk PDF & gambar, otomatis dikompresi)
+        const maxSize = 26214400; // 25MB
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         if (file.size > maxSize) {
             Swal.fire({
                 icon: 'error',
                 title: 'Gagal',
-                text: file.type === 'application/pdf' 
-                    ? 'Ukuran file PDF terlalu besar. Maksimal 20MB' 
-                    : 'Ukuran file terlalu besar. Maksimal 15MB. File akan otomatis di-compress setelah crop.'
+                text: isPdf
+                    ? 'Ukuran file PDF terlalu besar. Maksimal 25MB'
+                    : 'Ukuran file terlalu besar. Maksimal 25MB. File akan otomatis di-compress setelah crop.'
             });
             $(this).val('');
             return;
         }
 
         // Validasi tipe file
-        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
-        if (!allowedTypes.includes(file.type)) {
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
+        if (!allowedTypes.includes(file.type) && !isPdf) {
             Swal.fire({
                 icon: 'error',
                 title: 'Gagal',
@@ -1646,11 +1648,10 @@
         }
 
         // Check if file is PDF
-        if (file.type === 'application/pdf') {
-            // Show loading indicator
+        if (isPdf) {
             Swal.fire({
                 title: 'Mengkonversi PDF...',
-                text: 'Mohon tunggu, sedang mengkonversi PDF ke gambar',
+                text: 'Mohon tunggu, sedang mengkonversi halaman pertama PDF ke gambar',
                 allowOutsideClick: false,
                 allowEscapeKey: false,
                 showConfirmButton: false,
@@ -1659,53 +1660,105 @@
                 }
             });
 
-            // Send PDF to backend for conversion
-            const formData = new FormData();
-            formData.append('pdfFile', file);
+            renderPdfFirstPageViaPdfJs(file, 2000).then(function(imgData) {
+                Swal.close();
+                showCropModalBerkas(imgData, window.savedCropNamaBerkas);
+            }).catch(function() {
+                const formData = new FormData();
+                formData.append('pdfFile', file);
 
-            $.ajax({
-                url: '<?= base_url('backend/guru/convertPdfForCrop') ?>',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    Swal.close();
-                    if (response.success) {
-                        // Open crop modal with converted image
-                        showCropModalBerkas(response.imageData, window.savedCropNamaBerkas);
-                    } else {
+                $.ajax({
+                    url: '<?= base_url('backend/guru/convertPdfForCrop') ?>',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    success: function(response) {
+                        Swal.close();
+                        if (response.success) {
+                            showCropModalBerkas(response.imageData, window.savedCropNamaBerkas);
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal',
+                                text: response.message || 'Gagal mengkonversi PDF'
+                            });
+                            $('#fileBerkas').val('');
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.close();
+                        let errorMessage = 'Terjadi kesalahan saat mengkonversi PDF';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            errorMessage = xhr.responseJSON.message;
+                        }
                         Swal.fire({
                             icon: 'error',
                             title: 'Gagal',
-                            text: response.message || 'Gagal mengkonversi PDF'
+                            text: errorMessage
                         });
                         $('#fileBerkas').val('');
                     }
-                },
-                error: function(xhr) {
-                    Swal.close();
-                    let errorMessage = 'Terjadi kesalahan saat mengkonversi PDF';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMessage = xhr.responseJSON.message;
-                    }
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: errorMessage
-                    });
-                    $('#fileBerkas').val('');
-                }
+                });
             });
         } else {
-            // Regular image file - process as before
             const reader = new FileReader();
             reader.onload = function(e) {
-                showCropModalBerkas(e.target.result, window.savedCropNamaBerkas);
+                downscaleImageClientIfHuge(e.target.result, 2400, function(readyImg) {
+                    showCropModalBerkas(readyImg, window.savedCropNamaBerkas);
+                });
             };
             reader.readAsDataURL(file);
         }
     });
+
+    async function renderPdfFirstPageViaPdfJs(file, maxSide) {
+        if (typeof pdfjsLib === 'undefined') {
+            throw new Error('PDF.js unavailable');
+        }
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        const page = await pdf.getPage(1);
+        const baseVp = page.getViewport({ scale: 1 });
+        const longest = Math.max(baseVp.width, baseVp.height) || 1000;
+        const scale = Math.min(3.0, Math.max(1.2, (maxSide || 2000) / longest));
+        const vp = page.getViewport({ scale: scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        return canvas.toDataURL('image/jpeg', 0.90);
+    }
+
+    function downscaleImageClientIfHuge(dataUrl, maxSide, cb) {
+        const img = new Image();
+        img.onload = function() {
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            const longest = Math.max(w, h);
+            if (!longest || longest <= maxSide) {
+                cb(dataUrl);
+                return;
+            }
+            const ratio = maxSide / longest;
+            const nw = Math.max(1, Math.round(w * ratio));
+            const nh = Math.max(1, Math.round(h * ratio));
+            const c = document.createElement('canvas');
+            c.width = nw;
+            c.height = nh;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, nw, nh);
+            ctx.drawImage(img, 0, 0, nw, nh);
+            cb(c.toDataURL('image/jpeg', 0.90));
+        };
+        img.onerror = function() { cb(dataUrl); };
+        img.src = dataUrl;
+    }
 
     // Function untuk menampilkan modal crop
     function showCropModalBerkas(imageUrl, namaBerkas = null) {
@@ -2891,15 +2944,16 @@
             return;
         }
 
-        // Validasi ukuran file (max 20MB untuk PDF, 15MB untuk gambar)
-        const maxSize = file.type === 'application/pdf' ? 20971520 : 15728640; // 20MB or 15MB
+        // Validasi ukuran file (max 25MB untuk PDF & gambar, otomatis dikompresi)
+        const maxSize = 26214400; // 25MB
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         if (file.size > maxSize) {
             Swal.fire({
                 icon: 'error',
                 title: 'Gagal',
-                text: file.type === 'application/pdf' 
-                    ? 'Ukuran file PDF terlalu besar. Maksimal 20MB' 
-                    : 'Ukuran file terlalu besar. Maksimal 15MB. File akan otomatis di-compress setelah crop.'
+                text: isPdf
+                    ? 'Ukuran file PDF terlalu besar. Maksimal 25MB'
+                    : 'Ukuran file terlalu besar. Maksimal 25MB. File akan otomatis di-compress setelah crop.'
             });
             $(this).val('');
             $('#editFileNameDisplay').text('');
@@ -2907,8 +2961,8 @@
         }
 
         // Validasi tipe file
-        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
-        if (!allowedTypes.includes(file.type)) {
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
+        if (!allowedTypes.includes(file.type) && !isPdf) {
             Swal.fire({
                 icon: 'error',
                 title: 'Gagal',
@@ -2929,11 +2983,10 @@
         }
 
         // Check if file is PDF
-        if (file.type === 'application/pdf') {
-            // Show loading indicator
+        if (isPdf) {
             Swal.fire({
                 title: 'Mengkonversi PDF...',
-                text: 'Mohon tunggu, sedang mengkonversi PDF ke gambar',
+                text: 'Mohon tunggu, sedang mengkonversi halaman pertama PDF ke gambar',
                 allowOutsideClick: false,
                 allowEscapeKey: false,
                 showConfirmButton: false,
@@ -2942,51 +2995,55 @@
                 }
             });
 
-            // Send PDF to backend for conversion
-            const formData = new FormData();
-            formData.append('pdfFile', file);
+            renderPdfFirstPageViaPdfJs(file, 2000).then(function(imgData) {
+                Swal.close();
+                showCropModalBerkas(imgData, namaBerkas);
+            }).catch(function() {
+                const formData = new FormData();
+                formData.append('pdfFile', file);
 
-            $.ajax({
-                url: '<?= base_url('backend/guru/convertPdfForCrop') ?>',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    Swal.close();
-                    if (response.success) {
-                        // Open crop modal with converted image
-                        showCropModalBerkas(response.imageData, window.savedCropNamaBerkas);
-                    } else {
+                $.ajax({
+                    url: '<?= base_url('backend/guru/convertPdfForCrop') ?>',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    success: function(response) {
+                        Swal.close();
+                        if (response.success) {
+                            showCropModalBerkas(response.imageData, namaBerkas);
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal',
+                                text: response.message || 'Gagal mengkonversi PDF'
+                            });
+                            $('#editFileBerkas').val('');
+                            $('#editFileNameDisplay').text('');
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.close();
+                        let errorMessage = 'Terjadi kesalahan saat mengkonversi PDF';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            errorMessage = xhr.responseJSON.message;
+                        }
                         Swal.fire({
                             icon: 'error',
                             title: 'Gagal',
-                            text: response.message || 'Gagal mengkonversi PDF'
+                            text: errorMessage
                         });
                         $('#editFileBerkas').val('');
                         $('#editFileNameDisplay').text('');
                     }
-                },
-                error: function(xhr) {
-                    Swal.close();
-                    let errorMessage = 'Terjadi kesalahan saat mengkonversi PDF';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMessage = xhr.responseJSON.message;
-                    }
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: errorMessage
-                    });
-                    $('#editFileBerkas').val('');
-                    $('#editFileNameDisplay').text('');
-                }
+                });
             });
         } else {
-            // Regular image file - process as before
             const reader = new FileReader();
             reader.onload = function(e) {
-                showCropModalBerkas(e.target.result, namaBerkas);
+                downscaleImageClientIfHuge(e.target.result, 2400, function(readyImg) {
+                    showCropModalBerkas(readyImg, namaBerkas);
+                });
             };
             reader.readAsDataURL(file);
         }

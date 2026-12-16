@@ -161,7 +161,7 @@
                         <select id="candTpq" class="form-control form-control-sm">
                             <option value="">Semua TPQ</option>
                             <?php foreach ($tpqList ?? [] as $tpq): ?>
-                                <option value="<?= esc($tpq['IdTpq']) ?>"><?= esc($tpq['NamaTpq']) ?></option>
+                                <option value="<?= esc($tpq['IdTpq']) ?>"><?= esc(toTitleCase($tpq['NamaTpq'])) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -485,7 +485,7 @@
                     <div class="col-md-5">
                         <div class="custom-file custom-file-sm">
                             <input type="file" class="custom-file-input" id="ueFileInput" accept="image/jpeg,image/png,image/webp,application/pdf">
-                            <label class="custom-file-label small" for="ueFileInput" id="ueFileLabel">Pilih file JPG / PNG / PDF atau tekan Ctrl+V...</label>
+                            <label class="custom-file-label small" for="ueFileInput" id="ueFileLabel">Pilih file JPG / PNG / PDF (Maks. 25MB) atau Ctrl+V...</label>
                         </div>
                     </div>
                     <div class="col-md-7 text-md-right">
