@@ -477,6 +477,9 @@ $statusBadgeMap = [
                                         ?>
                                         <tr data-id-peserta="<?= $idPeserta ?>"
                                             data-id-guru="<?= esc($idGuru) ?>"
+                                            data-nama-guru="<?= esc($g['Nama'] ?? '') ?>"
+                                            data-rek-bpr="<?= esc($g['NoRekBpr'] ?? '') ?>"
+                                            data-rek-brk="<?= esc($g['NoRekRiauKepri'] ?? '') ?>"
                                             data-idtpq="<?= esc($row['IdTpq']) ?>"
                                             data-kat-status="<?= $row['IdKategoriStatus'] !== null ? $row['IdKategoriStatus'] : 'unassigned' ?>"
                                             data-kat-peran="<?= $row['IdKategoriPeran'] !== null ? $row['IdKategoriPeran'] : 'unassigned' ?>"
@@ -494,10 +497,10 @@ $statusBadgeMap = [
                                                 </div>
                                                 <div class="small mt-1">
                                                     <span class="mr-2">
-                                                        BPR: <strong class="<?= !empty($g['NoRekBpr']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekBpr'] ?: '-') ?></strong>
+                                                        BPR: <strong class="row-rek-bpr <?= !empty($g['NoRekBpr']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekBpr'] ?: '-') ?></strong>
                                                     </span>
                                                     <span>
-                                                        BRK: <strong class="<?= !empty($g['NoRekRiauKepri']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekRiauKepri'] ?: '-') ?></strong>
+                                                        BRK: <strong class="row-rek-brk <?= !empty($g['NoRekRiauKepri']) ? 'text-primary' : 'text-danger' ?>"><?= esc($g['NoRekRiauKepri'] ?: '-') ?></strong>
                                                     </span>
                                                     <button type="button" class="btn btn-link btn-xs p-0 ml-1 btn-edit-rekening"
                                                             data-id-guru="<?= esc($idGuru) ?>"
@@ -536,31 +539,54 @@ $statusBadgeMap = [
                                                 </select>
                                             </td>
                                             <?php foreach ($requiredBerkas as $rb): ?>
-                                                <?php $st = $row['berkasStatuses'][(int) $rb['IdBerkasMaster']] ?? ['ready' => false]; ?>
-                                                <td class="berkas-matrix-cell">
+                                                <?php
+                                                $bmIdCell = (int) $rb['IdBerkasMaster'];
+                                                $st = $row['berkasStatuses'][$bmIdCell] ?? ['ready' => false, 'berkasId' => null, 'fileExists' => false, 'fileUrl' => null];
+                                                ?>
+                                                <td class="berkas-matrix-cell"
+                                                    data-bm-id="<?= $bmIdCell ?>"
+                                                    data-label-berkas="<?= esc($rb['NamaBerkas']) ?>"
+                                                    data-map-nama="<?= esc($rb['MapNamaBerkas']) ?>"
+                                                    data-map-data="<?= esc($rb['MapDataBerkas'] ?? '') ?>">
                                                     <?php if ($st['ready']): ?>
-                                                        <?php if (!empty($st['fileExists'])): ?>
+                                                        <div class="btn-group btn-group-xs" role="group">
+                                                            <?php if (!empty($st['fileExists'])): ?>
+                                                                <button type="button"
+                                                                        class="btn btn-xs btn-outline-success btn-preview-berkas"
+                                                                        data-title="<?= esc(($g['Nama'] ?? '') . ' - ' . $rb['NamaBerkas']) ?>"
+                                                                        data-url="<?= esc($st['fileUrl']) ?>"
+                                                                        data-berkas-id="<?= (int) ($st['berkasId'] ?? 0) ?>"
+                                                                        title="Lihat Berkas">
+                                                                    <i class="fas fa-check-circle"></i> Ready
+                                                                </button>
+                                                            <?php else: ?>
+                                                                <span class="btn btn-xs btn-success disabled" title="Tercatat aktif di tbl_guru_berkas (<?= esc($st['namaFile'] ?? '') ?>)">
+                                                                    <i class="fas fa-check-circle"></i> Ready
+                                                                </span>
+                                                            <?php endif; ?>
                                                             <button type="button"
-                                                                    class="btn btn-xs btn-outline-success btn-preview-berkas"
-                                                                    data-title="<?= esc(($g['Nama'] ?? '') . ' - ' . $rb['NamaBerkas']) ?>"
-                                                                    data-url="<?= esc($st['fileUrl']) ?>"
-                                                                    title="Berkas Ready (klik untuk pratinjau)">
-                                                                <i class="fas fa-check-circle text-success"></i> Ready
+                                                                    class="btn btn-xs btn-outline-warning btn-open-upload-berkas"
+                                                                    data-mode="edit"
+                                                                    data-berkas-id="<?= (int) ($st['berkasId'] ?? 0) ?>"
+                                                                    data-file-url="<?= !empty($st['fileExists']) ? esc($st['fileUrl']) : '' ?>"
+                                                                    title="Edit / Ganti Berkas">
+                                                                <i class="fas fa-edit"></i>
                                                             </button>
-                                                        <?php else: ?>
-                                                            <span class="badge badge-success" title="Tercatat aktif di tbl_guru_berkas (<?= esc($st['namaFile'] ?? '') ?>)">
-                                                                <i class="fas fa-check-circle"></i> Ready
-                                                            </span>
-                                                        <?php endif; ?>
+                                                        </div>
                                                     <?php else: ?>
-                                                        <span class="badge badge-danger" title="Belum diupload / tidak aktif">
-                                                            <i class="fas fa-times-circle"></i> Belum
-                                                        </span>
+                                                        <button type="button"
+                                                                class="btn btn-xs btn-outline-danger btn-open-upload-berkas"
+                                                                data-mode="upload"
+                                                                data-berkas-id="0"
+                                                                data-file-url=""
+                                                                title="Upload <?= esc($rb['NamaBerkas']) ?> langsung di sini">
+                                                            <i class="fas fa-cloud-upload-alt"></i> Belum
+                                                        </button>
                                                     <?php endif; ?>
                                                 </td>
                                             <?php endforeach; ?>
                                             <?php if (!empty($requiredBerkas)): ?>
-                                                <td class="text-center align-middle">
+                                                <td class="text-center align-middle kelengkapan-summary-cell">
                                                     <?php if ($row['isComplete']): ?>
                                                         <span class="badge badge-success">Lengkap</span>
                                                     <?php else: ?>
@@ -948,6 +974,7 @@ $statusBadgeMap = [
 (function($) {
     const BASE_URL = '<?= rtrim(base_url(), '/') ?>/';
     const ACTIVE_LIST_ID = <?= (int) $activeListId ?>;
+    const CUSTOM_LAMPIRAN_CFG = <?= json_encode(array_column($customLampiranAll ?? [], null, 'nama'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 
     let filterStatusVal = '';
     let filterPeranVal  = '';
@@ -1298,11 +1325,14 @@ $statusBadgeMap = [
     });
 
     // Preview Berkas
+    let lastPreviewCell = null;
     $(document).on('click', '.btn-preview-berkas', function() {
+        lastPreviewCell = $(this).closest('.berkas-matrix-cell');
         const title = $(this).data('title');
         const url   = $(this).data('url');
         $('#previewBerkasTitle').text(title);
         $('#previewBerkasOpenTab').attr('href', url);
+        $('#btnEditFromPreview').show();
         const lower = String(url).toLowerCase();
         if (lower.endsWith('.pdf')) {
             $('#previewBerkasBody').html('<iframe src="' + url + '" style="width:100%;height:70vh;border:0;"></iframe>');
@@ -1310,6 +1340,407 @@ $statusBadgeMap = [
             $('#previewBerkasBody').html('<img src="' + url + '" class="img-fluid rounded shadow-sm" alt="Berkas">');
         }
         $('#modalPreviewBerkas').modal('show');
+    });
+
+    $('#btnEditFromPreview').on('click', function() {
+        const cell = lastPreviewCell;
+        $('#modalPreviewBerkas').modal('hide');
+        if (cell && cell.length) {
+            setTimeout(function() {
+                cell.find('.btn-open-upload-berkas').trigger('click');
+            }, 220);
+        }
+    });
+
+    // ==================== INLINE UPLOAD / EDIT / CROP BERKAS ====================
+    let inlineCropper     = null;
+    let ueTargetCell      = null;
+    let ueDefaultRatio    = NaN;
+    let ueCurrentRatio    = NaN;
+    let ueMaxW            = 1600;
+    let ueMaxH            = 1600;
+    let ueExistingFileUrl = '';
+    let ueEditBerkasId    = 0;
+    let ueIdGuru          = '';
+    let ueMapNama         = '';
+    let ueMapData         = '';
+    let ueLabelBerkas     = '';
+    let ueOrigRekVal      = '';
+
+    function resolveBerkasCropSpec(mapNama) {
+        if (mapNama === 'KTP') {
+            return { ratio: 85.6 / 53.98, maxW: 1200, maxH: 1200 };
+        }
+        if (mapNama === 'KK') {
+            return { ratio: 297 / 210, maxW: 1800, maxH: 1800 };
+        }
+        if (mapNama === 'Buku Rekening') {
+            return { ratio: 210 / 297, maxW: 1400, maxH: 1400 };
+        }
+        const cl = CUSTOM_LAMPIRAN_CFG[mapNama];
+        if (cl) {
+            const rMap = {
+                a4_portrait: 210 / 297,
+                a4_landscape: 297 / 210,
+                ktp: 85.6 / 53.98,
+                '4_3': 4 / 3,
+                '3_4': 3 / 4,
+                '1_1': 1
+            };
+            return {
+                ratio: rMap[cl.aspect_ratio] || NaN,
+                maxW: (cl.save_max_width && cl.save_max_width > 0) ? cl.save_max_width : 1600,
+                maxH: (cl.save_max_height && cl.save_max_height > 0) ? cl.save_max_height : 1600
+            };
+        }
+        return { ratio: NaN, maxW: 1600, maxH: 1600 };
+    }
+
+    function destroyInlineCropper() {
+        if (inlineCropper) {
+            inlineCropper.destroy();
+            inlineCropper = null;
+        }
+        $('#insentifCropImage').hide().attr('src', '');
+        $('#insentifCropPlaceholder').show();
+        $('#btnSaveInlineBerkas').prop('disabled', true);
+    }
+
+    function initInlineCropperWithSrc(imgSrc) {
+        if (inlineCropper) {
+            inlineCropper.destroy();
+            inlineCropper = null;
+        }
+        const imgEl = document.getElementById('insentifCropImage');
+        $('#insentifCropPlaceholder').hide();
+        $('#insentifCropImage').show();
+
+        imgEl.onload = function() {
+            inlineCropper = new Cropper(imgEl, {
+                aspectRatio: ueCurrentRatio,
+                viewMode: 1,
+                dragMode: 'move',
+                autoCropArea: 0.9,
+                responsive: true,
+                restore: false,
+                guides: true,
+                center: true
+            });
+            $('#btnSaveInlineBerkas').prop('disabled', false);
+        };
+        imgEl.onerror = function() {
+            destroyInlineCropper();
+            Swal.fire('Gagal Memuat Gambar', 'Gambar tidak ditemukan di server lokal. Silakan pilih file pengganti.', 'warning');
+        };
+        imgEl.src = imgSrc;
+    }
+
+    $(document).on('click', '.btn-open-upload-berkas', function() {
+        const btn = $(this);
+        ueTargetCell      = btn.closest('.berkas-matrix-cell');
+        const tr          = ueTargetCell.closest('tr');
+        ueIdGuru          = String(tr.attr('data-id-guru') || '');
+        const namaGuru    = String(tr.attr('data-nama-guru') || '');
+        ueLabelBerkas     = String(ueTargetCell.attr('data-label-berkas') || '');
+        ueMapNama         = String(ueTargetCell.attr('data-map-nama') || '');
+        ueMapData         = String(ueTargetCell.attr('data-map-data') || '');
+        const mode        = String(btn.data('mode') || 'upload');
+        ueEditBerkasId    = parseInt(btn.data('berkas-id') || '0', 10) || 0;
+        ueExistingFileUrl = String(btn.data('file-url') || '');
+
+        const spec = resolveBerkasCropSpec(ueMapNama);
+        ueDefaultRatio = spec.ratio;
+        ueCurrentRatio = spec.ratio;
+        ueMaxW         = spec.maxW;
+        ueMaxH         = spec.maxH;
+
+        destroyInlineCropper();
+        $('#ueFileInput').val('');
+        $('#ueFileLabel').text('Pilih file JPG / PNG / PDF atau tekan Ctrl+V...');
+        $('#ueGuruNama').text(namaGuru);
+        $('#ueGuruNik').text(ueIdGuru);
+        $('#ueBerkasLabel').text(ueLabelBerkas);
+        $('#uploadEditModalTitle').html(
+            (mode === 'edit' ? '<i class="fas fa-edit mr-1"></i> Edit / Ganti Berkas' : '<i class="fas fa-cloud-upload-alt mr-1"></i> Upload Berkas')
+        );
+
+        if (ueEditBerkasId > 0) {
+            $('#btnDeleteCurrentBerkas').show();
+        } else {
+            $('#btnDeleteCurrentBerkas').hide();
+        }
+
+        if (ueExistingFileUrl) {
+            $('#btnReloadCurrentImg').show();
+        } else {
+            $('#btnReloadCurrentImg').hide();
+        }
+
+        // Input nomor rekening cepat khusus Buku Rekening BPR / BRK
+        if (ueMapNama === 'Buku Rekening' && (ueMapData === 'BPR' || ueMapData === 'BRK')) {
+            ueOrigRekVal = ueMapData === 'BPR' ? String(tr.attr('data-rek-bpr') || '') : String(tr.attr('data-rek-brk') || '');
+            $('#inlineNoRekLabel').text('Rek. ' + ueMapData);
+            $('#inlineNoRekInput')
+                .val(ueOrigRekVal)
+                .attr('maxlength', ueMapData === 'BPR' ? 11 : 10)
+                .attr('placeholder', ueMapData === 'BPR' ? '11 digit' : '10 digit');
+            $('#wrapInlineNoRek').show();
+        } else {
+            ueOrigRekVal = '';
+            $('#wrapInlineNoRek').hide();
+        }
+
+        $('#modalUploadEditBerkas').modal('show');
+        if (mode === 'edit' && ueExistingFileUrl) {
+            const sep = ueExistingFileUrl.includes('?') ? '&' : '?';
+            initInlineCropperWithSrc(ueExistingFileUrl + sep + 't=' + Date.now());
+        }
+    });
+
+    $('#modalUploadEditBerkas').on('hidden.bs.modal', function() {
+        destroyInlineCropper();
+    });
+
+    function loadInlineFile(file) {
+        if (!file) return;
+        $('#ueFileLabel').text(file.name);
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+            const fd = new FormData();
+            fd.append('pdfFile', file);
+            Swal.fire({ title: 'Mengonversi PDF...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            $.ajax({
+                url: BASE_URL + 'backend/guru/convertPdfForCrop',
+                type: 'POST',
+                data: fd,
+                processData: false,
+                contentType: false
+            }).done(function(res) {
+                Swal.close();
+                if (res.success && res.imageData) {
+                    initInlineCropperWithSrc(res.imageData);
+                } else {
+                    Swal.fire('Gagal', res.message || 'Gagal mengonversi PDF.', 'error');
+                }
+            }).fail(function(xhr) {
+                Swal.close();
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal memproses PDF.', 'error');
+            });
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            initInlineCropperWithSrc(ev.target.result);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    $('#ueFileInput').on('change', function() {
+        if (this.files && this.files[0]) {
+            loadInlineFile(this.files[0]);
+        }
+    });
+
+    $(document).on('paste', function(e) {
+        if (!$('#modalUploadEditBerkas').hasClass('show')) return;
+        const items = (e.originalEvent.clipboardData || e.clipboardData)?.items || [];
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image/') === 0) {
+                const file = items[i].getAsFile();
+                if (file) {
+                    loadInlineFile(file);
+                    break;
+                }
+            }
+        }
+    });
+
+    $('#btnRatioDefault').on('click', function() {
+        ueCurrentRatio = ueDefaultRatio;
+        if (inlineCropper) inlineCropper.setAspectRatio(ueCurrentRatio);
+    });
+    $('#btnRatioSwap').on('click', function() {
+        if (!isNaN(ueCurrentRatio) && ueCurrentRatio > 0) {
+            ueCurrentRatio = 1 / ueCurrentRatio;
+            if (inlineCropper) inlineCropper.setAspectRatio(ueCurrentRatio);
+        }
+    });
+    $('#btnRatioFree').on('click', function() {
+        ueCurrentRatio = NaN;
+        if (inlineCropper) inlineCropper.setAspectRatio(NaN);
+    });
+    $('#btnCropRotLeft').on('click', function() { if (inlineCropper) inlineCropper.rotate(-90); });
+    $('#btnCropRotRight').on('click', function() { if (inlineCropper) inlineCropper.rotate(90); });
+    $('#btnCropReset').on('click', function() { if (inlineCropper) inlineCropper.reset(); });
+    $('#btnReloadCurrentImg').on('click', function() {
+        if (ueExistingFileUrl) {
+            const sep = ueExistingFileUrl.includes('?') ? '&' : '?';
+            initInlineCropperWithSrc(ueExistingFileUrl + sep + 't=' + Date.now());
+        }
+    });
+
+    function updateMatrixCellAfterChange(cellTd, opts) {
+        if (!cellTd || !cellTd.length) return;
+        const tr        = cellTd.closest('tr');
+        const namaGuru  = String(tr.attr('data-nama-guru') || '');
+        const labelBrk  = String(cellTd.attr('data-label-berkas') || '');
+
+        if (opts.ready) {
+            const freshUrl = opts.fileUrl || '';
+            const brkId    = opts.berkasId || 0;
+            const escTitle = $('<div>').text(namaGuru + ' - ' + labelBrk).html();
+            const escUrl   = $('<div>').text(freshUrl).html();
+            const previewBtn = freshUrl
+                ? '<button type="button" class="btn btn-xs btn-outline-success btn-preview-berkas" data-title="' + escTitle + '" data-url="' + escUrl + '" data-berkas-id="' + brkId + '" title="Lihat Berkas"><i class="fas fa-check-circle"></i> Ready</button>'
+                : '<span class="btn btn-xs btn-success disabled"><i class="fas fa-check-circle"></i> Ready</span>';
+            const editBtn = '<button type="button" class="btn btn-xs btn-outline-warning btn-open-upload-berkas" data-mode="edit" data-berkas-id="' + brkId + '" data-file-url="' + escUrl + '" title="Edit / Ganti Berkas"><i class="fas fa-edit"></i></button>';
+            cellTd.html('<div class="btn-group btn-group-xs" role="group">' + previewBtn + editBtn + '</div>');
+        } else {
+            const escLabel = $('<div>').text(labelBrk).html();
+            cellTd.html('<button type="button" class="btn btn-xs btn-outline-danger btn-open-upload-berkas" data-mode="upload" data-berkas-id="0" data-file-url="" title="Upload ' + escLabel + '"><i class="fas fa-cloud-upload-alt"></i> Belum</button>');
+        }
+
+        // Hitung ulang kelengkapan baris & missingLabels
+        const cells = tr.find('td.berkas-matrix-cell');
+        const total = cells.length;
+        let readyCnt = 0;
+        const missingArr = [];
+        cells.each(function() {
+            const c = $(this);
+            const isReadyCell = c.find('.btn-preview-berkas, .btn-success.disabled').length > 0;
+            if (isReadyCell) {
+                readyCnt++;
+            } else {
+                missingArr.push(String(c.attr('data-label-berkas') || ''));
+            }
+        });
+
+        const isComp = total === 0 || readyCnt === total;
+        tr.attr('data-lengkap', isComp ? '1' : '0');
+        tr.find('.btn-print-all')
+            .attr('data-missing-lampiran', JSON.stringify(missingArr))
+            .data('missing-lampiran', missingArr);
+
+        const sumCell = tr.find('td.kelengkapan-summary-cell');
+        if (sumCell.length) {
+            sumCell.html(isComp
+                ? '<span class="badge badge-success">Lengkap</span>'
+                : '<span class="badge badge-warning">' + readyCnt + '/' + total + '</span>'
+            );
+        }
+
+        if (pesertaDT) {
+            pesertaDT.draw(false);
+        }
+    }
+
+    $('#btnSaveInlineBerkas').on('click', function() {
+        if (!inlineCropper) return;
+        const canvas = inlineCropper.getCroppedCanvas({
+            maxWidth: ueMaxW,
+            maxHeight: ueMaxH,
+            fillColor: '#ffffff',
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high'
+        });
+        if (!canvas) {
+            Swal.fire('Error', 'Gagal memproses hasil crop.', 'error');
+            return;
+        }
+
+        const base64Data = canvas.toDataURL('image/jpeg', 0.88);
+        const newRekVal  = $('#wrapInlineNoRek').is(':visible') ? $('#inlineNoRekInput').val().trim() : '';
+        const needRekSave = $('#wrapInlineNoRek').is(':visible') && newRekVal !== ueOrigRekVal;
+
+        const btn = $(this).prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Menyimpan...');
+        const payload = {
+            IdGuru: ueIdGuru,
+            NamaBerkas: ueMapNama,
+            DataBerkas: ueMapData,
+            berkas_cropped: base64Data
+        };
+        if (ueEditBerkasId > 0) {
+            payload.editBerkasId = ueEditBerkasId;
+        }
+
+        $.post(BASE_URL + 'backend/guru/uploadBerkas', payload).done(function(res) {
+            if (!res.success) {
+                Swal.fire('Gagal', res.message || 'Gagal mengupload berkas.', 'error');
+                return;
+            }
+
+            const finalizeSuccess = function() {
+                const sep = String(res.berkas_url || '').includes('?') ? '&' : '?';
+                updateMatrixCellAfterChange(ueTargetCell, {
+                    ready: true,
+                    fileUrl: res.berkas_url + sep + 't=' + Date.now(),
+                    berkasId: res.berkas_id || ueEditBerkasId
+                });
+                $('#modalUploadEditBerkas').modal('hide');
+                if (typeof toastr !== 'undefined') {
+                    toastr.success(res.message || 'Berkas berhasil disimpan.');
+                }
+            };
+
+            if (needRekSave) {
+                $.post(BASE_URL + 'backend/guru/updateNoRekening', {
+                    IdGuru: ueIdGuru,
+                    BankType: ueMapData,
+                    NoRek: newRekVal
+                }).done(function(rekRes) {
+                    if (rekRes.success) {
+                        const tr = ueTargetCell.closest('tr');
+                        if (ueMapData === 'BPR') {
+                            tr.attr('data-rek-bpr', newRekVal);
+                            tr.find('.row-rek-bpr').text(newRekVal || '-')
+                                .toggleClass('text-primary', !!newRekVal).toggleClass('text-danger', !newRekVal);
+                            tr.find('.btn-edit-rekening').attr('data-bpr', newRekVal);
+                        } else {
+                            tr.attr('data-rek-brk', newRekVal);
+                            tr.find('.row-rek-brk').text(newRekVal || '-')
+                                .toggleClass('text-primary', !!newRekVal).toggleClass('text-danger', !newRekVal);
+                            tr.find('.btn-edit-rekening').attr('data-brk', newRekVal);
+                        }
+                    } else if (typeof toastr !== 'undefined') {
+                        toastr.warning(rekRes.message || 'Berkas tersimpan, namun nomor rekening belum valid.');
+                    }
+                    finalizeSuccess();
+                }).fail(finalizeSuccess);
+            } else {
+                finalizeSuccess();
+            }
+        }).fail(function(xhr) {
+            Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menghubungi server.', 'error');
+        }).always(function() {
+            btn.prop('disabled', false).html('<i class="fas fa-save"></i> Simpan &amp; Upload Berkas');
+        });
+    });
+
+    $('#btnDeleteCurrentBerkas').on('click', function() {
+        if (!ueEditBerkasId) return;
+        Swal.fire({
+            icon: 'warning',
+            title: 'Hapus Berkas ' + ueLabelBerkas + '?',
+            text: 'File berkas akan dihapus permanen dan status kembali menjadi Belum.',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(BASE_URL + 'backend/guru/deleteBerkas/' + ueEditBerkasId, {}).done(function(res) {
+                if (res.success) {
+                    updateMatrixCellAfterChange(ueTargetCell, { ready: false });
+                    $('#modalUploadEditBerkas').modal('hide');
+                    if (typeof toastr !== 'undefined') {
+                        toastr.info(res.message || 'Berkas dihapus.');
+                    }
+                } else {
+                    Swal.fire('Gagal', res.message || 'Gagal menghapus berkas.', 'error');
+                }
+            }).fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menghapus berkas.', 'error');
+            });
+        });
     });
 
     // Print PDF Single Actions (ASN, Insentif, Rekomendasi, Lampiran, Semua)

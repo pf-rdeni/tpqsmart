@@ -163,7 +163,10 @@ class InsentifPesertaModel extends Model
                 $berkasStatuses[$bmId] = [
                     'IdBerkasMaster' => $bmId,
                     'NamaBerkas'     => $rb['NamaBerkas'],
+                    'mapNamaBerkas'  => (string) $rb['MapNamaBerkas'],
+                    'mapDataBerkas'  => (string) ($rb['MapDataBerkas'] ?? ''),
                     'ready'          => $isReady,
+                    'berkasId'       => isset($match['id']) ? (int) $match['id'] : null,
                     'fileExists'     => $isReady && is_file(FCPATH . 'uploads/berkas/' . $match['NamaFile']),
                     'namaFile'       => $match['NamaFile'] ?? null,
                     'fileUrl'        => $isReady ? base_url('uploads/berkas/' . $match['NamaFile']) : null,

@@ -1922,7 +1922,14 @@ class Guru extends BaseController
             $customAllowed = array_map(static function ($item) {
                 return $item['nama'];
             }, $this->getCustomLampiranSettings(empty($editBerkasId)));
-            $allowedBerkasTypes = array_merge(['KTP', 'KK', 'Buku Rekening'], $customAllowed);
+            $bmMasterAllowed = array_map(static function ($item) {
+                return trim((string) ($item['MapNamaBerkas'] ?? ''));
+            }, (new \App\Models\InsentifBerkasMasterModel())->findAll());
+            $allowedBerkasTypes = array_values(array_unique(array_filter(array_merge(
+                ['KTP', 'KK', 'Buku Rekening'],
+                $customAllowed,
+                $bmMasterAllowed
+            ))));
 
             if (empty($namaBerkas) || !in_array($namaBerkas, $allowedBerkasTypes, true)) {
                 return $this->response->setJSON([
@@ -1940,8 +1947,7 @@ class Guru extends BaseController
                     ]);
                 }
             } else {
-                // Untuk KTP dan KK, DataBerkas harus null
-                $dataBerkas = null;
+                $dataBerkas = trim((string) $dataBerkas) !== '' ? trim((string) $dataBerkas) : null;
             }
 
             // Cek apakah guru ada

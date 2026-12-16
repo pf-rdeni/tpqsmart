@@ -439,10 +439,88 @@
             </div>
             <div class="modal-body text-center" id="previewBerkasBody"></div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-warning btn-sm" id="btnEditFromPreview" style="display:none;">
+                    <i class="fas fa-edit"></i> Edit / Ganti Berkas
+                </button>
                 <a href="#" target="_blank" id="previewBerkasOpenTab" class="btn btn-primary btn-sm">
                     <i class="fas fa-external-link-alt"></i> Buka di Tab Baru
                 </a>
                 <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL UPLOAD / EDIT / CROP BERKAS INLINE ==================== -->
+<div class="modal fade" id="modalUploadEditBerkas" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white py-2">
+                <h5 class="modal-title" id="uploadEditModalTitle">
+                    <i class="fas fa-cloud-upload-alt mr-1"></i> Upload / Edit Berkas
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center border rounded p-2 mb-2 bg-light" style="gap: 8px;">
+                    <div>
+                        <strong id="ueGuruNama">-</strong>
+                        <span class="text-muted small ml-1">(<span id="ueGuruNik">-</span>)</span>
+                        <span class="badge badge-info ml-2" id="ueBerkasLabel">-</span>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                        <div id="wrapInlineNoRek" class="input-group input-group-sm" style="display:none; width: 280px;">
+                            <div class="input-group-prepend">
+                                <span class="input-group-text font-weight-bold" id="inlineNoRekLabel">No. Rek</span>
+                            </div>
+                            <input type="text" id="inlineNoRekInput" class="form-control" placeholder="Opsional: isi no rekening">
+                        </div>
+                        <button type="button" class="btn btn-xs btn-outline-danger" id="btnDeleteCurrentBerkas" style="display:none;">
+                            <i class="fas fa-trash"></i> Hapus Berkas
+                        </button>
+                    </div>
+                </div>
+
+                <div class="row align-items-center mb-2" style="row-gap: 6px;">
+                    <div class="col-md-5">
+                        <div class="custom-file custom-file-sm">
+                            <input type="file" class="custom-file-input" id="ueFileInput" accept="image/jpeg,image/png,image/webp,application/pdf">
+                            <label class="custom-file-label small" for="ueFileInput" id="ueFileLabel">Pilih file JPG / PNG / PDF atau tekan Ctrl+V...</label>
+                        </div>
+                    </div>
+                    <div class="col-md-7 text-md-right">
+                        <div class="btn-group btn-group-sm mr-1 mb-1">
+                            <button type="button" class="btn btn-outline-secondary" id="btnRatioDefault" title="Rasio sesuai standar jenis berkas">Rasio Standar</button>
+                            <button type="button" class="btn btn-outline-secondary" id="btnRatioSwap" title="Tukar Portrait / Landscape"><i class="fas fa-exchange-alt"></i> Putar Rasio</button>
+                            <button type="button" class="btn btn-outline-secondary" id="btnRatioFree">Bebas</button>
+                        </div>
+                        <div class="btn-group btn-group-sm mb-1">
+                            <button type="button" class="btn btn-outline-primary" id="btnCropRotLeft" title="Putar Kiri 90°"><i class="fas fa-undo"></i></button>
+                            <button type="button" class="btn btn-outline-primary" id="btnCropRotRight" title="Putar Kanan 90°"><i class="fas fa-redo"></i></button>
+                            <button type="button" class="btn btn-outline-secondary" id="btnCropReset" title="Reset Area Crop"><i class="fas fa-sync-alt"></i></button>
+                            <button type="button" class="btn btn-outline-info" id="btnReloadCurrentImg" style="display:none;" title="Muat Ulang Gambar Tersimpan"><i class="fas fa-image"></i> Gambar Lama</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border rounded d-flex align-items-center justify-content-center position-relative"
+                     style="height: 55vh; min-height: 300px; background: #1e1e1e; overflow: hidden;">
+                    <img id="insentifCropImage" src="" alt="Crop Preview" style="max-width: 100%; max-height: 100%; display: none;">
+                    <div id="insentifCropPlaceholder" class="text-center text-light p-4">
+                        <i class="fas fa-cloud-upload-alt fa-3x mb-2 text-secondary"></i>
+                        <p class="mb-1">Pilih file <strong>JPG / PNG / PDF</strong> di atas atau tempel gambar (<strong>Ctrl+V</strong>).</p>
+                        <small class="text-muted">Gambar akan di-crop sesuai rasio dokumen dan langsung memperbarui tabel tanpa pindah halaman.</small>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <small class="text-muted">Format simpan: JPEG terkompresi rapi di <code>tbl_guru_berkas</code>.</small>
+                <div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSaveInlineBerkas" disabled>
+                        <i class="fas fa-save"></i> Simpan &amp; Upload Berkas
+                    </button>
+                </div>
             </div>
         </div>
     </div>

@@ -1480,6 +1480,9 @@ class InsentifPeserta extends BaseController
                 'kode'             => (string) ($row['kode'] ?? url_title((string) $row['nama'], '_', true)),
                 'nama'             => trim((string) $row['nama']),
                 'deskripsi'        => trim((string) ($row['deskripsi'] ?? '')),
+                'aspect_ratio'     => (string) ($row['aspect_ratio'] ?? 'free'),
+                'save_max_width'   => max(0, min(4000, (int) ($row['save_max_width'] ?? 1600))),
+                'save_max_height'  => max(0, min(4000, (int) ($row['save_max_height'] ?? 1600))),
                 'include_in_print' => isset($row['include_in_print']) ? (bool) $row['include_in_print'] : false,
                 'aktif'            => $aktif,
             ];
