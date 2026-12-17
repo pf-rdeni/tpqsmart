@@ -3444,16 +3444,18 @@ $statusBadgeMap = [
                   + '</div>'
                 : '<span class="text-muted small">-</span>';
 
+            const statusSortVal = r.statusPegNama ? ('1_' + r.statusPegNama) : '2_Belum Diatur';
+
             tbodyHtml += '<tr>'
                 + '<td class="text-center align-middle"><input type="checkbox" class="cov-row-check" value="' + escCov(r.IdGuru) + '" data-is-pns="' + (r.isPnsPerhatian ? '1' : '0') + '"></td>'
                 + '<td class="text-center align-middle">' + (idx + 1) + '</td>'
-                + '<td class="align-middle">'
+                + '<td class="align-middle" data-order="' + escCov(r.Nama) + '">'
                 +   '<div class="small text-muted">' + escCov(r.IdGuru) + (r.StatusGuru !== '1' ? ' <span class="badge badge-secondary">Non-Aktif</span>' : '') + '</div>'
                 +   '<strong>' + escCov(r.Nama) + '</strong>'
                 +   '<div class="small text-secondary"><i class="fas fa-mosque mr-1"></i>' + escCov(r.NamaTpq) + ' <span class="text-muted">(' + escCov(r.KelurahanTpq) + ')</span></div>'
                 +   (r.JenisLama ? '<div class="small text-muted">Catatan lama: <span class="badge badge-light border">' + escCov(r.JenisLama) + '</span></div>' : '')
                 + '</td>'
-                + '<td class="text-center align-middle">' + statusPegHtml + '</td>'
+                + '<td class="text-center align-middle" data-order="' + escCov(statusSortVal) + '" data-search="' + escCov(r.statusPegNama || 'Belum Diatur') + '">' + statusPegHtml + '</td>'
                 + '<td class="align-middle">' + posHtml + '</td>'
                 + '<td class="align-middle" style="min-width:280px;"><div class="d-flex flex-wrap align-items-center" style="gap:3px;">' + infoHtml + '</div></td>'
                 + '<td class="text-center align-middle">' + aksiHtml + '</td>'
