@@ -818,6 +818,12 @@
                                         <p>Peserta Insentif</p>
                                     </a>
                                 </li>
+                                <li class="nav-item">
+                                    <a href=<?php echo base_url('backend/insentif/pembagian') ?> class="nav-link">
+                                        <i class="fas fa-calculator nav-icon text-success"></i>
+                                        <p>Pembagian &amp; Kuota</p>
+                                    </a>
+                                </li>
                             <?php endif; ?>
                             <li class="nav-item">
                                 <a href=<?php echo base_url('backend/guru/showBerkasLampiran') ?> class="nav-link">

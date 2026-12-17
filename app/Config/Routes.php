@@ -834,6 +834,13 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
 
     // Daftar Peserta Insentif Dinamis (Admin Only)
     $routes->get('insentif', 'InsentifPeserta::index');
+    $routes->get('insentif/pembagian', 'InsentifPembagian::index');
+    $routes->post('insentif/pembagian/save-kuota', 'InsentifPembagian::saveKuota');
+    $routes->post('insentif/pembagian/copy-kuota', 'InsentifPembagian::copyKuotaTahun');
+    $routes->post('insentif/pembagian/save-periode', 'InsentifPembagian::savePeriode');
+    $routes->post('insentif/pembagian/toggle-settlement', 'InsentifPembagian::toggleSettlement');
+    $routes->post('insentif/pembagian/delete-periode', 'InsentifPembagian::deletePeriode');
+    $routes->get('insentif/pembagian/export-excel', 'InsentifPembagian::exportExcel');
     $routes->post('insentif/save-list', 'InsentifPeserta::saveList');
     $routes->post('insentif/duplicate-list/(:num)', 'InsentifPeserta::duplicateList/$1');
     $routes->post('insentif/delete-list/(:num)', 'InsentifPeserta::deleteList/$1');
