@@ -808,6 +808,13 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('guru/save-lampiran-print-config', 'Guru::saveLampiranPrintConfig');
     $routes->get('guru/check-delete-safety/(:segment)', 'Guru::checkDeleteSafety/$1');
     $routes->post('guru/nonaktifkan/(:segment)', 'Guru::nonaktifkan/$1');
+    $routes->get('guru/validasiDataGuru', 'Guru::validasiDataGuru');
+    $routes->get('guru/perbandinganDataGuru/(:segment)', 'Guru::perbandinganDataGuru/$1');
+    $routes->post('guru/saveValidasiGuru', 'Guru::saveValidasiGuru');
+    $routes->get('wilayah/provinces', 'Wilayah::provinces');
+    $routes->get('wilayah/regencies/(:segment)', 'Wilayah::regencies/$1');
+    $routes->get('wilayah/districts/(:segment)', 'Wilayah::districts/$1');
+    $routes->get('wilayah/villages/(:segment)', 'Wilayah::villages/$1');
 
     // Daftar Peserta Insentif Dinamis (Admin Only)
     $routes->get('insentif', 'InsentifPeserta::index');

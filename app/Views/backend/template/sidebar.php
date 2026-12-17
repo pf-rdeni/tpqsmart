@@ -341,7 +341,7 @@
                 <!-- End Menu Sertifikasi -->
                 
                 <!-- Start Mneu Munaqosah -->
-                <?php if (!$isSekretaris && (in_groups('Admin') || in_groups('Juri') || in_groups('Panitia') || $hasOperatorRole) && ($isMunaqosahPage || $hasOperatorRole)): ?>
+                <?php if ((in_groups('Admin') || in_groups('Juri') || in_groups('Panitia') || $hasOperatorRole || $isSekretaris) && ($isMunaqosahPage || $hasOperatorRole || $isSekretaris)): ?>
                     <!-- Munaqosah -->
                     <li class="nav-item no-hover">
                         <a href="#" class="nav-link">
@@ -542,7 +542,7 @@
                                 <?php endif; ?>
                             <?php endif; ?>
 
-                            <?php if (in_groups('Panitia') && !in_groups('Juri')): ?>
+                            <?php if ((in_groups('Panitia') || $isSekretaris) && !in_groups('Juri')): ?>
                                 <li class="nav-item">
                                     <a href=<?php echo base_url('backend/munaqosah/dashboard-munaqosah') ?> class="nav-link">
                                         <i class="fas fa-tachometer-alt nav-icon text-warning"></i>
@@ -592,7 +592,7 @@
                                     </a>
                                 </li>
                             <?php endif; ?>
-                            <?php if ((in_groups('Panitia') || in_groups('Admin') || $isActiveOperator) && !in_groups('Juri')): ?>
+                            <?php if ((in_groups('Panitia') || in_groups('Admin') || $isActiveOperator || $isSekretaris) && !in_groups('Juri')): ?>
                                 <li class="nav-item">
                                     <a href=<?php echo base_url('backend/munaqosah/registrasi-peserta') ?> class="nav-link">
                                         <i class="fas fa-id-card nav-icon text-warning"></i>
@@ -735,7 +735,7 @@
 
 
                 <!-- Start Menu Kelembagaan, Data Guru, Data Santri, Raport, Extra -->
-                <?php if ((in_groups('Admin') && !$isMyAuthPage && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage) || $isActiveOperator || $isActiveKepalaTpq || $isSekretarisLembaga): ?>
+                <?php if ((in_groups('Admin') && !$isMyAuthPage && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage) || $isActiveOperator || $isActiveKepalaTpq || $isSekretaris): ?>
                     <?php if (!$isSekretaris): ?>
                     <!--  Kelembagaan -->
                     <li class="nav-item">
@@ -825,6 +825,14 @@
                                     <p>Berkas Lampiran</p>
                                 </a>
                             </li>
+                            <?php if (in_groups(['Admin', 'Kepala Sekolah']) || $isActiveOperator || $isActiveKepalaTpq || $isSekretaris): ?>
+                                <li class="nav-item">
+                                    <a href=<?php echo base_url('backend/guru/validasiDataGuru') ?> class="nav-link">
+                                        <i class="fas fa-user-check nav-icon text-warning"></i>
+                                        <p>Validasi Data Guru</p>
+                                    </a>
+                                </li>
+                            <?php endif; ?>
                             <li class="nav-item">
                                 <a href=<?php echo base_url('backend/kegiatan-absensi') ?> class="nav-link">
                                     <i class="fas fa-calendar-check nav-icon text-warning"></i>

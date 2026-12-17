@@ -1,0 +1,421 @@
+<?= $this->extend('backend/template/template'); ?>
+<?= $this->section('content'); ?>
+
+<div class="col-12">
+    <div class="card card-outline card-primary">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
+            <div>
+                <h3 class="card-title mb-0">
+                    <i class="fas fa-columns text-primary mr-1"></i> Perbandingan &amp; Validasi Data Guru vs KTP / KK
+                </h3>
+                <div class="small text-muted mt-1">
+                    <strong><?= esc(formatNamaGuru($guru['Nama'] ?? '')) ?></strong>
+                    &bull; NIK: <code><?= esc($guru['IdGuru']) ?></code>
+                    &bull; TPQ: <?= esc($namaTpq) ?>
+                </div>
+            </div>
+            <div>
+                <a href="<?= base_url('backend/guru/validasiDataGuru') ?>" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-arrow-left mr-1"></i> Kembali ke Daftar
+                </a>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="row">
+                <!-- PANEL KIRI: VIEWER LAMPIRAN FLEKSIBEL (KTP, KK, BUKU REKENING, SK, DLL.) -->
+                <div class="col-lg-6 mb-3 mb-lg-0">
+                    <div class="card border shadow-none h-100">
+                        <div class="card-header bg-light py-2 px-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 6px;">
+                                <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                                    <span class="small font-weight-bold text-dark text-nowrap">
+                                        <i class="fas fa-file-image text-primary mr-1"></i> Pilih Lampiran:
+                                    </span>
+                                    <select id="selectLampiranPembanding" class="form-control form-control-sm" style="width: auto; min-width: 210px;">
+                                        <?php foreach (($lampiranList ?? []) as $lIdx => $lItem): ?>
+                                            <option value="<?= $lIdx ?>" <?= $lIdx === 0 ? 'selected' : '' ?>>
+                                                <?= esc($lItem['label']) ?> — <?= $lItem['ready'] ? 'Tersedia' : 'Belum Upload' ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="btn-group btn-group-xs" id="docViewerControls">
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" id="btnDocZoomOut" title="Perkecil"><i class="fas fa-search-minus"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" id="btnDocZoomReset" title="Reset Zoom &amp; Rotasi">100%</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" id="btnDocZoomIn" title="Perbesar"><i class="fas fa-search-plus"></i></button>
+                                    <button type="button" class="btn btn-outline-primary btn-xs" id="btnDocRotate" title="Putar 90°"><i class="fas fa-redo"></i></button>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-wrap" style="gap: 4px;" id="lampiranQuickPills">
+                                <?php foreach (($lampiranList ?? []) as $lIdx => $lItem): ?>
+                                    <button type="button"
+                                            class="btn btn-xs <?= $lIdx === 0 ? 'btn-primary' : ($lItem['ready'] ? 'btn-outline-success' : 'btn-outline-secondary') ?> btn-quick-lampiran"
+                                            data-idx="<?= $lIdx ?>">
+                                        <i class="fas <?= $lItem['ready'] ? 'fa-check-circle' : 'fa-times-circle' ?> mr-1"></i>
+                                        <?= esc($lItem['label']) ?>
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+
+                        <div class="card-body p-2 bg-dark" style="min-height: 520px; max-height: 75vh; overflow: auto;">
+                            <div id="dynamicLampiranViewer" class="text-center h-100"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANEL KANAN: DATA GURU (EDITABLE) & FORM VALIDASI -->
+                <div class="col-lg-6">
+                    <form id="formValidasiGuru" class="card border shadow-none h-100">
+                        <div class="card-header bg-light py-2 px-3">
+                            <span class="font-weight-bold small text-dark">
+                                <i class="fas fa-edit text-primary mr-1"></i> Data Identitas Guru di Sistem (Bisa Langsung Diperbaiki)
+                            </span>
+                        </div>
+                        <div class="card-body py-2 px-3">
+                            <input type="hidden" name="IdGuru" value="<?= esc($guru['IdGuru']) ?>">
+
+                            <div class="row">
+                                <div class="col-md-12 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">NIK (IdGuru — Read Only)</label>
+                                    <input type="text" class="form-control form-control-sm bg-light" value="<?= esc($guru['IdGuru']) ?>" readonly>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-3 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Gelar Depan</label>
+                                    <input type="text" name="GelarDepan" id="valGelarDepan" class="form-control form-control-sm"
+                                           value="<?= esc($gelarDepan ?? '') ?>" placeholder="dr., Dr., Prof., H., Hj.">
+                                    <div id="valGelarDepanError" class="invalid-feedback"></div>
+                                </div>
+                                <div class="col-md-5 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Nama Lengkap <span class="text-danger">*</span></label>
+                                    <input type="text" name="Nama" id="valNama" class="form-control form-control-sm"
+                                           value="<?= esc($namaTanpaGelar ?? ($guru['Nama'] ?? '')) ?>" required>
+                                </div>
+                                <div class="col-md-4 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Gelar Belakang</label>
+                                    <input type="text" name="GelarBelakang" id="valGelarBelakang" class="form-control form-control-sm"
+                                           value="<?= esc($gelarBelakang ?? '') ?>" placeholder="S.Pd, S.Kom, M.Pd">
+                                    <div id="valGelarBelakangError" class="invalid-feedback"></div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-5 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Tempat Lahir</label>
+                                    <input type="text" name="TempatLahir" class="form-control form-control-sm" value="<?= esc($guru['TempatLahir'] ?? '') ?>">
+                                </div>
+                                <div class="col-md-4 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Tanggal Lahir</label>
+                                    <input type="date" name="TanggalLahir" class="form-control form-control-sm" value="<?= esc($guru['TanggalLahir'] ?? '') ?>">
+                                </div>
+                                <div class="col-md-3 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Jenis Kelamin</label>
+                                    <?php $jk = strtolower(trim((string) ($guru['JenisKelamin'] ?? ''))); ?>
+                                    <select name="JenisKelamin" class="form-control form-control-sm">
+                                        <option value="">-- Pilih --</option>
+                                        <option value="Laki-laki" <?= strpos($jk, 'l') === 0 ? 'selected' : '' ?>>Laki-laki</option>
+                                        <option value="Perempuan" <?= strpos($jk, 'p') === 0 ? 'selected' : '' ?>>Perempuan</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-4 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Agama</label>
+                                    <input type="text" name="Agama" class="form-control form-control-sm" value="<?= esc($guru['Agama'] ?? 'Islam') ?>">
+                                </div>
+                                <div class="col-md-8 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Pendidikan Terakhir</label>
+                                    <input type="text" name="PendidikanTerakhir" class="form-control form-control-sm" value="<?= esc($guru['PendidikanTerakhir'] ?? '') ?>">
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-8 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Alamat (Jalan / Kampung / Dusun)</label>
+                                    <input type="text" name="Alamat" class="form-control form-control-sm" value="<?= esc($guru['Alamat'] ?? '') ?>">
+                                </div>
+                                <div class="col-md-2 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">RT</label>
+                                    <input type="number" name="Rt" class="form-control form-control-sm" value="<?= esc($guru['Rt'] ?? '') ?>">
+                                </div>
+                                <div class="col-md-2 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">RW</label>
+                                    <input type="number" name="Rw" class="form-control form-control-sm" value="<?= esc($guru['Rw'] ?? '') ?>">
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Provinsi</label>
+                                    <select name="Provinsi" id="valProvinsi" class="form-control form-control-sm"></select>
+                                </div>
+                                <div class="col-md-6 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Kabupaten / Kota</label>
+                                    <select name="Kabupaten" id="valKabupaten" class="form-control form-control-sm"></select>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Kecamatan</label>
+                                    <select name="Kecamatan" id="valKecamatan" class="form-control form-control-sm"></select>
+                                </div>
+                                <div class="col-md-6 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Kelurahan / Desa</label>
+                                    <select name="KelurahanDesa" id="valKelurahanDesa" class="form-control form-control-sm"></select>
+                                </div>
+                            </div>
+
+                            <hr class="my-2">
+
+                            <div class="row">
+                                <div class="col-md-6 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Hasil Validasi <span class="text-danger">*</span></label>
+                                    <select name="StatusValidasi" class="form-control form-control-sm font-weight-bold">
+                                        <option value="Valid" <?= ($validasi['status'] ?? '') === 'Valid' ? 'selected' : '' ?>>Valid / Sesuai KTP &amp; KK</option>
+                                        <option value="Perlu Perbaikan" <?= ($validasi['status'] ?? '') === 'Perlu Perbaikan' ? 'selected' : '' ?>>Perlu Perbaikan</option>
+                                        <option value="Belum" <?= ($validasi['status'] ?? 'Belum') === 'Belum' ? 'selected' : '' ?>>Belum Divalidasi</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Sumber Perbandingan</label>
+                                    <?php
+                                    $curSumber = (string) ($validasi['sumber_cek'] ?? 'KTP & KK');
+                                    $sumberOpts = ['KTP & KK', 'KTP Saja', 'KK Saja', 'Semua Lampiran'];
+                                    foreach (($lampiranList ?? []) as $lItem) {
+                                        if (!empty($lItem['ready']) && !in_array($lItem['label'], $sumberOpts, true)) {
+                                            $sumberOpts[] = $lItem['label'];
+                                        }
+                                    }
+                                    if ($curSumber !== '' && !in_array($curSumber, $sumberOpts, true)) {
+                                        $sumberOpts[] = $curSumber;
+                                    }
+                                    ?>
+                                    <select name="SumberCek" class="form-control form-control-sm">
+                                        <?php foreach ($sumberOpts as $sOpt): ?>
+                                            <option value="<?= esc($sOpt) ?>" <?= $curSumber === $sOpt ? 'selected' : '' ?>><?= esc($sOpt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-2">
+                                <label class="small font-weight-bold mb-1">Catatan Validasi (Opsional)</label>
+                                <textarea name="CatatanValidasi" class="form-control form-control-sm" rows="2" placeholder="Misal: NIK berbeda dengan KK, atau seluruh data sudah sesuai..."><?= esc($validasi['catatan'] ?? '') ?></textarea>
+                                <?php if (!empty($validasi['validated_by'])): ?>
+                                    <small class="text-muted d-block mt-1">
+                                        Terakhir dicek oleh <strong><?= esc($validasi['validated_by']) ?></strong> pada <?= esc($validasi['validated_at']) ?>
+                                    </small>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                            <a href="<?= base_url('backend/guru/validasiDataGuru') ?>" class="btn btn-sm btn-outline-secondary">Batal</a>
+                            <button type="submit" class="btn btn-sm btn-success font-weight-bold" id="btnSaveValidasiGuru">
+                                <i class="fas fa-save mr-1"></i> Simpan Data &amp; Status Validasi
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?= $this->endSection(); ?>
+<?= $this->section('scripts'); ?>
+<?= $this->include('backend/guru/wilayahCascadingJs'); ?>
+<script>
+(function($) {
+    initWilayahCascading({
+        baseUrl: '<?= rtrim(base_url(), '/') ?>',
+        provSel: '#valProvinsi',
+        kabSel:  '#valKabupaten',
+        kecSel:  '#valKecamatan',
+        kelSel:  '#valKelurahanDesa',
+        initProv: <?= json_encode((string) ($guru['Provinsi'] ?? '')) ?>,
+        initKab:  <?= json_encode((string) ($guru['Kabupaten'] ?? '')) ?>,
+        initKec:  <?= json_encode((string) ($guru['Kecamatan'] ?? '')) ?>,
+        initKel:  <?= json_encode((string) ($guru['KelurahanDesa'] ?? '')) ?>
+    });
+    const LAMPIRAN_LIST = <?= json_encode($lampiranList ?? [], JSON_UNESCAPED_UNICODE) ?>;
+    const UPLOAD_PAGE_URL = '<?= base_url('backend/guru/showBerkasLampiran') ?>';
+    let zoomLevel = 1;
+    let rotateDeg = 0;
+
+    function escDocHtml(str) {
+        return $('<div>').text(String(str ?? '')).html();
+    }
+
+    function applyDocTransform() {
+        $('.doc-zoom-img').css('transform', 'scale(' + zoomLevel + ') rotate(' + rotateDeg + 'deg)');
+        $('#btnDocZoomReset').text(Math.round(zoomLevel * 100) + '%');
+    }
+
+    function renderSelectedLampiran(idx) {
+        const item = LAMPIRAN_LIST[idx] || LAMPIRAN_LIST[0] || null;
+        zoomLevel = 1;
+        rotateDeg = 0;
+        $('#btnDocZoomReset').text('100%');
+
+        $('.btn-quick-lampiran').each(function() {
+            const bIdx = parseInt($(this).attr('data-idx'), 10);
+            const bItem = LAMPIRAN_LIST[bIdx];
+            $(this).removeClass('btn-primary btn-outline-success btn-outline-secondary');
+            if (bIdx === parseInt(idx, 10)) {
+                $(this).addClass('btn-primary');
+            } else {
+                $(this).addClass(bItem && bItem.ready ? 'btn-outline-success' : 'btn-outline-secondary');
+            }
+        });
+
+        const $viewer = $('#dynamicLampiranViewer');
+        if (!item) {
+            $viewer.html('<div class="text-light py-5">Belum ada lampiran tersedia.</div>');
+            return;
+        }
+        if (!item.ready || !item.url) {
+            $viewer.html(
+                '<div class="text-light py-5">'
+                + '<i class="fas fa-folder-open fa-3x text-secondary mb-2"></i>'
+                + '<p class="mb-1">Lampiran <strong>' + escDocHtml(item.label) + '</strong> belum diupload.</p>'
+                + '<a href="' + UPLOAD_PAGE_URL + '" class="btn btn-xs btn-outline-info mt-1">Ke Halaman Upload Lampiran</a>'
+                + '</div>'
+            );
+            return;
+        }
+
+        let contentHtml = '<div class="mb-2 d-flex justify-content-between align-items-center">'
+            + '<span class="badge badge-info">' + escDocHtml(item.label) + '</span>'
+            + '<a href="' + escDocHtml(item.url) + '" target="_blank" class="btn btn-xs btn-outline-light">'
+            + '<i class="fas fa-external-link-alt mr-1"></i> Buka di Tab Baru</a>'
+            + '</div>';
+
+        if (item.isPdf) {
+            contentHtml += '<iframe src="' + escDocHtml(item.url) + '" style="width:100%;height:65vh;border:0;background:#fff;"></iframe>';
+        } else {
+            contentHtml += '<img src="' + escDocHtml(item.url) + '" class="doc-zoom-img img-fluid rounded shadow" alt="' + escDocHtml(item.label) + '" style="transition: transform 0.15s ease; transform-origin: top center;">';
+        }
+        $viewer.html(contentHtml);
+    }
+
+    // Pilih otomatis lampiran pertama yang tersedia bila ada
+    let defaultLampIdx = 0;
+    for (let i = 0; i < LAMPIRAN_LIST.length; i++) {
+        if (LAMPIRAN_LIST[i] && LAMPIRAN_LIST[i].ready) {
+            defaultLampIdx = i;
+            break;
+        }
+    }
+    $('#selectLampiranPembanding').val(String(defaultLampIdx));
+    renderSelectedLampiran(defaultLampIdx);
+
+    $('#selectLampiranPembanding').on('change', function() {
+        renderSelectedLampiran(parseInt($(this).val() || '0', 10));
+    });
+
+    $(document).on('click', '.btn-quick-lampiran', function() {
+        const idx = parseInt($(this).attr('data-idx') || '0', 10);
+        $('#selectLampiranPembanding').val(String(idx));
+        renderSelectedLampiran(idx);
+    });
+
+    $('#btnDocZoomIn').on('click', function() {
+        zoomLevel = Math.min(3, zoomLevel + 0.25);
+        applyDocTransform();
+    });
+    $('#btnDocZoomOut').on('click', function() {
+        zoomLevel = Math.max(0.5, zoomLevel - 0.25);
+        applyDocTransform();
+    });
+    $('#btnDocZoomReset').on('click', function() {
+        zoomLevel = 1;
+        rotateDeg = 0;
+        applyDocTransform();
+    });
+    $('#btnDocRotate').on('click', function() {
+        rotateDeg = (rotateDeg + 90) % 360;
+        applyDocTransform();
+    });
+
+    function validateValGelarDepan() {
+        const $in = $('#valGelarDepan');
+        const $err = $('#valGelarDepanError');
+        const v = $.trim($in.val());
+        if (v === '') {
+            $in.removeClass('is-invalid');
+            $err.hide();
+            return true;
+        }
+        if (!/^(dr\.|Dr\.|Prof\.|H\.|Hj\.)$/.test(v)) {
+            $in.addClass('is-invalid');
+            $err.text('Format gelar depan tidak valid. Contoh: dr., Dr., Prof., H., Hj.').show();
+            return false;
+        }
+        $in.removeClass('is-invalid');
+        $err.hide();
+        return true;
+    }
+
+    function validateValGelarBelakang() {
+        const $in = $('#valGelarBelakang');
+        const $err = $('#valGelarBelakangError');
+        const v = $.trim($in.val());
+        if (v === '') {
+            $in.removeClass('is-invalid');
+            $err.hide();
+            return true;
+        }
+        const parts = v.split(',').map(s => $.trim(s)).filter(Boolean);
+        const ok = parts.length > 0 && parts.every(p => /^[A-Z]\.([A-Za-z]+\.?)+$/.test(p));
+        if (!ok) {
+            $in.addClass('is-invalid');
+            $err.text('Format gelar belakang tidak valid. Contoh: S.Pd, S.Pd.I, M.Pd').show();
+            return false;
+        }
+        $in.removeClass('is-invalid');
+        $err.hide();
+        return true;
+    }
+
+    $('#valGelarDepan').on('input blur', validateValGelarDepan);
+    $('#valGelarBelakang').on('input blur', validateValGelarBelakang);
+
+    $('#formValidasiGuru').on('submit', function(e) {
+        e.preventDefault();
+        if (!validateValGelarDepan() || !validateValGelarBelakang()) {
+            Swal.fire('Format Gelar Tidak Valid', 'Periksa kembali format Gelar Depan atau Gelar Belakang.', 'warning');
+            return;
+        }
+        const $btn = $('#btnSaveValidasiGuru').prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...');
+        $.post('<?= base_url('backend/guru/saveValidasiGuru') ?>', $(this).serialize())
+            .done(function(res) {
+                if (res.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Tersimpan',
+                        text: res.message,
+                        timer: 1300,
+                        showConfirmButton: false
+                    }).then(function() {
+                        window.location.href = '<?= base_url('backend/guru/validasiDataGuru') ?>';
+                    });
+                } else {
+                    Swal.fire('Gagal', res.message || 'Gagal menyimpan validasi.', 'error');
+                }
+            })
+            .fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menghubungi server.', 'error');
+            })
+            .always(function() {
+                $btn.prop('disabled', false).html('<i class="fas fa-save mr-1"></i> Simpan Data &amp; Status Validasi');
+            });
+    });
+})(jQuery);
+</script>
+<?= $this->endSection(); ?>

@@ -95,7 +95,7 @@ class Guru extends BaseController
             'Alamat' => 'required',
             'Rt' => 'required',
             'Rw' => 'required',
-            'KelurahanDesa' => 'required|in_list[Teluk Sasah,Busung,Kuala Sempang,Tanjung Permai,Teluk Lobam]',
+            'KelurahanDesa' => 'required',
             'NoRekBpr' => 'permit_empty|numeric|max_length[11]',
             'NoRekRiauKepri' => 'permit_empty|numeric|max_length[10]',
         ];
@@ -104,36 +104,42 @@ class Guru extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        // Gabungkan gelar dengan nama
+        helper(['text_format', 'nilai']);
+
+        // Gabungkan gelar dengan nama lalu normalisasi menggunakan helper formatNamaGuru
         $nama = $this->request->getPost('Nama');
         $gelarDepan = $this->request->getPost('GelarDepan');
         $gelarBelakang = $this->request->getPost('GelarBelakang');
 
         $namaLengkap = '';
         if (!empty($gelarDepan)) {
-            $namaLengkap .= trim($gelarDepan) . ' ';
+            $namaLengkap .= trim((string) $gelarDepan) . ' ';
         }
-        $namaLengkap .= trim($nama);
+        $namaLengkap .= trim((string) $nama);
         if (!empty($gelarBelakang)) {
-            $namaLengkap .= ', ' . trim($gelarBelakang);
+            $namaLengkap .= ', ' . trim((string) $gelarBelakang);
         }
+        $namaLengkap = formatNamaGuru($namaLengkap);
 
-        // Simpan data
+        // Simpan data dengan normalisasi TitleCase
         $data = [
             'IdGuru' => $this->request->getPost('IdGuru'),
             'Nama' => $namaLengkap,
             'IdTpq' => $this->request->getPost('IdTpq'),
-            'TempatTugas' => $this->request->getPost('TempatTugas'),
+            'TempatTugas' => trim((string) toTitleCase((string) $this->request->getPost('TempatTugas'))),
             'TanggalMulaiTugas' => $this->request->getPost('TanggalMulaiTugas'),
             'NoHp' => $this->request->getPost('NoHp'),
             'JenisKelamin' => $this->request->getPost('JenisKelamin'),
-            'TempatLahir' => $this->request->getPost('TempatLahir'),
+            'TempatLahir' => trim((string) toTitleCase((string) $this->request->getPost('TempatLahir'))),
             'TanggalLahir' => $this->request->getPost('TanggalLahir'),
             'PendidikanTerakhir' => $this->request->getPost('PendidikanTerakhir'),
-            'Alamat' => $this->request->getPost('Alamat'),
+            'Alamat' => trim((string) toTitleCase((string) $this->request->getPost('Alamat'))),
             'Rt' => $this->request->getPost('Rt'),
             'Rw' => $this->request->getPost('Rw'),
-            'KelurahanDesa' => $this->request->getPost('KelurahanDesa'),
+            'KelurahanDesa' => trim((string) toTitleCase((string) $this->request->getPost('KelurahanDesa'))),
+            'Kecamatan' => trim((string) toTitleCase((string) ($this->request->getPost('Kecamatan') ?? ''))),
+            'Kabupaten' => trim((string) toTitleCase((string) ($this->request->getPost('Kabupaten') ?? ''))),
+            'Provinsi' => trim((string) toTitleCase((string) ($this->request->getPost('Provinsi') ?? ''))),
             'NoRekBpr' => $this->request->getPost('NoRekBpr'),
             'NoRekRiauKepri' => $this->request->getPost('NoRekRiauKepri'),
         ];
@@ -435,7 +441,7 @@ class Guru extends BaseController
                 'Alamat' => 'required',
                 'Rt' => 'required',
                 'Rw' => 'required',
-                'KelurahanDesa' => 'required|in_list[Teluk Sasah,Busung,Kuala Sempang,Tanjung Permai,Teluk Lobam]',
+                'KelurahanDesa' => 'required',
                 'NoRekBpr' => 'permit_empty|numeric|max_length[11]',
                 'NoRekRiauKepri' => 'permit_empty|numeric|max_length[10]',
             ];
@@ -457,39 +463,48 @@ class Guru extends BaseController
                 ]);
             }
 
-            // Gabungkan gelar dengan nama
+            helper(['text_format', 'nilai']);
+
+            // Gabungkan gelar dengan nama lalu normalisasi menggunakan helper formatNamaGuru
             $nama = $this->request->getPost('Nama');
             $gelarDepan = $this->request->getPost('GelarDepan');
             $gelarBelakang = $this->request->getPost('GelarBelakang');
 
             $namaLengkap = '';
             if (!empty($gelarDepan)) {
-                $namaLengkap .= trim($gelarDepan) . ' ';
+                $namaLengkap .= trim((string) $gelarDepan) . ' ';
             }
-            $namaLengkap .= trim($nama);
+            $namaLengkap .= trim((string) $nama);
             if (!empty($gelarBelakang)) {
-                $namaLengkap .= ', ' . trim($gelarBelakang);
+                $namaLengkap .= ', ' . trim((string) $gelarBelakang);
             }
+            $namaLengkap = formatNamaGuru($namaLengkap);
 
-            // Update data
+            // Update data dengan normalisasi TitleCase
             $data = [
                 'Nama' => $namaLengkap,
                 'IdTpq' => $this->request->getPost('IdTpq'),
-                'TempatTugas' => $this->request->getPost('TempatTugas'),
+                'TempatTugas' => trim((string) toTitleCase((string) $this->request->getPost('TempatTugas'))),
                 'TanggalMulaiTugas' => $this->request->getPost('TanggalMulaiTugas'),
                 'NoHp' => $this->request->getPost('NoHp'),
                 'JenisKelamin' => $this->request->getPost('JenisKelamin'),
-                'TempatLahir' => $this->request->getPost('TempatLahir'),
+                'TempatLahir' => trim((string) toTitleCase((string) $this->request->getPost('TempatLahir'))),
                 'TanggalLahir' => $this->request->getPost('TanggalLahir'),
                 'PendidikanTerakhir' => $this->request->getPost('PendidikanTerakhir'),
-                'Alamat' => $this->request->getPost('Alamat'),
+                'Alamat' => trim((string) toTitleCase((string) $this->request->getPost('Alamat'))),
                 'Rt' => $this->request->getPost('Rt'),
                 'Rw' => $this->request->getPost('Rw'),
-                'KelurahanDesa' => $this->request->getPost('KelurahanDesa'),
+                'KelurahanDesa' => trim((string) toTitleCase((string) $this->request->getPost('KelurahanDesa'))),
                 'Status' => $this->request->getPost('Status'),
                 'NoRekBpr' => $this->request->getPost('NoRekBpr'),
                 'NoRekRiauKepri' => $this->request->getPost('NoRekRiauKepri'),
             ];
+            foreach (['Kecamatan', 'Kabupaten', 'Provinsi'] as $wCol) {
+                $wVal = $this->request->getPost($wCol);
+                if ($wVal !== null && trim((string) $wVal) !== '') {
+                    $data[$wCol] = trim((string) toTitleCase((string) $wVal));
+                }
+            }
 
             $this->DataModels->update($this->request->getPost('IdGuru'), $data);
 
@@ -4703,5 +4718,360 @@ class Guru extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON(['success' => false, 'message' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Cek apakah user berhak mengakses fitur Validasi Data Guru.
+     */
+    private function canAccessValidasiGuru(): bool
+    {
+        if (!function_exists('in_groups')) {
+            return false;
+        }
+        $activeRole = (string) (session()->get('active_role') ?? '');
+        return in_groups(['Admin', 'Operator', 'Kepala Sekolah', 'Sekretaris', 'Sekretaris FKPQ'])
+            || in_array($activeRole, ['admin', 'operator', 'kepala_tpq', 'sekretaris_lembaga', 'sekretaris_fkpq'], true);
+    }
+
+    /**
+     * Resolve URL & keberadaan file fisik berkas guru dari tbl_guru_berkas.
+     */
+    private function resolveGuruBerkasPreviewInfo(?array $berkasRow): array
+    {
+        if (!$berkasRow || empty($berkasRow['NamaFile'])) {
+            return ['ready' => false, 'url' => null, 'isPdf' => false, 'namaFile' => null];
+        }
+        $namaFile = (string) $berkasRow['NamaFile'];
+        $fullPath = FCPATH . 'uploads/berkas/' . $namaFile;
+        $exists   = is_file($fullPath);
+        $ext      = strtolower(pathinfo($namaFile, PATHINFO_EXTENSION));
+        return [
+            'ready'    => $exists,
+            'url'      => $exists ? base_url('uploads/berkas/' . $namaFile) : null,
+            'isPdf'    => ($ext === 'pdf'),
+            'namaFile' => $namaFile,
+        ];
+    }
+
+    /**
+     * Halaman daftar Validasi Data Guru (perbandingan KTP & KK).
+     */
+    public function validasiDataGuru()
+    {
+        if (!$this->canAccessValidasiGuru()) {
+            return redirect()->to(base_url('/'))->with('error', 'Anda tidak memiliki akses ke halaman Validasi Data Guru.');
+        }
+
+        helper(['text_format', 'nilai']);
+        $db = \Config\Database::connect();
+
+        $sessionIdTpq = (string) (session()->get('IdTpq') ?? '');
+        $activeRole   = (string) (session()->get('active_role') ?? '');
+        $isGlobalScope = (function_exists('in_groups') && (in_groups('Admin') || in_groups('Sekretaris FKPQ')))
+            || $activeRole === 'sekretaris_fkpq'
+            || $sessionIdTpq === '' || $sessionIdTpq === '0';
+
+        $gBuilder = $this->DataModels->builder();
+        if (!$isGlobalScope && $sessionIdTpq !== '') {
+            $gBuilder->where('IdTpq', $sessionIdTpq);
+        }
+        $guruList = $gBuilder->orderBy('Nama', 'ASC')->get()->getResultArray();
+
+        $tpqMap = [];
+        foreach ($db->table('tbl_tpq')->select('IdTpq, NamaTpq, KelurahanDesa')->get()->getResultArray() as $t) {
+            $tpqMap[(string) $t['IdTpq']] = $t;
+        }
+
+        $berkasByGuru = [];
+        $guruIds = array_map(static fn($r) => (string) $r['IdGuru'], $guruList);
+        if (!empty($guruIds)) {
+            $gbRows = $db->table('tbl_guru_berkas')
+                ->whereIn('IdGuru', $guruIds)
+                ->whereIn('NamaBerkas', ['KTP', 'KK'])
+                ->where('Status', 1)
+                ->get()
+                ->getResultArray();
+            foreach ($gbRows as $gb) {
+                $gid = (string) $gb['IdGuru'];
+                $nb  = strtoupper(trim((string) $gb['NamaBerkas']));
+                $berkasByGuru[$gid][$nb] = $gb;
+            }
+        }
+
+        $summary = [
+            'totalAktif'     => 0,
+            'valid'          => 0,
+            'perluPerbaikan' => 0,
+            'belum'          => 0,
+            'tanpaKtpKk'     => 0,
+        ];
+
+        $rows = [];
+        foreach ($guruList as $g) {
+            $gid     = (string) $g['IdGuru'];
+            $isAktif = ((string) ($g['Status'] ?? '0') === '1');
+            $meta    = \App\Models\GuruModel::parseMetadata($g['Metadata'] ?? null);
+            $valMeta = is_array($meta['validasi'] ?? null) ? $meta['validasi'] : [];
+
+            $statusVal = (string) ($valMeta['status'] ?? 'Belum');
+            if (!in_array($statusVal, ['Valid', 'Perlu Perbaikan', 'Belum'], true)) {
+                $statusVal = 'Belum';
+            }
+
+            $ktpInfo = $this->resolveGuruBerkasPreviewInfo($berkasByGuru[$gid]['KTP'] ?? null);
+            $kkInfo  = $this->resolveGuruBerkasPreviewInfo($berkasByGuru[$gid]['KK'] ?? null);
+
+            if ($isAktif) {
+                $summary['totalAktif']++;
+                if ($statusVal === 'Valid') {
+                    $summary['valid']++;
+                } elseif ($statusVal === 'Perlu Perbaikan') {
+                    $summary['perluPerbaikan']++;
+                } else {
+                    $summary['belum']++;
+                }
+                if (!$ktpInfo['ready'] && !$kkInfo['ready']) {
+                    $summary['tanpaKtpKk']++;
+                }
+            }
+
+            $tpqRow = $tpqMap[(string) ($g['IdTpq'] ?? '')] ?? null;
+            $rows[] = [
+                'IdGuru'          => $gid,
+                'Nama'            => formatNamaGuru((string) ($g['Nama'] ?? '')),
+                'IdTpq'           => (string) ($g['IdTpq'] ?? ''),
+                'NamaTpq'         => $tpqRow && !empty($tpqRow['NamaTpq']) ? toTitleCase((string) $tpqRow['NamaTpq']) : '-',
+                'StatusGuru'      => $isAktif ? '1' : '0',
+                'ktpReady'        => $ktpInfo['ready'],
+                'kkReady'         => $kkInfo['ready'],
+                'statusValidasi'  => $statusVal,
+                'catatanValidasi' => (string) ($valMeta['catatan'] ?? ''),
+                'validatedBy'     => (string) ($valMeta['validated_by'] ?? ''),
+                'validatedAt'     => (string) ($valMeta['validated_at'] ?? ''),
+            ];
+        }
+
+        return view('backend/guru/validasiDataGuru', [
+            'page_title'    => 'Validasi Data Guru (KTP & KK)',
+            'rows'          => $rows,
+            'summary'       => $summary,
+            'isGlobalScope' => $isGlobalScope,
+            'tpqList'       => $this->helpFunction->getDataTpq(),
+        ]);
+    }
+
+    /**
+     * Halaman perbandingan Split-Screen Data Guru vs Lampiran KTP & KK.
+     */
+    public function perbandinganDataGuru($idGuru = null)
+    {
+        if (!$this->canAccessValidasiGuru()) {
+            return redirect()->to(base_url('/'))->with('error', 'Anda tidak memiliki akses ke halaman Validasi Data Guru.');
+        }
+        if (empty($idGuru)) {
+            return redirect()->to(base_url('backend/guru/validasiDataGuru'))->with('error', 'ID Guru tidak valid.');
+        }
+
+        $guru = $this->DataModels->find($idGuru);
+        if (!$guru) {
+            return redirect()->to(base_url('backend/guru/validasiDataGuru'))->with('error', 'Data guru tidak ditemukan.');
+        }
+
+        $sessionIdTpq = (string) (session()->get('IdTpq') ?? '');
+        $activeRole   = (string) (session()->get('active_role') ?? '');
+        $isGlobalScope = (function_exists('in_groups') && (in_groups('Admin') || in_groups('Sekretaris FKPQ')))
+            || $activeRole === 'sekretaris_fkpq'
+            || $sessionIdTpq === '' || $sessionIdTpq === '0';
+
+        if (!$isGlobalScope && (string) ($guru['IdTpq'] ?? '') !== $sessionIdTpq) {
+            return redirect()->to(base_url('backend/guru/validasiDataGuru'))->with('error', 'Anda tidak memiliki akses ke data guru lembaga lain.');
+        }
+
+        helper(['text_format', 'nilai']);
+        $db = \Config\Database::connect();
+
+        $tpqRow = !empty($guru['IdTpq'])
+            ? $db->table('tbl_tpq')->select('NamaTpq, KelurahanDesa')->where('IdTpq', $guru['IdTpq'])->get()->getRowArray()
+            : null;
+
+        $gbRows = $db->table('tbl_guru_berkas')
+            ->where('IdGuru', (string) $idGuru)
+            ->where('Status', 1)
+            ->orderBy('NamaBerkas', 'ASC')
+            ->orderBy('DataBerkas', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $gbMap = [];
+        $lampiranList = [];
+        $seenKeys = [];
+
+        foreach ($gbRows as $gb) {
+            $namaB = trim((string) ($gb['NamaBerkas'] ?? ''));
+            $dataB = trim((string) ($gb['DataBerkas'] ?? ''));
+            $label = $dataB !== '' ? ($namaB . ' (' . $dataB . ')') : $namaB;
+            $key   = strtolower($namaB . '||' . $dataB);
+
+            if (strtoupper($namaB) === 'KTP') {
+                $gbMap['KTP'] = $gb;
+            } elseif (strtoupper($namaB) === 'KK') {
+                $gbMap['KK'] = $gb;
+            }
+
+            $info = $this->resolveGuruBerkasPreviewInfo($gb);
+            if (!isset($seenKeys[$key])) {
+                $seenKeys[$key] = true;
+                $lampiranList[] = [
+                    'key'      => $key,
+                    'label'    => $label !== '' ? $label : 'Lampiran',
+                    'nama'     => $namaB,
+                    'data'     => $dataB,
+                    'ready'    => $info['ready'],
+                    'url'      => $info['url'],
+                    'isPdf'    => $info['isPdf'],
+                    'namaFile' => $info['namaFile'],
+                ];
+            }
+        }
+
+        // Pastikan KTP & KK selalu tersedia sebagai pilihan standar meski belum diupload
+        foreach (['KTP' => 'ktp||', 'KK' => 'kk||'] as $stdLabel => $stdKey) {
+            if (!isset($seenKeys[$stdKey])) {
+                array_unshift($lampiranList, [
+                    'key'      => $stdKey,
+                    'label'    => $stdLabel,
+                    'nama'     => $stdLabel,
+                    'data'     => '',
+                    'ready'    => false,
+                    'url'      => null,
+                    'isPdf'    => false,
+                    'namaFile' => null,
+                ]);
+            }
+        }
+
+        $meta    = \App\Models\GuruModel::parseMetadata($guru['Metadata'] ?? null);
+        $valMeta = is_array($meta['validasi'] ?? null) ? $meta['validasi'] : [];
+
+        // Pecah Nama menjadi GelarDepan, Nama Lengkap, dan GelarBelakang agar konsisten dengan Create/Edit Guru
+        $rawNamaFull   = trim((string) ($guru['Nama'] ?? ''));
+        $namaParts     = explode(',', $rawNamaFull, 2);
+        $namaBagianDep = trim($namaParts[0] ?? '');
+        $gelarBelakang = isset($namaParts[1]) ? trim($namaParts[1]) : '';
+        $gelarDepan    = '';
+        if (preg_match('/^(dr\.|Dr\.|Prof\.|H\.|Hj\.)\s+(.+)$/i', $namaBagianDep, $mGelar)) {
+            $gelarDepan = trim($mGelar[1]);
+            $namaBagianDep = trim($mGelar[2]);
+        }
+
+        return view('backend/guru/perbandinganDataGuru', [
+            'page_title'    => 'Perbandingan & Validasi Data Guru',
+            'guru'          => $guru,
+            'gelarDepan'    => $gelarDepan,
+            'namaTanpaGelar'=> $namaBagianDep,
+            'gelarBelakang' => $gelarBelakang,
+            'namaTpq'       => $tpqRow && !empty($tpqRow['NamaTpq']) ? toTitleCase((string) $tpqRow['NamaTpq']) : '-',
+            'ktpInfo'      => $this->resolveGuruBerkasPreviewInfo($gbMap['KTP'] ?? null),
+            'kkInfo'       => $this->resolveGuruBerkasPreviewInfo($gbMap['KK'] ?? null),
+            'lampiranList' => $lampiranList,
+            'validasi'     => [
+                'status'       => (string) ($valMeta['status'] ?? 'Belum'),
+                'catatan'      => (string) ($valMeta['catatan'] ?? ''),
+                'sumber_cek'   => (string) ($valMeta['sumber_cek'] ?? 'KTP & KK'),
+                'validated_by' => (string) ($valMeta['validated_by'] ?? ''),
+                'validated_at' => (string) ($valMeta['validated_at'] ?? ''),
+            ],
+        ]);
+    }
+
+    /**
+     * AJAX: Simpan perbaikan data guru + status validasi ke tbl_guru.Metadata.
+     */
+    public function saveValidasiGuru()
+    {
+        if (!$this->canAccessValidasiGuru()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Akses ditolak.',
+            ]);
+        }
+
+        $idGuru = trim((string) ($this->request->getPost('IdGuru') ?? ''));
+        $guru   = $idGuru !== '' ? $this->DataModels->find($idGuru) : null;
+        if (!$guru) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Data guru tidak ditemukan.',
+            ]);
+        }
+
+        $sessionIdTpq = (string) (session()->get('IdTpq') ?? '');
+        $activeRole   = (string) (session()->get('active_role') ?? '');
+        $isGlobalScope = (function_exists('in_groups') && (in_groups('Admin') || in_groups('Sekretaris FKPQ')))
+            || $activeRole === 'sekretaris_fkpq'
+            || $sessionIdTpq === '' || $sessionIdTpq === '0';
+
+        if (!$isGlobalScope && (string) ($guru['IdTpq'] ?? '') !== $sessionIdTpq) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses mengubah data guru lembaga lain.',
+            ]);
+        }
+
+        $nama = trim((string) ($this->request->getPost('Nama') ?? ''));
+        if ($nama === '') {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Nama guru wajib diisi.',
+            ]);
+        }
+
+        $gelarDepan    = trim((string) ($this->request->getPost('GelarDepan') ?? ''));
+        $gelarBelakang = trim((string) ($this->request->getPost('GelarBelakang') ?? ''));
+        $namaGabung    = ($gelarDepan !== '' ? $gelarDepan . ' ' : '')
+            . $nama
+            . ($gelarBelakang !== '' ? ', ' . $gelarBelakang : '');
+
+        $statusVal = (string) ($this->request->getPost('StatusValidasi') ?? 'Belum');
+        if (!in_array($statusVal, ['Valid', 'Perlu Perbaikan', 'Belum'], true)) {
+            $statusVal = 'Belum';
+        }
+        $catatan   = trim((string) ($this->request->getPost('CatatanValidasi') ?? ''));
+        $sumberCek = trim((string) ($this->request->getPost('SumberCek') ?? 'KTP & KK'));
+
+        helper(['text_format', 'nilai']);
+
+        $updateGuru = [
+            'Nama'               => formatNamaGuru($namaGabung),
+            'TempatLahir'        => trim((string) toTitleCase((string) ($this->request->getPost('TempatLahir') ?? ''))),
+            'TanggalLahir'       => trim((string) ($this->request->getPost('TanggalLahir') ?? '')) ?: null,
+            'JenisKelamin'       => trim((string) ($this->request->getPost('JenisKelamin') ?? '')),
+            'Agama'              => trim((string) toTitleCase((string) ($this->request->getPost('Agama') ?? ''))),
+            'PendidikanTerakhir' => trim((string) ($this->request->getPost('PendidikanTerakhir') ?? '')),
+            'Alamat'             => trim((string) toTitleCase((string) ($this->request->getPost('Alamat') ?? ''))),
+            'Rt'                 => trim((string) ($this->request->getPost('Rt') ?? '')) !== '' ? (int) $this->request->getPost('Rt') : null,
+            'Rw'                 => trim((string) ($this->request->getPost('Rw') ?? '')) !== '' ? (int) $this->request->getPost('Rw') : null,
+            'KelurahanDesa'      => trim((string) toTitleCase((string) ($this->request->getPost('KelurahanDesa') ?? ''))),
+            'Kecamatan'          => trim((string) toTitleCase((string) ($this->request->getPost('Kecamatan') ?? ''))),
+            'Kabupaten'          => trim((string) toTitleCase((string) ($this->request->getPost('Kabupaten') ?? ''))),
+            'Provinsi'           => trim((string) toTitleCase((string) ($this->request->getPost('Provinsi') ?? ''))),
+        ];
+
+        $this->DataModels->update($idGuru, $updateGuru);
+
+        $userName = function_exists('user') && user() ? (user()->username ?? 'user') : 'user';
+        $this->DataModels->updateMetadataSection($idGuru, 'validasi', [
+            'status'       => $statusVal,
+            'catatan'      => $catatan,
+            'sumber_cek'   => $sumberCek,
+            'validated_by' => $userName,
+            'validated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Data guru dan status validasi berhasil disimpan.',
+            'status'  => $statusVal,
+        ]);
     }
 }

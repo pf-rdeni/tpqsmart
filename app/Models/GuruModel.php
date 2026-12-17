@@ -39,6 +39,7 @@ class GuruModel extends Model
         'Jabatan',
         'AlamatTugas',
         'Status',
+        'Metadata',
         'IdTpq',
         'NoRekBpr',
         'NoRekRiauKepri',
@@ -48,5 +49,33 @@ class GuruModel extends Model
     public function GetData()
     {
         return $this->findAll();
+    }
+
+    /**
+     * Decode kolom Metadata JSON pada tbl_guru dengan aman.
+     */
+    public static function parseMetadata(?string $raw): array
+    {
+        if (empty($raw)) {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Perbarui satu namespace/section pada kolom Metadata tanpa menimpa section lain.
+     */
+    public function updateMetadataSection(string $idGuru, string $section, array $payload): bool
+    {
+        $row = $this->select('IdGuru, Metadata')->find($idGuru);
+        if (!$row) {
+            return false;
+        }
+        $meta = self::parseMetadata($row['Metadata'] ?? null);
+        $meta[$section] = $payload;
+        return (bool) $this->update($idGuru, [
+            'Metadata' => json_encode($meta, JSON_UNESCAPED_UNICODE),
+        ]);
     }
 }

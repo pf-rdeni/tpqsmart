@@ -133,30 +133,45 @@
                     <textarea class="form-control" id="Alamat" name="Alamat" rows="3" required></textarea>
                 </div>
                 <div class="row">
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <div class="form-group">
                             <label for="Rt">RT</label>
                             <input type="text" class="form-control" id="Rt" name="Rt" required>
                             <div id="RtError" class="invalid-feedback"></div>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <div class="form-group">
                             <label for="Rw">RW</label>
                             <input type="text" class="form-control" id="Rw" name="Rw" required>
                             <div id="RwError" class="invalid-feedback"></div>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                </div>
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label for="Provinsi">Provinsi</label>
+                            <select class="form-control" id="Provinsi" name="Provinsi"></select>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label for="Kabupaten">Kabupaten / Kota</label>
+                            <select class="form-control" id="Kabupaten" name="Kabupaten"></select>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label for="Kecamatan">Kecamatan</label>
+                            <select class="form-control" id="Kecamatan" name="Kecamatan"></select>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label for="KelurahanDesa">Kelurahan/Desa</label>
                             <select class="form-control" id="KelurahanDesa" name="KelurahanDesa" required>
                                 <option value="">Pilih Kelurahan/Desa</option>
-                                <option value="Teluk Sasah">Teluk Sasah</option>
-                                <option value="Busung">Busung</option>
-                                <option value="Kuala Sempang">Kuala Sempang</option>
-                                <option value="Tanjung Permai">Tanjung Permai</option>
-                                <option value="Teluk Lobam">Teluk Lobam</option>
                             </select>
                         </div>
                     </div>
@@ -797,6 +812,21 @@
         setTempatTugas();
         validasiNoRekBpr();
         validasiNoRekRiauKepri();
+
+        if (typeof window.initWilayahCascading === 'function') {
+            window.initWilayahCascading({
+                baseUrl: '<?= rtrim(base_url(), '/') ?>',
+                provSel: '#Provinsi',
+                kabSel:  '#Kabupaten',
+                kecSel:  '#Kecamatan',
+                kelSel:  '#KelurahanDesa',
+                initProv: <?= json_encode((string) old('Provinsi', 'Kepulauan Riau')) ?>,
+                initKab:  <?= json_encode((string) old('Kabupaten', 'Kabupaten Bintan')) ?>,
+                initKec:  <?= json_encode((string) old('Kecamatan', '')) ?>,
+                initKel:  <?= json_encode((string) old('KelurahanDesa', '')) ?>
+            });
+        }
     });
 </script>
+<?= $this->include('backend/guru/wilayahCascadingJs'); ?>
 <?= $this->endSection(); ?>

@@ -235,30 +235,45 @@ $sessionIdTpq = $sessionIdTpq ?? null;
                     </div>
 
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label for="edit_Rt">RT</label>
                                 <input type="text" class="form-control" id="edit_Rt" name="Rt" required>
                                 <div id="edit_RtError" class="invalid-feedback"></div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group">
                                 <label for="edit_Rw">RW</label>
                                 <input type="text" class="form-control" id="edit_Rw" name="Rw" required>
                                 <div id="edit_RwError" class="invalid-feedback"></div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="edit_Provinsi">Provinsi</label>
+                                <select class="form-control" id="edit_Provinsi" name="Provinsi"></select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="edit_Kabupaten">Kabupaten / Kota</label>
+                                <select class="form-control" id="edit_Kabupaten" name="Kabupaten"></select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="edit_Kecamatan">Kecamatan</label>
+                                <select class="form-control" id="edit_Kecamatan" name="Kecamatan"></select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="form-group">
                                 <label for="edit_KelurahanDesa">Kelurahan/Desa</label>
                                 <select class="form-control" id="edit_KelurahanDesa" name="KelurahanDesa" required>
                                     <option value="">Pilih Kelurahan/Desa</option>
-                                    <option value="Teluk Sasah">Teluk Sasah</option>
-                                    <option value="Busung">Busung</option>
-                                    <option value="Kuala Sempang">Kuala Sempang</option>
-                                    <option value="Tanjung Permai">Tanjung Permai</option>
-                                    <option value="Teluk Lobam">Teluk Lobam</option>
                                 </select>
                                 <div id="edit_KelurahanDesaError" class="invalid-feedback"></div>
                             </div>
@@ -290,6 +305,7 @@ $sessionIdTpq = $sessionIdTpq ?? null;
     </div>
 </div>
 
+<?= $this->include('backend/guru/wilayahCascadingJs'); ?>
 <?= $this->endSection(); ?>
 <?= $this->section('scripts'); ?>
 <script>
@@ -525,6 +541,8 @@ $sessionIdTpq = $sessionIdTpq ?? null;
             });
     }
 
+    let wilayahEditCtrl = null;
+
     function editGuru(id) {
         // Ambil data guru dari server
         fetch('<?= base_url('backend/guru/getData/') ?>' + id)
@@ -617,12 +635,20 @@ $sessionIdTpq = $sessionIdTpq ?? null;
                     document.getElementById('edit_Rt').value = guru.Rt;
                     document.getElementById('edit_Rw').value = guru.Rw;
 
-                    // Set Kelurahan/Desa
-                    const kelurahanSelect = document.getElementById('edit_KelurahanDesa');
-                    for (let i = 0; i < kelurahanSelect.options.length; i++) {
-                        if (kelurahanSelect.options[i].value.toUpperCase() === guru.KelurahanDesa.toUpperCase()) {
-                            kelurahanSelect.selectedIndex = i;
-                            break;
+                    if (wilayahEditCtrl) {
+                        wilayahEditCtrl.setValues(
+                            guru.Provinsi || 'Kepulauan Riau',
+                            guru.Kabupaten || 'Kabupaten Bintan',
+                            guru.Kecamatan || '',
+                            guru.KelurahanDesa || ''
+                        );
+                    } else {
+                        const kelurahanSelect = document.getElementById('edit_KelurahanDesa');
+                        for (let i = 0; i < kelurahanSelect.options.length; i++) {
+                            if (kelurahanSelect.options[i].value.toUpperCase() === (guru.KelurahanDesa || '').toUpperCase()) {
+                                kelurahanSelect.selectedIndex = i;
+                                break;
+                            }
                         }
                     }
 
@@ -1322,6 +1348,16 @@ $sessionIdTpq = $sessionIdTpq ?? null;
         setTempatTugas();
         validasiNoRekBpr();
         validasiNoRekRiauKepri();
+
+        if (typeof window.initWilayahCascading === 'function') {
+            wilayahEditCtrl = window.initWilayahCascading({
+                baseUrl: '<?= rtrim(base_url(), '/') ?>',
+                provSel: '#edit_Provinsi',
+                kabSel:  '#edit_Kabupaten',
+                kecSel:  '#edit_Kecamatan',
+                kelSel:  '#edit_KelurahanDesa'
+            });
+        }
     });
 
     const table = initializeDataTableScrollX("#tabelGuru", [], {
@@ -1483,4 +1519,5 @@ $sessionIdTpq = $sessionIdTpq ?? null;
     });
     <?php endif; ?>
 </script>
+<?= $this->include('backend/guru/wilayahCascadingJs'); ?>
 <?= $this->endSection(); ?>
