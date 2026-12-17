@@ -289,20 +289,101 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    const FILTER_STORAGE_KEY = 'tpqsmart_tujuan_filter_kategori_v1';
     let dtTujuan = null;
+    let editingRowNode = null;
+
+    function escTujuanHtml(str) {
+        return $('<div>').text(String(str ?? '')).html();
+    }
+
+    function buildNamaTujuanCellHtml(nama, jk) {
+        let html = '<strong>' + escTujuanHtml(nama) + '</strong>';
+        if (jk === 'L') {
+            html += ' <span class="badge badge-primary ml-1" title="Laki-laki (Otomatis sapaan Bapak)">Bapak</span>';
+        } else if (jk === 'P') {
+            html += ' <span class="badge badge-pink ml-1" style="background:#e83e8c;color:#fff;" title="Perempuan (Otomatis sapaan Ibu)">Ibu</span>';
+        }
+        return html;
+    }
+
+    function buildAlamatKotaCellHtml(alamat, kota) {
+        let html = escTujuanHtml(alamat || '');
+        if (kota) {
+            html += '<br><small class="text-muted"><i class="fas fa-map-marker-alt"></i> ' + escTujuanHtml(kota) + '</small>';
+        }
+        return html;
+    }
+
+    function buildKontakCellHtml(noHp, email) {
+        let html = '';
+        if (noHp) {
+            html += '<div><i class="fas fa-phone-alt text-success fa-xs mr-1"></i>' + escTujuanHtml(noHp) + '</div>';
+        }
+        if (email) {
+            html += '<div><i class="fas fa-envelope text-primary fa-xs mr-1"></i>' + escTujuanHtml(email) + '</div>';
+        }
+        return html;
+    }
+
+    function buildAksiCellHtml(d) {
+        return '<button type="button" class="btn btn-warning btn-xs btn-edit-tujuan"'
+            + ' data-id="' + escTujuanHtml(d.id) + '"'
+            + ' data-nama="' + escTujuanHtml(d.nama) + '"'
+            + ' data-jk="' + escTujuanHtml(d.jk) + '"'
+            + ' data-kategori="' + escTujuanHtml(d.kategori) + '"'
+            + ' data-jabatan="' + escTujuanHtml(d.jabatan) + '"'
+            + ' data-instansi="' + escTujuanHtml(d.instansi) + '"'
+            + ' data-alamat="' + escTujuanHtml(d.alamat) + '"'
+            + ' data-kota="' + escTujuanHtml(d.kota) + '"'
+            + ' data-nohp="' + escTujuanHtml(d.nohp) + '"'
+            + ' data-email="' + escTujuanHtml(d.email) + '"'
+            + ' data-idtpq="' + escTujuanHtml(d.idtpq) + '"'
+            + ' title="Edit"><i class="fas fa-edit"></i></button> '
+            + '<button type="button" class="btn btn-danger btn-xs btn-delete-tujuan"'
+            + ' data-id="' + escTujuanHtml(d.id) + '"'
+            + ' data-nama="' + escTujuanHtml(d.nama) + '"'
+            + ' title="Hapus"><i class="fas fa-trash"></i></button>';
+    }
+
+    function applyKategoriFilter(filterVal, saveToStorage) {
+        const val = String(filterVal ?? '');
+        $('.filter-tab').removeClass('active');
+        const $targetTab = $('.filter-tab').filter(function() {
+            return String($(this).attr('data-filter') ?? '') === val;
+        }).first();
+        if ($targetTab.length) {
+            $targetTab.addClass('active');
+        } else {
+            $('.filter-tab').first().addClass('active');
+        }
+        if (saveToStorage) {
+            try { localStorage.setItem(FILTER_STORAGE_KEY, val); } catch (e) {}
+        }
+        if (dtTujuan) {
+            dtTujuan.column(2).search(val).draw();
+        }
+    }
+
     if ($.fn.DataTable) {
         dtTujuan = $('#tableTujuan').DataTable({
             responsive: true,
             language: { url: '//cdn.datatables.net/plug-ins/1.11.5/i18n/id.json' }
         });
 
-        // Filter tab category
+        // Filter tab category + simpan ke localStorage
         $('.filter-tab').on('click', function() {
-            $('.filter-tab').removeClass('active');
-            $(this).addClass('active');
-            let filterVal = $(this).data('filter');
-            dtTujuan.column(2).search(filterVal).draw();
+            const filterVal = $(this).attr('data-filter') || '';
+            applyKategoriFilter(filterVal, true);
         });
+
+        // Pulihkan filter terakhir dari localStorage
+        try {
+            const savedFilter = localStorage.getItem(FILTER_STORAGE_KEY);
+            if (savedFilter !== null && savedFilter !== '') {
+                applyKategoriFilter(savedFilter, false);
+            }
+        } catch (e) {}
     }
 
     // Submit Add Tujuan
@@ -335,26 +416,47 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Populate Edit Modal
-    $('.btn-edit-tujuan').on('click', function() {
-        $('#editTujuanId').val($(this).data('id'));
-        $('#editTujuanNama').val($(this).data('nama'));
-        $('#editTujuanJk').val($(this).data('jk') || '');
-        $('#editTujuanKategori').val($(this).data('kategori'));
-        $('#editTujuanJabatan').val($(this).data('jabatan'));
-        $('#editTujuanInstansi').val($(this).data('instansi'));
-        $('#editTujuanAlamat').val($(this).data('alamat'));
-        $('#editTujuanKota').val($(this).data('kota'));
-        $('#editTujuanNoHp').val($(this).data('nohp'));
-        $('#editTujuanEmail').val($(this).data('email'));
-        $('#editTujuanIdTpq').val($(this).data('idtpq'));
+    // Populate Edit Modal (delegated untuk kompatibilitas pagination & responsive DataTables)
+    $(document).on('click', '.btn-edit-tujuan', function() {
+        const $btn = $(this);
+        let $tr = $btn.closest('tr');
+        if ($tr.hasClass('child')) {
+            $tr = $tr.prev();
+        }
+        editingRowNode = $tr.length ? $tr[0] : null;
+
+        $('#editTujuanId').val($btn.attr('data-id') || '');
+        $('#editTujuanNama').val($btn.attr('data-nama') || '');
+        $('#editTujuanJk').val($btn.attr('data-jk') || '');
+        $('#editTujuanKategori').val($btn.attr('data-kategori') || '');
+        $('#editTujuanJabatan').val($btn.attr('data-jabatan') || '');
+        $('#editTujuanInstansi').val($btn.attr('data-instansi') || '');
+        $('#editTujuanAlamat').val($btn.attr('data-alamat') || '');
+        $('#editTujuanKota').val($btn.attr('data-kota') || '');
+        $('#editTujuanNoHp').val($btn.attr('data-nohp') || '');
+        $('#editTujuanEmail').val($btn.attr('data-email') || '');
+        $('#editTujuanIdTpq').val($btn.attr('data-idtpq') || '');
         $('#modalEditTujuan').modal('show');
     });
 
-    // Submit Edit Tujuan
+    // Submit Edit Tujuan (tanpa refresh halaman)
     $('#formEditTujuan').on('submit', function(e) {
         e.preventDefault();
-        let id = $('#editTujuanId').val();
+        const id = $('#editTujuanId').val();
+        const updated = {
+            id: id,
+            nama: ($('#editTujuanNama').val() || '').trim(),
+            jk: $('#editTujuanJk').val() || '',
+            kategori: $('#editTujuanKategori').val() || '',
+            jabatan: ($('#editTujuanJabatan').val() || '').trim(),
+            instansi: ($('#editTujuanInstansi').val() || '').trim(),
+            alamat: ($('#editTujuanAlamat').val() || '').trim(),
+            kota: ($('#editTujuanKota').val() || '').trim(),
+            nohp: ($('#editTujuanNoHp').val() || '').trim(),
+            email: ($('#editTujuanEmail').val() || '').trim(),
+            idtpq: $('#editTujuanIdTpq').length ? ($('#editTujuanIdTpq').val() || '') : ''
+        };
+
         $('#btnSaveEditTujuan').prop('disabled', true).text('Memperbarui...');
 
         $.ajax({
@@ -364,7 +466,41 @@ document.addEventListener('DOMContentLoaded', function() {
             dataType: 'json',
             success: function(res) {
                 if (res.success) {
-                    Swal.fire('Berhasil', res.message, 'success').then(() => location.reload());
+                    $('#modalEditTujuan').modal('hide');
+
+                    if (dtTujuan && editingRowNode) {
+                        const rowApi = dtTujuan.row(editingRowNode);
+                        const existingData = rowApi.data();
+                        const noVal = Array.isArray(existingData) ? existingData[0] : $(editingRowNode).find('td:first').text();
+                        rowApi.data([
+                            noVal,
+                            buildNamaTujuanCellHtml(updated.nama, updated.jk),
+                            '<span class="badge badge-info">' + escTujuanHtml(updated.kategori) + '</span>',
+                            escTujuanHtml(updated.jabatan || '-'),
+                            escTujuanHtml(updated.instansi || '-'),
+                            buildAlamatKotaCellHtml(updated.alamat, updated.kota),
+                            buildKontakCellHtml(updated.nohp, updated.email),
+                            buildAksiCellHtml(updated)
+                        ]).draw(false);
+                    } else if (editingRowNode) {
+                        const $tds = $(editingRowNode).find('td');
+                        $tds.eq(1).html(buildNamaTujuanCellHtml(updated.nama, updated.jk));
+                        $tds.eq(2).html('<span class="badge badge-info">' + escTujuanHtml(updated.kategori) + '</span>');
+                        $tds.eq(3).text(updated.jabatan || '-');
+                        $tds.eq(4).text(updated.instansi || '-');
+                        $tds.eq(5).html(buildAlamatKotaCellHtml(updated.alamat, updated.kota));
+                        $tds.eq(6).html(buildKontakCellHtml(updated.nohp, updated.email));
+                        $tds.eq(7).html(buildAksiCellHtml(updated));
+                    }
+
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: res.message || 'Data tujuan berhasil diperbarui',
+                        showConfirmButton: false,
+                        timer: 1800
+                    });
                 } else {
                     let errMsg = res.message;
                     if (res.errors) {
@@ -382,10 +518,15 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Delete Tujuan
-    $('.btn-delete-tujuan').on('click', function() {
-        let id = $(this).data('id');
-        let nama = $(this).data('nama');
+    // Delete Tujuan (delegated + hapus baris langsung tanpa reload)
+    $(document).on('click', '.btn-delete-tujuan', function() {
+        const $btn = $(this);
+        const id = $btn.attr('data-id');
+        const nama = $btn.attr('data-nama') || '';
+        let $tr = $btn.closest('tr');
+        if ($tr.hasClass('child')) {
+            $tr = $tr.prev();
+        }
         Swal.fire({
             title: 'Hapus Tujuan Surat?',
             text: 'Data tujuan "' + nama + '" akan dihapus.',
@@ -399,7 +540,19 @@ document.addEventListener('DOMContentLoaded', function() {
             if (result.isConfirmed) {
                 $.post('<?= base_url('backend/administrasi/tujuan/delete') ?>/' + id, function(res) {
                     if (res.success) {
-                        Swal.fire('Terhapus', res.message, 'success').then(() => location.reload());
+                        if (dtTujuan && $tr.length) {
+                            dtTujuan.row($tr[0]).remove().draw(false);
+                        } else if ($tr.length) {
+                            $tr.remove();
+                        }
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'success',
+                            title: res.message || 'Data tujuan dihapus',
+                            showConfirmButton: false,
+                            timer: 1800
+                        });
                     } else {
                         Swal.fire('Gagal', res.message, 'error');
                     }
