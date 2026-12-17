@@ -348,12 +348,10 @@
                                             if (strpos($hpWa, '0') === 0) $hpWa = '62' . substr($hpWa, 1);
                                             $jkLower = strtolower(trim((string) ($b['JenisKelamin'] ?? '')));
                                             $sapaan  = strpos($jkLower, 'l') === 0 ? 'Bapak' : (strpos($jkLower, 'p') === 0 ? 'Ibu' : 'Bapak/Ibu');
-                                            $teksWa  = "Assalamu'alaikum warahmatullahi wabarakatuh,\n"
-                                                . "Yth. {$sapaan} {$b['Nama']} ({$b['NamaTpq']}),\n\n"
-                                                . "Mohon kesediaannya untuk melakukan pengecekan dan validasi data pokok guru secara mandiri melalui tautan berikut:\n"
-                                                . "{$publicUrl}\n\n"
-                                                . "Terima kasih atas perhatian dan kerja samanya.\n"
-                                                . "Wassalamu'alaikum warahmatullahi wabarakatuh.";
+                                            $teksWa  = "Assalamu'alaikum\n"
+                                                . "{$sapaan} {$b['Nama']},\n\n"
+                                                . "Mohon bantuannya sebentar untuk cek dan validasi data guru di link berikut ya: {$publicUrl}\n\n"
+                                                . "Tinggal masukkan NIK atau No. HP saja dan ikutin petunjuknya. Terima kasih.";
                                             $pesanWa = rawurlencode($teksWa);
                                             ?>
                                             <a href="https://wa.me/<?= esc($hpWa) ?>?text=<?= $pesanWa ?>" target="_blank" class="btn btn-xs btn-success">

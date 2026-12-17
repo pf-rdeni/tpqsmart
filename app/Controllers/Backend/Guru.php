@@ -5284,6 +5284,7 @@ class Guru extends BaseController
             ->get()
             ->getResultArray();
 
+        helper(['text_format', 'nilai']);
         $kecFilter    = trim((string) ($cfg['kecamatan_filter'] ?? ''));
         $belumList    = [];
         $mandiriList  = [];
@@ -5292,12 +5293,14 @@ class Guru extends BaseController
             if ($kecFilter !== '' && strcasecmp(trim((string) ($r['Kecamatan'] ?? '')), $kecFilter) !== 0) {
                 continue;
             }
+            $namaGuruFmt = formatNamaGuru((string) ($r['Nama'] ?? ''));
+            $namaTpqFmt  = !empty($r['NamaTpq']) ? toTitleCase((string) $r['NamaTpq']) : '-';
             $v = $service->getValidationStatus($r);
             if ($v['mandiri_done']) {
                 $mandiriList[] = [
                     'IdGuru'       => $r['IdGuru'],
-                    'Nama'         => $r['Nama'],
-                    'NamaTpq'      => $r['NamaTpq'] ?: '-',
+                    'Nama'         => $namaGuruFmt,
+                    'NamaTpq'      => $namaTpqFmt,
                     'NoHp'         => $r['NoHp'] ?? '',
                     'submitted_at' => $v['mandiri_at'],
                     'perubahan'    => $v['mandiri_meta']['perubahan'] ?? [],
@@ -5308,9 +5311,9 @@ class Guru extends BaseController
                 $belumList[] = [
                     'IdGuru'       => $r['IdGuru'],
                     'IdTpq'        => $r['IdTpq'],
-                    'Nama'         => $r['Nama'],
+                    'Nama'         => $namaGuruFmt,
                     'JenisKelamin' => $r['JenisKelamin'] ?? '',
-                    'NamaTpq'      => $r['NamaTpq'] ?: '-',
+                    'NamaTpq'      => $namaTpqFmt,
                     'NoHp'         => $r['NoHp'] ?? '',
                 ];
             }
