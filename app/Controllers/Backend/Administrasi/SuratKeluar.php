@@ -1725,7 +1725,16 @@ class SuratKeluar extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Minimal harus tersisa 1 penerima pada surat']);
         }
 
-        $this->penerimaModel->delete($idPenerima);
+        $wasSent   = (($row['StatusKirim'] ?? 'Belum') === 'Sudah');
+        $openCount = (int) ($row['OpenCount'] ?? 0);
+        $wasOpened = ($openCount > 0 || !empty($row['OpenedAt']));
+
+        // Hapus permanen dari tbl_surat_penerima (sekaligus menonaktifkan AccessToken / link yang sudah terkirim)
+        $deleted = $this->penerimaModel->delete($idPenerima);
+        if (!$deleted) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Gagal menghapus data penerima dari database']);
+        }
+
         $remaining = $this->penerimaModel->where('IdSurat', $row['IdSurat'])->findAll();
         $tujuanNama = $surat['TujuanNama'];
         if (!empty($remaining) && strcasecmp(trim((string)$tujuanNama), trim((string)$row['NamaPenerima'])) === 0) {
@@ -1733,9 +1742,16 @@ class SuratKeluar extends BaseController
             $this->suratModel->update($row['IdSurat'], ['TujuanNama' => $tujuanNama]);
         }
 
+        $msg = $wasSent
+            ? 'Penerima berhasil dihapus dari database dan link yang sudah terkirim telah dinonaktifkan.'
+            : 'Penerima berhasil dihapus dari database.';
+
         return $this->response->setJSON([
             'success'       => true,
-            'message'       => 'Penerima berhasil dihapus',
+            'message'       => $msg,
+            'wasSent'       => $wasSent,
+            'wasOpened'     => $wasOpened,
+            'openCount'     => $openCount,
             'totalPenerima' => count($remaining),
             'tujuanNama'    => $tujuanNama,
         ]);

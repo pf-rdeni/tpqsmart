@@ -231,17 +231,6 @@
                                                 </span>
                                             </div>
                                         <?php endif; ?>
-                                        <?php if (($s['Status'] ?? '') !== 'Diarsipkan'): ?>
-                                            <div class="mt-1">
-                                                <button type="button" class="btn btn-xs btn-outline-primary btn-kelola-penerima"
-                                                        data-id="<?= $s['Id'] ?>"
-                                                        data-nomor="<?= esc($s['NomorSurat']) ?>"
-                                                        data-hal="<?= esc($s['Hal']) ?>"
-                                                        title="Tambah atau kelola penerima surat ini">
-                                                    <i class="fas fa-user-plus mr-1"></i>Tambah Tujuan
-                                                </button>
-                                            </div>
-                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="badge badge-<?= esc($s['WarnaKategori'] ?: 'secondary') ?>">
@@ -428,9 +417,14 @@
                             </a>
                         </li>
                     </ul>
-                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnRefreshPenerimaModal" title="Muat ulang daftar penerima dari server">
-                        <i class="fas fa-sync-alt mr-1"></i> Refresh
-                    </button>
+                    <div class="d-flex align-items-center" style="gap: 6px;">
+                        <button type="button" class="btn btn-sm btn-primary" id="btnOpenKelolaFromWa" title="Tambah atau kelola tujuan penerima surat ini">
+                            <i class="fas fa-user-plus mr-1"></i> Tambah Tujuan
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnRefreshPenerimaModal" title="Muat ulang daftar penerima dari server">
+                            <i class="fas fa-sync-alt mr-1"></i> Refresh
+                        </button>
+                    </div>
                 </div>
 
                 <div class="tab-content border border-top-0 rounded-bottom bg-white">
@@ -1015,6 +1009,9 @@ document.addEventListener('DOMContentLoaded', function() {
             ? '<small class="d-block text-primary mt-1"><i class="fas fa-eye"></i> Dibuka ' + item.openedAt + ' (' + item.openCount + 'x)</small>'
             : '<small class="d-block text-muted mt-1">Belum dibuka</small>';
 
+        const totalItemsCount = (currentPenerimaModalData.items || []).length;
+        const disableDelAttr = totalItemsCount <= 1 ? 'disabled title="Minimal 1 penerima"' : 'title="Hapus penerima & nonaktifkan link"';
+
         return '<tr data-penerima-id="' + item.id + '" data-item-index="' + idx + '">'
             + '<td class="align-middle text-center row-num">' + rowNum + '</td>'
             + '<td class="align-middle"><strong>' + $('<div>').text(item.nama).html() + '</strong>'
@@ -1027,6 +1024,7 @@ document.addEventListener('DOMContentLoaded', function() {
             +     '<button type="button" class="btn ' + (isSent ? 'btn-outline-success' : 'btn-success') + ' btn-send-wa-row" data-id="' + item.id + '" data-item-index="' + idx + '" title="' + (isSent ? 'Kirim Ulang via WhatsApp' : 'Kirim via WhatsApp') + '"><i class="fab fa-whatsapp"></i> ' + (isSent ? 'Ulang' : 'Kirim') + '</button>'
             +     '<button type="button" class="btn btn-outline-primary btn-copy-penerima-link" data-url="' + $('<div>').text(item.viewUrl).html() + '" title="Salin Link"><i class="fas fa-link"></i></button>'
             +     '<a href="' + $('<div>').text(item.viewUrl).html() + '" target="_blank" class="btn btn-outline-secondary" title="Buka Surat"><i class="fas fa-external-link-alt"></i></a>'
+            +     '<button type="button" class="btn btn-outline-danger btn-remove-wa-penerima" data-id="' + item.id + '" data-item-index="' + idx + '" ' + disableDelAttr + '><i class="fas fa-trash"></i></button>'
             +   '</div>'
             + '</td>'
             + '</tr>';
@@ -1085,6 +1083,9 @@ document.addEventListener('DOMContentLoaded', function() {
             $('#waLembagaSelect option[value="auto"]').text(autoLabel);
             restoreWaPrefsFromStorage();
             renderWaLivePreview();
+
+            const isArsip = (res.surat && res.surat.status === 'Diarsipkan');
+            $('#btnOpenKelolaFromWa').toggle(!isArsip);
 
             $('#modalPenerimaSuratInfo').html(
                 '<strong>Nomor:</strong> ' + $('<div>').text(res.surat.nomor).html()
@@ -1208,12 +1209,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             let rows = '';
-            items.forEach(function(it) {
-                const disableDel = items.length <= 1 ? 'disabled title="Minimal 1 penerima"' : 'title="Hapus penerima"';
+            items.forEach(function(it, idx) {
+                const disableDel = items.length <= 1 ? 'disabled title="Minimal 1 penerima"' : 'title="Hapus penerima & nonaktifkan link"';
+                const stBadge = it.openCount > 0
+                    ? '<span class="badge badge-danger ml-1" title="Sudah dilihat ' + it.openCount + 'x">Dilihat ' + it.openCount + 'x</span>'
+                    : (it.statusKirim === 'Sudah'
+                        ? '<span class="badge badge-warning ml-1">Terkirim</span>'
+                        : '<span class="badge badge-success ml-1">Aman</span>');
                 rows += '<tr>' +
-                    '<td><strong>' + escapeHtmlIdx(it.nama) + '</strong>' + (it.jabatan ? '<br><small class="text-muted">' + escapeHtmlIdx(it.jabatan) + '</small>' : '') + '</td>' +
+                    '<td><strong>' + escapeHtmlIdx(it.nama) + '</strong> ' + stBadge + (it.jabatan ? '<br><small class="text-muted">' + escapeHtmlIdx(it.jabatan) + '</small>' : '') + '</td>' +
                     '<td class="align-middle"><span class="badge badge-info">' + escapeHtmlIdx(it.tipe || 'Manual') + '</span></td>' +
-                    '<td class="text-center align-middle"><button type="button" class="btn btn-xs btn-danger btn-remove-kelola-penerima" data-id="' + it.id + '" ' + disableDel + '><i class="fas fa-trash"></i></button></td>' +
+                    '<td class="text-center align-middle"><button type="button" class="btn btn-xs btn-danger btn-remove-kelola-penerima" data-id="' + it.id + '" data-idx="' + idx + '" ' + disableDel + '><i class="fas fa-trash"></i></button></td>' +
                 '</tr>';
             });
             $('#tableKelolaPenerimaExisting tbody').html(rows);
@@ -1272,13 +1278,12 @@ document.addEventListener('DOMContentLoaded', function() {
         $('#kelolaDbList').html(html);
     }
 
-    $(document).on('click', '.btn-kelola-penerima', function() {
-        const idSurat = $(this).data('id');
-        const nomor   = $(this).data('nomor') || '-';
-        const hal     = $(this).data('hal') || '-';
+    let returnToWaModalAfterKelola = false;
+
+    function openKelolaPenerimaModal(idSurat, nomor, hal) {
         kelolaPenerimaDirty = false;
         $('#kelolaPenerimaSuratId').val(idSurat);
-        $('#kelolaPenerimaSuratInfo').html('<strong>Nomor:</strong> ' + escapeHtmlIdx(nomor) + ' &bull; <strong>Perihal:</strong> ' + escapeHtmlIdx(hal));
+        $('#kelolaPenerimaSuratInfo').html('<strong>Nomor:</strong> ' + escapeHtmlIdx(nomor || '-') + ' &bull; <strong>Perihal:</strong> ' + escapeHtmlIdx(hal || '-'));
         $('#kelolaDbSearch').val('');
         $('#kelolaManualNama').val('');
         $('#kelolaManualJabatan').val('');
@@ -1286,6 +1291,87 @@ document.addEventListener('DOMContentLoaded', function() {
         $('#modalKelolaPenerima').modal('show');
         loadKelolaPenerimaExisting(idSurat);
         loadKelolaDbRecipients();
+    }
+
+    $(document).on('click', '#btnOpenKelolaFromWa', function() {
+        if (!currentPenerimaSuratId) return;
+        const surat = currentPenerimaModalData.surat || {};
+        returnToWaModalAfterKelola = true;
+        $('#modalKirimWaPenerima').one('hidden.bs.modal', function() {
+            openKelolaPenerimaModal(currentPenerimaSuratId, surat.nomor || '-', surat.hal || '-');
+        });
+        $('#modalKirimWaPenerima').modal('hide');
+    });
+
+    function confirmRemovePenerimaSurat(item, idSurat, onSuccessReload) {
+        if (!item || !item.id) return;
+        const isSent = item.statusKirim === 'Sudah';
+        const openCnt = parseInt(item.openCount || 0, 10) || 0;
+        const isOpened = openCnt > 0 || !!item.openedAt;
+        const safeNama = escapeHtmlIdx(item.nama || 'Penerima');
+
+        let badgeHtml = '';
+        let infoHtml = '';
+        let iconType = 'success';
+        let confirmText = '<i class="fas fa-trash mr-1"></i> Ya, Hapus Penerima';
+        let confirmColor = '#d33';
+
+        if (!isSent && !isOpened) {
+            badgeHtml = '<span class="badge badge-success px-3 py-1 mb-2" style="font-size:0.85rem;"><i class="fas fa-shield-alt mr-1"></i> STATUS: AMAN DIHAPUS</span>';
+            infoHtml = '<p class="small mb-2">Penerima <strong>' + safeNama + '</strong> <strong>belum dikirim</strong> dan <strong>belum pernah dilihat</strong>.</p>'
+                + '<div class="alert alert-light border text-left small mb-0"><i class="fas fa-check-circle text-success mr-1"></i> Aman untuk dihapus permanen dari database penerima surat.</div>';
+            iconType = 'question';
+        } else if (isSent && !isOpened) {
+            badgeHtml = '<span class="badge badge-warning px-3 py-1 mb-2" style="font-size:0.85rem;"><i class="fas fa-exclamation-circle mr-1"></i> STATUS: SUDAH DIKIRIM (BELUM DILIHAT)</span>';
+            infoHtml = '<p class="small mb-2">Link surat untuk <strong>' + safeNama + '</strong> sudah dikirim' + (item.tanggalKirim ? ' (' + escapeHtmlIdx(item.tanggalKirim) + ')' : '') + ', namun <strong>belum pernah dibuka/dilihat</strong>.</p>'
+                + '<div class="alert alert-warning text-left small mb-0"><i class="fas fa-info-circle mr-1"></i> Menghapus akan menghapus data di database dan <strong>menonaktifkan link</strong> yang sudah terkirim sehingga tidak bisa dibuka lagi.</div>';
+            iconType = 'warning';
+            confirmText = '<i class="fas fa-trash mr-1"></i> Ya, Hapus &amp; Nonaktifkan Link';
+        } else {
+            badgeHtml = '<span class="badge badge-danger px-3 py-1 mb-2" style="font-size:0.85rem;"><i class="fas fa-exclamation-triangle mr-1"></i> STATUS: SURAT SUDAH DILIHAT (' + openCnt + 'x)</span>';
+            infoHtml = '<p class="small mb-2">Penerima <strong>' + safeNama + '</strong> <strong>sudah membuka/melihat surat</strong> sebanyak <strong>' + openCnt + 'x</strong>' + (item.openedAt ? ' (terakhir ' + escapeHtmlIdx(item.openedAt) + ')' : '') + '.</p>'
+                + '<div class="alert alert-danger text-left small mb-0"><i class="fas fa-exclamation-triangle mr-1"></i> Jika tetap dihapus, data penerima dan riwayat buka akan dihapus dari database serta <strong>link yang sudah terkirim akan dinonaktifkan</strong>.</div>';
+            iconType = 'warning';
+            confirmText = '<i class="fas fa-trash mr-1"></i> Tetap Hapus &amp; Nonaktifkan Link';
+        }
+
+        Swal.fire({
+            title: 'Konfirmasi Hapus Penerima',
+            icon: iconType,
+            html: '<div>' + badgeHtml + infoHtml + '</div>',
+            showCancelButton: true,
+            confirmButtonColor: confirmColor,
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: confirmText,
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post('<?= base_url('backend/administrasi/surat-keluar/ajax-remove-penerima') ?>/' + item.id, function(res) {
+                if (res.success) {
+                    kelolaPenerimaDirty = true;
+                    if (typeof onSuccessReload === 'function') {
+                        onSuccessReload();
+                    }
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, showConfirmButton: false, timer: 2000 });
+                } else {
+                    Swal.fire('Gagal', res.message || 'Gagal menghapus penerima', 'error');
+                }
+            }, 'json');
+        });
+    }
+
+    $(document).on('click', '.btn-remove-wa-penerima', function() {
+        const idx = parseInt($(this).data('item-index'), 10);
+        const item = (currentPenerimaModalData.items && currentPenerimaModalData.items[idx]) || null;
+        if (!item) return;
+        confirmRemovePenerimaSurat(item, currentPenerimaSuratId, function() {
+            loadPenerimaLinksModalData(currentPenerimaSuratId, true);
+        });
+    });
+
+    $(document).on('click', '.btn-kelola-penerima', function() {
+        returnToWaModalAfterKelola = false;
+        openKelolaPenerimaModal($(this).data('id'), $(this).data('nomor') || '-', $(this).data('hal') || '-');
     });
 
     $('#kelolaDbSourceType').on('change', loadKelolaDbRecipients);
@@ -1351,21 +1437,20 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     $(document).on('click', '.btn-remove-kelola-penerima', function() {
-        const idPenerima = $(this).data('id');
+        const idx = parseInt($(this).data('idx'), 10);
+        const item = (kelolaExistingItemsCache && kelolaExistingItemsCache[idx]) || { id: $(this).data('id'), nama: 'Penerima', statusKirim: 'Belum', openCount: 0 };
         const idSurat = $('#kelolaPenerimaSuratId').val();
-        $.post('<?= base_url('backend/administrasi/surat-keluar/ajax-remove-penerima') ?>/' + idPenerima, function(res) {
-            if (res.success) {
-                kelolaPenerimaDirty = true;
-                loadKelolaPenerimaExisting(idSurat);
-                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, showConfirmButton: false, timer: 1500 });
-            } else {
-                Swal.fire('Gagal', res.message || 'Gagal menghapus penerima', 'error');
-            }
-        }, 'json');
+        confirmRemovePenerimaSurat(item, idSurat, function() {
+            loadKelolaPenerimaExisting(idSurat);
+        });
     });
 
     $('#modalKelolaPenerima').on('hidden.bs.modal', function() {
-        if (kelolaPenerimaDirty) {
+        if (returnToWaModalAfterKelola && currentPenerimaSuratId > 0) {
+            returnToWaModalAfterKelola = false;
+            $('#modalKirimWaPenerima').modal('show');
+            loadPenerimaLinksModalData(currentPenerimaSuratId, true);
+        } else if (kelolaPenerimaDirty) {
             location.reload();
         }
     });
