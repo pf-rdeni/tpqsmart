@@ -48,13 +48,27 @@ if (empty($activeSumber)) {
             <!-- Filter Global Tahun & Sumber List -->
             <form method="GET" action="<?= base_url('backend/insentif/pembagian') ?>" class="border rounded p-2 mb-3 bg-light">
                 <div class="row align-items-end">
+                    <?php
+                    $yearOptions = range(max((int) date('Y') + 2, $tahun + 1), min(2024, $tahunPembanding));
+                    if (!in_array($tahun, $yearOptions, true)) $yearOptions[] = $tahun;
+                    if (!in_array($tahunPembanding, $yearOptions, true)) $yearOptions[] = $tahunPembanding;
+                    rsort($yearOptions);
+                    ?>
                     <div class="col-md-2 col-6 mb-2 mb-md-0">
                         <label class="small font-weight-bold mb-1">Tahun Aktif</label>
-                        <input type="number" name="tahun" class="form-control form-control-sm" value="<?= (int) $tahun ?>" min="2020" max="2099">
+                        <select name="tahun" class="form-control form-control-sm">
+                            <?php foreach ($yearOptions as $yr): ?>
+                                <option value="<?= (int) $yr ?>" <?= (int) $yr === (int) $tahun ? 'selected' : '' ?>><?= (int) $yr ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="col-md-2 col-6 mb-2 mb-md-0">
                         <label class="small font-weight-bold mb-1">Pembanding</label>
-                        <input type="number" name="pembanding" class="form-control form-control-sm" value="<?= (int) $tahunPembanding ?>" min="2020" max="2099">
+                        <select name="pembanding" class="form-control form-control-sm">
+                            <?php foreach ($yearOptions as $yr): ?>
+                                <option value="<?= (int) $yr ?>" <?= (int) $yr === (int) $tahunPembanding ? 'selected' : '' ?>><?= (int) $yr ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="col-md-6 mb-2 mb-md-0">
                         <label class="small font-weight-bold mb-1">Sumber Aktif Penerima Insentif Kab.</label>
@@ -676,7 +690,7 @@ $(function() {
             + '<tr><td>4</td><td class="font-weight-bold">Serah Terima ke Bendahara</td>' + tdA4 + '<td></td></tr>'
             + '<tr class="bg-light font-weight-bold"><td colspan="' + (SUMBER_LIST.length + 3) + '">B. Jumlah Guru</td></tr>'
             + '<tr><td>1</td><td>Penerima BPR</td>' + tdB1 + '<td class="text-right font-weight-bold">' + calc.totalB1 + '</td></tr>'
-            + '<tr><td>2</td><td>Total Pembagi Guru TPQ (Kuota ' + calc.totalKuota + ' + Kas ' + calc.tambahanKas + ')</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right font-weight-bold">' + calc.totalB2 + '</td></tr>'
+            + '<tr><td>2</td><td>Guru TPQ se-SKL</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right font-weight-bold">' + calc.totalB2 + '</td></tr>'
             + '<tr class="bg-light font-weight-bold"><td colspan="' + (SUMBER_LIST.length + 3) + '">C. Kalkulasi</td></tr>'
             + '<tr><td>1</td><td>Total Keseluruhan (A2 × B1)</td>' + tdC1 + '<td class="text-right font-weight-bold">' + fmtRp(calc.totalC1) + '</td></tr>'
             + '<tr><td>2</td><td>Nominal Rata-rata (C1 / B2)</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right">Rp ' + calc.rataC2.toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '</td></tr>'
