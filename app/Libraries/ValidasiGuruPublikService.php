@@ -23,6 +23,8 @@ class ValidasiGuruPublikService
             'wa_grup_link'             => '',
             'aktifkan_data_opsional'   => false,
             'aktifkan_upload_lampiran' => false,
+            'batas_waktu_aktif'        => true,
+            'batas_waktu_menit'        => 30,
         ];
     }
 
@@ -62,6 +64,8 @@ class ValidasiGuruPublikService
             'wa_grup_link'             => trim((string) ($input['wa_grup_link'] ?? '')),
             'aktifkan_data_opsional'   => !empty($input['aktifkan_data_opsional']),
             'aktifkan_upload_lampiran' => !empty($input['aktifkan_upload_lampiran']),
+            'batas_waktu_aktif'        => !empty($input['batas_waktu_aktif']),
+            'batas_waktu_menit'        => max(5, min(1440, (int) ($input['batas_waktu_menit'] ?? 30))),
         ];
 
         $toolsModel = new ToolsModel();

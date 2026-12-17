@@ -268,6 +268,18 @@
                                         <input type="checkbox" class="custom-control-input" id="cfgProgres" name="tampilkan_progres_publik" value="1" <?= !empty($cfg['tampilkan_progres_publik']) ? 'checked' : '' ?>>
                                         <label class="custom-control-label" for="cfgProgres">Tampilkan Progress Bar &amp; Detail TPQ di halaman publik</label>
                                     </div>
+                                    <div class="form-row align-items-center mb-2">
+                                        <div class="col-auto">
+                                            <div class="custom-control custom-checkbox">
+                                                <input type="checkbox" class="custom-control-input" id="cfgBatasWaktu" name="batas_waktu_aktif" value="1" <?= !empty($cfg['batas_waktu_aktif']) ? 'checked' : '' ?>>
+                                                <label class="custom-control-label" for="cfgBatasWaktu">Aktifkan Batas Waktu Pengisian</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-auto d-flex align-items-center" style="gap: 6px;">
+                                            <input type="number" name="batas_waktu_menit" id="cfgBatasMenit" class="form-control form-control-sm" style="width: 80px;" min="5" max="1440" value="<?= (int) ($cfg['batas_waktu_menit'] ?? 30) ?>">
+                                            <span class="small text-muted">menit (default 30)</span>
+                                        </div>
+                                    </div>
                                     <hr class="my-2">
                                     <div class="small text-muted font-weight-bold mb-1">Opsi Lanjutan</div>
                                     <div class="custom-control custom-checkbox mb-1">

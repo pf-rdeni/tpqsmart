@@ -326,7 +326,12 @@
             <div class="vg-card">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="font-weight-bold text-success" id="wizardStepTitle">Langkah 1 dari 4: Identitas</span>
-                    <button type="button" class="btn btn-xs btn-outline-secondary" id="btnWizardKeluar">Ganti Akun</button>
+                    <div class="d-flex align-items-center" style="gap: 6px;">
+                        <span id="wizTimerBadge" class="badge badge-light border text-muted d-none" style="font-size: 0.85rem;">
+                            <i class="far fa-clock mr-1"></i><span id="wizTimerText">--:--</span>
+                        </span>
+                        <button type="button" class="btn btn-xs btn-outline-secondary" id="btnWizardKeluar">Ganti Akun</button>
+                    </div>
                 </div>
                 <div class="vg-step-pills">
                     <div class="vg-step-pill active" data-step="1"></div>
@@ -701,6 +706,53 @@
     let cropperInst = null;
     let progresTpqCache = [];
     let hasSubmittedValidasi = false;
+
+    let sessionTimerHandle = null;
+
+    function handleSessionExpiredUi(customMsg) {
+        if (sessionTimerHandle) {
+            clearInterval(sessionTimerHandle);
+            sessionTimerHandle = null;
+        }
+        hasSubmittedValidasi = true;
+        Swal.fire({
+            icon: 'warning',
+            title: 'Waktu Sesi Habis',
+            text: customMsg || 'Waktu sesi pengisian sudah habis. Silakan masukkan kembali NIK atau No. HP Anda untuk melanjutkan.',
+            confirmButtonText: 'Masuk Kembali',
+            confirmButtonColor: '#16a34a',
+            allowOutsideClick: false
+        }).then(function() {
+            window.location.href = BASE_URL + '/validasi-guru?reset=1';
+        });
+    }
+
+    function startWizardSessionTimer(batasAktif, expiresAtUnix) {
+        if (sessionTimerHandle) clearInterval(sessionTimerHandle);
+        if (!batasAktif || !expiresAtUnix) {
+            $('#wizTimerBadge').addClass('d-none');
+            return;
+        }
+        $('#wizTimerBadge').removeClass('d-none');
+        function tick() {
+            if (hasSubmittedValidasi) {
+                clearInterval(sessionTimerHandle);
+                return;
+            }
+            const rem = Math.max(0, expiresAtUnix - Math.floor(Date.now() / 1000));
+            const m = Math.floor(rem / 60);
+            const s = rem % 60;
+            $('#wizTimerText').text((m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s);
+            if (rem <= 120) {
+                $('#wizTimerBadge').removeClass('badge-light text-muted').addClass('badge-warning text-dark');
+            }
+            if (rem <= 0) {
+                handleSessionExpiredUi();
+            }
+        }
+        tick();
+        sessionTimerHandle = setInterval(tick, 1000);
+    }
 
     function isWizardActive() {
         return !$('#screenWizard').hasClass('d-none') && !hasSubmittedValidasi;
@@ -1193,6 +1245,7 @@
             if (lampiranList.length > 0 || UPLOAD_LAMPIRAN_ENABLED) {
                 $('#btnOpenLampiranSheet').fadeIn(150);
             }
+            startWizardSessionTimer(res.batas_waktu_aktif, res.session_expires_at);
             goStep(1);
         }, 'json').fail(function(xhr) {
             const json = xhr.responseJSON || {};
@@ -1364,6 +1417,10 @@
 
         $.post(BASE_URL + '/validasi-guru/simpan', payload, function(res) {
             if (!res.success) {
+                if (res.expired) {
+                    handleSessionExpiredUi(res.message);
+                    return;
+                }
                 showAlert($('#wizardAlertBox'), esc(res.message || 'Gagal menyimpan data.'), 'danger');
                 return;
             }
@@ -1596,6 +1653,7 @@
                 $('#screenLogin').addClass('d-none');
                 $('#screenWizard').removeClass('d-none');
                 if (lampiranList.length > 0 || UPLOAD_LAMPIRAN_ENABLED) $('#btnOpenLampiranSheet').fadeIn(150);
+                startWizardSessionTimer(res.batas_waktu_aktif, res.session_expires_at);
                 goStep((savedDraft && savedDraft.step) ? savedDraft.step : 1);
             }, 'json');
         });

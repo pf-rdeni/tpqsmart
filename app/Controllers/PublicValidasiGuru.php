@@ -170,9 +170,12 @@ class PublicValidasiGuru extends BaseController
 
         // Lolos cek awal: reset rate limit, simpan pending di session
         $this->clearRateLimit();
+        $sessionSec = !empty($cfg['batas_waktu_aktif'])
+            ? max(300, ((int) ($cfg['batas_waktu_menit'] ?? 30)) * 60)
+            : 86400;
         session()->set([
             'vg_pending_id'  => (string) $guru['IdGuru'],
-            'vg_pending_exp' => time() + 900,
+            'vg_pending_exp' => time() + $sessionSec,
         ]);
 
         $tpqModel = new TpqModel();
@@ -267,9 +270,13 @@ class PublicValidasiGuru extends BaseController
         }
 
         $this->clearRateLimit();
+        $sessionSec = !empty($cfg['batas_waktu_aktif'])
+            ? max(300, ((int) ($cfg['batas_waktu_menit'] ?? 30)) * 60)
+            : 86400;
+        $verifiedExp = time() + $sessionSec;
         session()->set([
             'vg_verified_id'  => $pendingId,
-            'vg_verified_exp' => time() + 1800,
+            'vg_verified_exp' => $verifiedExp,
         ]);
 
         // Pecah gelar depan/belakang konsisten dengan form backend
@@ -292,8 +299,10 @@ class PublicValidasiGuru extends BaseController
         }
 
         return $this->response->setJSON([
-            'success'      => true,
-            'lampiranList' => $lampiranList,
+            'success'            => true,
+            'batas_waktu_aktif'  => !empty($cfg['batas_waktu_aktif']),
+            'session_expires_at' => $verifiedExp,
+            'lampiranList'       => $lampiranList,
             'guru'         => [
                 'IdGuru'             => $guru['IdGuru'],
                 'NamaTpq'            => $tpq['NamaTpq'] ?? ($guru['TempatTugas'] ?? '-'),
