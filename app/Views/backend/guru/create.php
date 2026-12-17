@@ -21,49 +21,88 @@
                 </div>
             <?php endif; ?>
             <form action="<?= base_url('backend/guru/store') ?>" method="POST">
-                <div class="form-group">
-                    <label for="IdTpq">TPQ</label>
-                    <select class="form-control" id="IdTpq" name="IdTpq" required <?= session()->get('IdTpq') ? 'disabled' : '' ?>>
-                        <option value="">Pilih TPQ</option>
-                        <?php foreach ($tpq as $dataTpq): ?>
-                            <?php if (session()->get('IdTpq') == $dataTpq['IdTpq']): ?>
-                                <option value="<?= $dataTpq['IdTpq'] ?>" selected data-nama="<?= $dataTpq['NamaTpq'] ?>">
-                                    <?= $dataTpq['NamaTpq'] ?> - <?= $dataTpq['KelurahanDesa'] ?>
-                                </option>
-                            <?php else: ?>
-                                <option value="<?= $dataTpq['IdTpq'] ?>" data-nama="<?= $dataTpq['NamaTpq'] ?>">
-                                    <?= $dataTpq['NamaTpq'] ?> - <?= $dataTpq['KelurahanDesa'] ?>
-                                </option>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    </select>
-                    <div id="IdTpqError" class="invalid-feedback"></div>
-                </div>
+                <ul class="nav nav-tabs mb-3" id="createGuruTabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" id="create-tab-pokok" data-toggle="tab" href="#createTabPokok" role="tab">
+                            <i class="fas fa-id-card mr-1"></i> Data Pokok
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="create-tab-opsional" data-toggle="tab" href="#createTabOpsional" role="tab">
+                            <i class="fas fa-sliders-h mr-1"></i> Data Opsional
+                        </a>
+                    </li>
+                </ul>
 
-                <input type="hidden" id="TempatTugas" name="TempatTugas" required>
-
+                <div class="tab-content" id="createGuruTabsContent">
+                <div class="tab-pane fade show active" id="createTabPokok" role="tabpanel">
                 <div class="row">
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="IdGuru">NIK</label>
-                            <input type="text" class="form-control" id="IdGuru" name="IdGuru" required pattern="^[1-9]\d{15}$" maxlength="16">
-                            <div id="IdGuruError" class="invalid-feedback"></div>
+                    <div class="col-md-3 mb-3 text-center">
+                        <label class="d-block font-weight-bold">Foto Profil (3:4)</label>
+                        <img id="createPreviewPhotoProfil" src="/images/no-photo.jpg" alt="Preview Photo"
+                            class="img-thumbnail mx-auto d-block" style="width: 100%; max-width: 165px; height: 220px; object-fit: cover;">
+                        <div class="mt-2 d-flex justify-content-center" style="gap: 6px;">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('createPhotoProfilInput').click()">
+                                <i class="fas fa-upload"></i> Upload
+                            </button>
+                            <button type="button" class="btn btn-sm btn-success" onclick="GuruFotoProfil.openCamera('createPreviewPhotoProfil', 'createFotoProfilCropped')">
+                                <i class="fas fa-camera"></i> Kamera
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="GuruFotoProfil.editCurrent('createPreviewPhotoProfil', 'createFotoProfilCropped')" title="Edit / Crop Ulang">
+                                <i class="fas fa-crop-alt"></i>
+                            </button>
                         </div>
+                        <small class="text-muted d-block mt-1">Rasio 3:4 (Pas Foto Studio)</small>
+                        <input type="file" id="createPhotoProfilInput" accept=".jpg,.jpeg,.png,.webp,image/*" style="display:none;"
+                            onchange="GuruFotoProfil.openFromFile(this, 'createPreviewPhotoProfil', 'createFotoProfilCropped')">
+                        <input type="hidden" name="foto_profil_cropped" id="createFotoProfilCropped" value="">
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-9">
                         <div class="form-group">
-                            <label for="NoHp">No Handphone</label>
-                            <input type="text" class="form-control" id="NoHp" name="NoHp" required pattern="^[0-9]{10,13}$" placeholder="Contoh: 081234567890">
-                            <div id="NoHpError" class="invalid-feedback"></div>
+                            <label for="IdTpq">TPQ</label>
+                            <select class="form-control" id="IdTpq" name="IdTpq" required <?= session()->get('IdTpq') ? 'disabled' : '' ?>>
+                                <option value="">Pilih TPQ</option>
+                                <?php foreach ($tpq as $dataTpq): ?>
+                                    <?php if (session()->get('IdTpq') == $dataTpq['IdTpq']): ?>
+                                        <option value="<?= $dataTpq['IdTpq'] ?>" selected data-nama="<?= $dataTpq['NamaTpq'] ?>" data-kelurahan="<?= esc($dataTpq['KelurahanDesa'] ?? '') ?>">
+                                            <?= $dataTpq['NamaTpq'] ?> - <?= $dataTpq['KelurahanDesa'] ?>
+                                        </option>
+                                    <?php else: ?>
+                                        <option value="<?= $dataTpq['IdTpq'] ?>" data-nama="<?= $dataTpq['NamaTpq'] ?>" data-kelurahan="<?= esc($dataTpq['KelurahanDesa'] ?? '') ?>">
+                                            <?= $dataTpq['NamaTpq'] ?> - <?= $dataTpq['KelurahanDesa'] ?>
+                                        </option>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </select>
+                            <div id="IdTpqError" class="invalid-feedback"></div>
                         </div>
-                    </div>
-                    <div class="col-md-4">
+
+                        <input type="hidden" id="TempatTugas" name="TempatTugas" required>
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="IdGuru">NIK</label>
+                                    <input type="text" class="form-control" id="IdGuru" name="IdGuru" required pattern="^[1-9]\d{15}$" maxlength="16">
+                                    <div id="IdGuruError" class="invalid-feedback"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="NoHp">No Handphone</label>
+                                    <input type="text" class="form-control" id="NoHp" name="NoHp" required pattern="^[0-9]{10,13}$" placeholder="Contoh: 081234567890">
+                                    <div id="NoHpError" class="invalid-feedback"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
                         <div class="form-group">
                             <label for="TanggalMulaiTugas">Tanggal Mulai Tugas</label>
                             <input type="date" class="form-control" id="TanggalMulaiTugas" name="TanggalMulaiTugas" required>
                         </div>
                     </div>
                 </div>
+                </div><!-- /.col-md-9 -->
+                </div><!-- /.row -->
                 <div class="row">
                     <div class="col-md-3">
                         <div class="form-group">
@@ -195,6 +234,54 @@
                 <div class="form-group">
                     <input type="hidden" name="IdTpq" value="<?= session()->get('IdTpq') ?>">
                 </div>
+                </div><!-- /#createTabPokok -->
+
+                <div class="tab-pane fade" id="createTabOpsional" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="Npwp">NPWP</label>
+                                <input type="text" class="form-control" id="Npwp" name="Npwp" placeholder="Nomor NPWP (Opsional)">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="NoSk">No. SK Pengangkatan</label>
+                                <input type="text" class="form-control" id="NoSk" name="NoSk" placeholder="Nomor SK (Opsional)">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="Profesi">Profesi / Pekerjaan Utama</label>
+                                <select class="form-control" id="Profesi" name="Profesi">
+                                    <option value="">-- Pilih Profesi --</option>
+                                    <?php foreach (\App\Models\GuruModel::PROFESI_OPTIONS as $opt): ?>
+                                        <option value="<?= esc($opt) ?>"><?= esc($opt) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="Jabatan">Jabatan di Lembaga</label>
+                                <select class="form-control" id="Jabatan" name="Jabatan">
+                                    <option value="">-- Pilih Jabatan --</option>
+                                    <?php foreach (\App\Models\GuruModel::JABATAN_OPTIONS as $opt): ?>
+                                        <option value="<?= esc($opt) ?>"><?= esc($opt) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="AlamatTugas">Alamat Tempat Tugas</label>
+                        <textarea class="form-control" id="AlamatTugas" name="AlamatTugas" rows="2" placeholder="Alamat lengkap tempat bertugas (Opsional)"></textarea>
+                    </div>
+                </div><!-- /#createTabOpsional -->
+                </div><!-- /.tab-content -->
+
                 <button type="submit" class="btn btn-primary">Simpan</button>
                 <a href="<?= base_url('backend/guru/show') ?>" class="btn btn-secondary">Kembali</a>
             </form>
@@ -206,6 +293,7 @@
 <?= $this->endSection(); ?>
 
 <?= $this->section('scripts'); ?>
+<?= $this->include('backend/guru/fotoProfilCropperJs'); ?>
 <script>
     // Menggunakan ID input untuk menentukan apakah itu NIK atau KK    
     function validasiNomorKkNik(inputId) {
@@ -813,17 +901,35 @@
         validasiNoRekBpr();
         validasiNoRekRiauKepri();
 
+        <?php
+        $defaultTpqKel  = '';
+        $defaultTpqKec  = 'Seri Kuala Lobam';
+        $defaultTpqKab  = 'Kabupaten Bintan';
+        $defaultTpqProv = 'Kepulauan Riau';
+        $sessionTpqId   = session()->get('IdTpq');
+        if ($sessionTpqId && !empty($tpq)) {
+            foreach ($tpq as $itemTpq) {
+                if ((string) ($itemTpq['IdTpq'] ?? '') === (string) $sessionTpqId) {
+                    $defaultTpqKel = trim((string) ($itemTpq['KelurahanDesa'] ?? ''));
+                    if (!empty($itemTpq['Kecamatan'])) $defaultTpqKec = trim((string) $itemTpq['Kecamatan']);
+                    if (!empty($itemTpq['Kabupaten'])) $defaultTpqKab = trim((string) $itemTpq['Kabupaten']);
+                    if (!empty($itemTpq['Provinsi']))  $defaultTpqProv = trim((string) $itemTpq['Provinsi']);
+                    break;
+                }
+            }
+        }
+        ?>
         if (typeof window.initWilayahCascading === 'function') {
-            window.initWilayahCascading({
+            window.wilayahCreateCtrl = window.initWilayahCascading({
                 baseUrl: '<?= rtrim(base_url(), '/') ?>',
                 provSel: '#Provinsi',
                 kabSel:  '#Kabupaten',
                 kecSel:  '#Kecamatan',
                 kelSel:  '#KelurahanDesa',
-                initProv: <?= json_encode((string) old('Provinsi', 'Kepulauan Riau')) ?>,
-                initKab:  <?= json_encode((string) old('Kabupaten', 'Kabupaten Bintan')) ?>,
-                initKec:  <?= json_encode((string) old('Kecamatan', '')) ?>,
-                initKel:  <?= json_encode((string) old('KelurahanDesa', '')) ?>
+                initProv: <?= json_encode((string) old('Provinsi', $defaultTpqProv)) ?>,
+                initKab:  <?= json_encode((string) old('Kabupaten', $defaultTpqKab)) ?>,
+                initKec:  <?= json_encode((string) old('Kecamatan', $defaultTpqKec)) ?>,
+                initKel:  <?= json_encode((string) old('KelurahanDesa', $defaultTpqKel)) ?>
             });
         }
     });

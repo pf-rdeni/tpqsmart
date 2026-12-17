@@ -6,6 +6,34 @@ use CodeIgniter\Model;
 
 class GuruModel extends Model
 {
+    public const PROFESI_OPTIONS = [
+        'Guru',
+        'Guru Mengaji',
+        'Wiraswasta',
+        'Karyawan Swasta',
+        'Pedagang',
+        'Petani / Nelayan',
+        'Ibu Rumah Tangga',
+        'PNS / P3K',
+        'Honorer',
+        'Pelajar / Mahasiswa',
+        'Lainnya',
+    ];
+
+    public const JABATAN_OPTIONS = [
+        'Kepala Yayasan',
+        'Kepala TPQ',
+        'Kepala MDTA',
+        'Ketua',
+        'Sekretaris',
+        'Bendahara',
+        'Wali Kelas',
+        'Guru Kelas',
+        'Guru',
+        'Staff / Tata Usaha',
+        'Lainnya',
+    ];
+
     protected $table      = 'tbl_guru';
     //tambhkan setting lainya
     protected $primaryKey = 'IdGuru';

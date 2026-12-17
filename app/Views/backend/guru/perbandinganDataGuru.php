@@ -76,30 +76,70 @@
                         <div class="card-body py-2 px-3">
                             <input type="hidden" name="IdGuru" value="<?= esc($guru['IdGuru']) ?>">
 
-                            <div class="row">
-                                <div class="col-md-12 form-group mb-2">
-                                    <label class="small font-weight-bold mb-1">NIK (IdGuru — Read Only)</label>
-                                    <input type="text" class="form-control form-control-sm bg-light" value="<?= esc($guru['IdGuru']) ?>" readonly>
-                                </div>
-                            </div>
+                            <ul class="nav nav-tabs nav-tabs-sm mb-2" id="valGuruTabs" role="tablist">
+                                <li class="nav-item">
+                                    <a class="nav-link active py-1 px-2 small font-weight-bold" id="val-tab-pokok" data-toggle="tab" href="#valTabPokok" role="tab">
+                                        <i class="fas fa-id-card mr-1"></i> Data Pokok
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link py-1 px-2 small font-weight-bold" id="val-tab-opsional" data-toggle="tab" href="#valTabOpsional" role="tab">
+                                        <i class="fas fa-sliders-h mr-1"></i> Data Opsional
+                                    </a>
+                                </li>
+                            </ul>
 
-                            <div class="row">
-                                <div class="col-md-3 form-group mb-2">
-                                    <label class="small font-weight-bold mb-1">Gelar Depan</label>
-                                    <input type="text" name="GelarDepan" id="valGelarDepan" class="form-control form-control-sm"
-                                           value="<?= esc($gelarDepan ?? '') ?>" placeholder="dr., Dr., Prof., H., Hj.">
-                                    <div id="valGelarDepanError" class="invalid-feedback"></div>
+                            <div class="tab-content" id="valGuruTabsContent">
+                            <div class="tab-pane fade show active" id="valTabPokok" role="tabpanel">
+                            <?php
+                            $valFotoUrl = !empty($guru['LinkPhoto'])
+                                ? base_url('uploads/profil/user/' . $guru['LinkPhoto'])
+                                : '/images/no-photo.jpg';
+                            ?>
+                            <div class="row mb-2">
+                                <div class="col-md-4 text-center mb-2">
+                                    <label class="small font-weight-bold d-block mb-1">Foto Profil (3:4)</label>
+                                    <img id="valPreviewPhotoProfil" src="<?= esc($valFotoUrl) ?>" alt="Foto Profil Guru"
+                                        class="img-thumbnail mx-auto d-block" style="width: 100%; max-width: 130px; height: 173px; object-fit: cover;">
+                                    <div class="mt-1 d-flex justify-content-center" style="gap: 4px;">
+                                        <button type="button" class="btn btn-xs btn-primary" onclick="document.getElementById('valPhotoProfilInput').click()">
+                                            <i class="fas fa-upload"></i> Upload
+                                        </button>
+                                        <button type="button" class="btn btn-xs btn-success" onclick="GuruFotoProfil.openCamera('valPreviewPhotoProfil', 'valFotoProfilCropped')">
+                                            <i class="fas fa-camera"></i> Kamera
+                                        </button>
+                                        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="GuruFotoProfil.editCurrent('valPreviewPhotoProfil', 'valFotoProfilCropped')" title="Crop Ulang">
+                                            <i class="fas fa-crop-alt"></i>
+                                        </button>
+                                    </div>
+                                    <input type="file" id="valPhotoProfilInput" accept=".jpg,.jpeg,.png,.webp,image/*" style="display:none;"
+                                        onchange="GuruFotoProfil.openFromFile(this, 'valPreviewPhotoProfil', 'valFotoProfilCropped')">
+                                    <input type="hidden" name="foto_profil_cropped" id="valFotoProfilCropped" value="">
                                 </div>
-                                <div class="col-md-5 form-group mb-2">
-                                    <label class="small font-weight-bold mb-1">Nama Lengkap <span class="text-danger">*</span></label>
-                                    <input type="text" name="Nama" id="valNama" class="form-control form-control-sm"
-                                           value="<?= esc($namaTanpaGelar ?? ($guru['Nama'] ?? '')) ?>" required>
-                                </div>
-                                <div class="col-md-4 form-group mb-2">
-                                    <label class="small font-weight-bold mb-1">Gelar Belakang</label>
-                                    <input type="text" name="GelarBelakang" id="valGelarBelakang" class="form-control form-control-sm"
-                                           value="<?= esc($gelarBelakang ?? '') ?>" placeholder="S.Pd, S.Kom, M.Pd">
-                                    <div id="valGelarBelakangError" class="invalid-feedback"></div>
+                                <div class="col-md-8">
+                                    <div class="form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">NIK (IdGuru — Read Only)</label>
+                                        <input type="text" class="form-control form-control-sm bg-light" value="<?= esc($guru['IdGuru']) ?>" readonly>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Gelar Depan</label>
+                                            <input type="text" name="GelarDepan" id="valGelarDepan" class="form-control form-control-sm"
+                                                   value="<?= esc($gelarDepan ?? '') ?>" placeholder="dr., Dr., Prof., H., Hj.">
+                                            <div id="valGelarDepanError" class="invalid-feedback"></div>
+                                        </div>
+                                        <div class="col-md-8 form-group mb-2">
+                                            <label class="small font-weight-bold mb-1">Nama Lengkap <span class="text-danger">*</span></label>
+                                            <input type="text" name="Nama" id="valNama" class="form-control form-control-sm"
+                                                   value="<?= esc($namaTanpaGelar ?? ($guru['Nama'] ?? '')) ?>" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">Gelar Belakang</label>
+                                        <input type="text" name="GelarBelakang" id="valGelarBelakang" class="form-control form-control-sm"
+                                               value="<?= esc($gelarBelakang ?? '') ?>" placeholder="S.Pd, S.Kom, M.Pd">
+                                        <div id="valGelarBelakangError" class="invalid-feedback"></div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -124,13 +164,30 @@
                             </div>
 
                             <div class="row">
-                                <div class="col-md-4 form-group mb-2">
-                                    <label class="small font-weight-bold mb-1">Agama</label>
-                                    <input type="text" name="Agama" class="form-control form-control-sm" value="<?= esc($guru['Agama'] ?? 'Islam') ?>">
-                                </div>
-                                <div class="col-md-8 form-group mb-2">
+                                <div class="col-md-12 form-group mb-2">
                                     <label class="small font-weight-bold mb-1">Pendidikan Terakhir</label>
-                                    <input type="text" name="PendidikanTerakhir" class="form-control form-control-sm" value="<?= esc($guru['PendidikanTerakhir'] ?? '') ?>">
+                                    <?php
+                                    $curPend = trim((string) ($guru['PendidikanTerakhir'] ?? ''));
+                                    $pendOpts = ['SD', 'SMP', 'SMA', 'D1', 'D2', 'D3', 'D4', 'S1', 'S2', 'S3'];
+                                    $hasExactPend = false;
+                                    foreach ($pendOpts as $pOpt) {
+                                        if (strcasecmp($curPend, $pOpt) === 0) {
+                                            $hasExactPend = true;
+                                            break;
+                                        }
+                                    }
+                                    ?>
+                                    <select name="PendidikanTerakhir" class="form-control form-control-sm">
+                                        <option value="">-- Pilih Pendidikan Terakhir --</option>
+                                        <?php if ($curPend !== '' && !$hasExactPend): ?>
+                                            <option value="<?= esc($curPend) ?>" selected><?= esc($curPend) ?></option>
+                                        <?php endif; ?>
+                                        <?php foreach ($pendOpts as $pOpt): ?>
+                                            <option value="<?= esc($pOpt) ?>" <?= strcasecmp($curPend, $pOpt) === 0 ? 'selected' : '' ?>>
+                                                <?= esc($pOpt) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 </div>
                             </div>
 
@@ -170,6 +227,97 @@
                                     <select name="KelurahanDesa" id="valKelurahanDesa" class="form-control form-control-sm"></select>
                                 </div>
                             </div>
+                            </div><!-- /#valTabPokok -->
+
+                            <div class="tab-pane fade" id="valTabOpsional" role="tabpanel">
+                                <div class="row">
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">No. HP / WhatsApp</label>
+                                        <input type="text" name="NoHp" class="form-control form-control-sm" value="<?= esc($guru['NoHp'] ?? '') ?>">
+                                    </div>
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">TMT Mengajar</label>
+                                        <input type="date" name="TanggalMulaiTugas" class="form-control form-control-sm" value="<?= esc($guru['TanggalMulaiTugas'] ?? '') ?>">
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">No. Rek BPR (Kab.)</label>
+                                        <input type="text" name="NoRekBpr" class="form-control form-control-sm" value="<?= esc($guru['NoRekBpr'] ?? '') ?>">
+                                    </div>
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">No. Rek BRK (Prov.)</label>
+                                        <input type="text" name="NoRekRiauKepri" class="form-control form-control-sm" value="<?= esc($guru['NoRekRiauKepri'] ?? '') ?>">
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">NPWP</label>
+                                        <input type="text" name="Npwp" class="form-control form-control-sm" value="<?= esc($guru['Npwp'] ?? '') ?>">
+                                    </div>
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">No. SK</label>
+                                        <input type="text" name="NoSk" class="form-control form-control-sm" value="<?= esc($guru['NoSk'] ?? '') ?>">
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">Profesi / Pekerjaan Utama</label>
+                                        <?php
+                                        $curProf = trim((string) ($guru['Profesi'] ?? ''));
+                                        $profOpts = \App\Models\GuruModel::PROFESI_OPTIONS;
+                                        $hasExactProf = false;
+                                        foreach ($profOpts as $pOpt) {
+                                            if (strcasecmp($curProf, $pOpt) === 0) {
+                                                $hasExactProf = true;
+                                                break;
+                                            }
+                                        }
+                                        ?>
+                                        <select name="Profesi" class="form-control form-control-sm">
+                                            <option value="">-- Pilih Profesi --</option>
+                                            <?php if ($curProf !== '' && !$hasExactProf): ?>
+                                                <option value="<?= esc($curProf) ?>" selected><?= esc($curProf) ?></option>
+                                            <?php endif; ?>
+                                            <?php foreach ($profOpts as $pOpt): ?>
+                                                <option value="<?= esc($pOpt) ?>" <?= strcasecmp($curProf, $pOpt) === 0 ? 'selected' : '' ?>>
+                                                    <?= esc($pOpt) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 form-group mb-2">
+                                        <label class="small font-weight-bold mb-1">Jabatan di Lembaga</label>
+                                        <?php
+                                        $curJab = trim((string) ($guru['Jabatan'] ?? ''));
+                                        $jabOpts = \App\Models\GuruModel::JABATAN_OPTIONS;
+                                        $hasExactJab = false;
+                                        foreach ($jabOpts as $jOpt) {
+                                            if (strcasecmp($curJab, $jOpt) === 0) {
+                                                $hasExactJab = true;
+                                                break;
+                                            }
+                                        }
+                                        ?>
+                                        <select name="Jabatan" class="form-control form-control-sm">
+                                            <option value="">-- Pilih Jabatan --</option>
+                                            <?php if ($curJab !== '' && !$hasExactJab): ?>
+                                                <option value="<?= esc($curJab) ?>" selected><?= esc($curJab) ?></option>
+                                            <?php endif; ?>
+                                            <?php foreach ($jabOpts as $jOpt): ?>
+                                                <option value="<?= esc($jOpt) ?>" <?= strcasecmp($curJab, $jOpt) === 0 ? 'selected' : '' ?>>
+                                                    <?= esc($jOpt) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group mb-2">
+                                    <label class="small font-weight-bold mb-1">Alamat Tempat Tugas</label>
+                                    <textarea name="AlamatTugas" class="form-control form-control-sm" rows="2"><?= esc($guru['AlamatTugas'] ?? '') ?></textarea>
+                                </div>
+                            </div><!-- /#valTabOpsional -->
+                            </div><!-- /.tab-content -->
 
                             <hr class="my-2">
 
@@ -208,9 +356,13 @@
                                 <label class="small font-weight-bold mb-1">Catatan Validasi (Opsional)</label>
                                 <textarea name="CatatanValidasi" class="form-control form-control-sm" rows="2" placeholder="Misal: NIK berbeda dengan KK, atau seluruh data sudah sesuai..."><?= esc($validasi['catatan'] ?? '') ?></textarea>
                                 <?php if (!empty($validasi['validated_by'])): ?>
-                                    <small class="text-muted d-block mt-1">
-                                        Terakhir dicek oleh <strong><?= esc($validasi['validated_by']) ?></strong> pada <?= esc($validasi['validated_at']) ?>
-                                    </small>
+                                    <div class="alert alert-light border py-1 px-2 mt-2 mb-0 small text-muted">
+                                        <i class="fas fa-user-check text-success mr-1"></i>
+                                        Terakhir divalidasi oleh <strong><?= esc($validasi['validated_by']) ?></strong>
+                                        <?= !empty($validasi['validated_username']) ? ' (@' . esc($validasi['validated_username']) . ')' : '' ?>
+                                        <?= !empty($validasi['validated_role']) ? ' &bull; Role: <span class="badge badge-info">' . esc($validasi['validated_role']) . '</span>' : '' ?>
+                                        <?= !empty($validasi['validated_at']) ? ' pada ' . esc(date('d-m-Y H:i', strtotime($validasi['validated_at']))) : '' ?>
+                                    </div>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -230,6 +382,7 @@
 <?= $this->endSection(); ?>
 <?= $this->section('scripts'); ?>
 <?= $this->include('backend/guru/wilayahCascadingJs'); ?>
+<?= $this->include('backend/guru/fotoProfilCropperJs'); ?>
 <script>
 (function($) {
     initWilayahCascading({

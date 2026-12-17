@@ -152,8 +152,12 @@
                                 <td class="text-center align-middle" data-order="<?= esc($stVal) ?>">
                                     <span class="badge <?= $badgeCls ?> px-2 py-1"><?= esc($stVal) ?></span>
                                     <?php if (!empty($r['validatedBy'])): ?>
-                                        <div class="text-muted mt-1" style="font-size:10px;">
-                                            oleh <?= esc($r['validatedBy']) ?>
+                                        <div class="text-muted mt-1" style="font-size:10px; line-height:1.25;">
+                                            <i class="fas fa-user-edit"></i> <?= esc($r['validatedBy']) ?>
+                                            <?= !empty($r['validatedRole']) ? '<span class="badge badge-light border">' . esc($r['validatedRole']) . '</span>' : '' ?>
+                                            <?php if (!empty($r['validatedAt'])): ?>
+                                                <div><?= esc(date('d/m/Y H:i', strtotime($r['validatedAt']))) ?></div>
+                                            <?php endif; ?>
                                         </div>
                                     <?php endif; ?>
                                 </td>

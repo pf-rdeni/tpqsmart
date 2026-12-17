@@ -142,9 +142,20 @@ class Guru extends BaseController
             'Provinsi' => trim((string) toTitleCase((string) ($this->request->getPost('Provinsi') ?? ''))),
             'NoRekBpr' => $this->request->getPost('NoRekBpr'),
             'NoRekRiauKepri' => $this->request->getPost('NoRekRiauKepri'),
+            'Agama' => 'Islam',
+            'Npwp' => trim((string) ($this->request->getPost('Npwp') ?? '')),
+            'NoSk' => trim((string) ($this->request->getPost('NoSk') ?? '')),
+            'Profesi' => trim((string) toTitleCase((string) ($this->request->getPost('Profesi') ?? ''))),
+            'Jabatan' => trim((string) toTitleCase((string) ($this->request->getPost('Jabatan') ?? ''))),
+            'AlamatTugas' => trim((string) toTitleCase((string) ($this->request->getPost('AlamatTugas') ?? ''))),
         ];
 
         $this->DataModels->insert($data);
+
+        $fotoCropped = trim((string) ($this->request->getPost('foto_profil_cropped') ?? ''));
+        if ($fotoCropped !== '') {
+            $this->saveGuruPhotoFromBase64((string) $data['IdGuru'], (string) ($data['IdTpq'] ?? ''), $fotoCropped, null);
+        }
 
         return redirect()->to(base_url('backend/guru/show'))->with('success', 'Data guru berhasil ditambahkan');
     }
@@ -498,6 +509,12 @@ class Guru extends BaseController
                 'Status' => $this->request->getPost('Status'),
                 'NoRekBpr' => $this->request->getPost('NoRekBpr'),
                 'NoRekRiauKepri' => $this->request->getPost('NoRekRiauKepri'),
+                'Agama' => 'Islam',
+                'Npwp' => trim((string) ($this->request->getPost('Npwp') ?? '')),
+                'NoSk' => trim((string) ($this->request->getPost('NoSk') ?? '')),
+                'Profesi' => trim((string) toTitleCase((string) ($this->request->getPost('Profesi') ?? ''))),
+                'Jabatan' => trim((string) toTitleCase((string) ($this->request->getPost('Jabatan') ?? ''))),
+                'AlamatTugas' => trim((string) toTitleCase((string) ($this->request->getPost('AlamatTugas') ?? ''))),
             ];
             foreach (['Kecamatan', 'Kabupaten', 'Provinsi'] as $wCol) {
                 $wVal = $this->request->getPost($wCol);
@@ -506,7 +523,23 @@ class Guru extends BaseController
                 }
             }
 
-            $this->DataModels->update($this->request->getPost('IdGuru'), $data);
+            $idGuruPost = (string) $this->request->getPost('IdGuru');
+            $existingGuru = null;
+            $fotoCropped = trim((string) ($this->request->getPost('foto_profil_cropped') ?? ''));
+            if ($fotoCropped !== '') {
+                $existingGuru = $this->DataModels->find($idGuruPost);
+            }
+
+            $this->DataModels->update($idGuruPost, $data);
+
+            if ($fotoCropped !== '') {
+                $this->saveGuruPhotoFromBase64(
+                    $idGuruPost,
+                    (string) ($data['IdTpq'] ?? $existingGuru['IdTpq'] ?? ''),
+                    $fotoCropped,
+                    $existingGuru['LinkPhoto'] ?? null
+                );
+            }
 
             return $this->response->setJSON([
                 'success' => true,
@@ -4844,10 +4877,12 @@ class Guru extends BaseController
                 'StatusGuru'      => $isAktif ? '1' : '0',
                 'ktpReady'        => $ktpInfo['ready'],
                 'kkReady'         => $kkInfo['ready'],
-                'statusValidasi'  => $statusVal,
-                'catatanValidasi' => (string) ($valMeta['catatan'] ?? ''),
-                'validatedBy'     => (string) ($valMeta['validated_by'] ?? ''),
-                'validatedAt'     => (string) ($valMeta['validated_at'] ?? ''),
+                'statusValidasi'    => $statusVal,
+                'catatanValidasi'   => (string) ($valMeta['catatan'] ?? ''),
+                'validatedBy'       => (string) ($valMeta['validated_by'] ?? ''),
+                'validatedUsername' => (string) ($valMeta['validated_username'] ?? ''),
+                'validatedRole'     => (string) ($valMeta['validated_role'] ?? ''),
+                'validatedAt'       => (string) ($valMeta['validated_at'] ?? ''),
             ];
         }
 
@@ -4937,7 +4972,7 @@ class Guru extends BaseController
         // Pastikan KTP & KK selalu tersedia sebagai pilihan standar meski belum diupload
         foreach (['KTP' => 'ktp||', 'KK' => 'kk||'] as $stdLabel => $stdKey) {
             if (!isset($seenKeys[$stdKey])) {
-                array_unshift($lampiranList, [
+                $lampiranList[] = [
                     'key'      => $stdKey,
                     'label'    => $stdLabel,
                     'nama'     => $stdLabel,
@@ -4946,9 +4981,29 @@ class Guru extends BaseController
                     'url'      => null,
                     'isPdf'    => false,
                     'namaFile' => null,
-                ]);
+                ];
             }
         }
+
+        // Urutkan default: 1. KTP, 2. KK, 3. Buku Rekening (BPR -> BRK -> lainnya), 4. Lampiran lainnya
+        usort($lampiranList, static function (array $a, array $b): int {
+            $rank = static function (array $item): array {
+                $nama = strtoupper(trim((string) ($item['nama'] ?? '')));
+                $data = strtoupper(trim((string) ($item['data'] ?? '')));
+                if ($nama === 'KTP') {
+                    return [1, $data];
+                }
+                if ($nama === 'KK') {
+                    return [2, $data];
+                }
+                if ($nama === 'BUKU REKENING' || strpos($nama, 'REKENING') !== false) {
+                    $sub = ($data === 'BPR') ? '0_BPR' : (($data === 'BRK') ? '1_BRK' : '2_' . $data);
+                    return [3, $sub];
+                }
+                return [4, $nama . ' ' . $data];
+            };
+            return $rank($a) <=> $rank($b);
+        });
 
         $meta    = \App\Models\GuruModel::parseMetadata($guru['Metadata'] ?? null);
         $valMeta = is_array($meta['validasi'] ?? null) ? $meta['validasi'] : [];
@@ -4975,11 +5030,14 @@ class Guru extends BaseController
             'kkInfo'       => $this->resolveGuruBerkasPreviewInfo($gbMap['KK'] ?? null),
             'lampiranList' => $lampiranList,
             'validasi'     => [
-                'status'       => (string) ($valMeta['status'] ?? 'Belum'),
-                'catatan'      => (string) ($valMeta['catatan'] ?? ''),
-                'sumber_cek'   => (string) ($valMeta['sumber_cek'] ?? 'KTP & KK'),
-                'validated_by' => (string) ($valMeta['validated_by'] ?? ''),
-                'validated_at' => (string) ($valMeta['validated_at'] ?? ''),
+                'status'             => (string) ($valMeta['status'] ?? 'Belum'),
+                'catatan'            => (string) ($valMeta['catatan'] ?? ''),
+                'sumber_cek'         => (string) ($valMeta['sumber_cek'] ?? 'KTP & KK'),
+                'validated_by'       => (string) ($valMeta['validated_by'] ?? ''),
+                'validated_username' => (string) ($valMeta['validated_username'] ?? ''),
+                'validated_role'     => (string) ($valMeta['validated_role'] ?? ''),
+                'validated_at'       => (string) ($valMeta['validated_at'] ?? ''),
+                'history'            => is_array($valMeta['history'] ?? null) ? $valMeta['history'] : [],
             ],
         ]);
     }
@@ -5046,7 +5104,7 @@ class Guru extends BaseController
             'TempatLahir'        => trim((string) toTitleCase((string) ($this->request->getPost('TempatLahir') ?? ''))),
             'TanggalLahir'       => trim((string) ($this->request->getPost('TanggalLahir') ?? '')) ?: null,
             'JenisKelamin'       => trim((string) ($this->request->getPost('JenisKelamin') ?? '')),
-            'Agama'              => trim((string) toTitleCase((string) ($this->request->getPost('Agama') ?? ''))),
+            'Agama'              => 'Islam',
             'PendidikanTerakhir' => trim((string) ($this->request->getPost('PendidikanTerakhir') ?? '')),
             'Alamat'             => trim((string) toTitleCase((string) ($this->request->getPost('Alamat') ?? ''))),
             'Rt'                 => trim((string) ($this->request->getPost('Rt') ?? '')) !== '' ? (int) $this->request->getPost('Rt') : null,
@@ -5055,23 +5113,132 @@ class Guru extends BaseController
             'Kecamatan'          => trim((string) toTitleCase((string) ($this->request->getPost('Kecamatan') ?? ''))),
             'Kabupaten'          => trim((string) toTitleCase((string) ($this->request->getPost('Kabupaten') ?? ''))),
             'Provinsi'           => trim((string) toTitleCase((string) ($this->request->getPost('Provinsi') ?? ''))),
+            'NoHp'               => trim((string) ($this->request->getPost('NoHp') ?? '')),
+            'TanggalMulaiTugas'  => trim((string) ($this->request->getPost('TanggalMulaiTugas') ?? '')) ?: null,
+            'NoRekBpr'           => trim((string) ($this->request->getPost('NoRekBpr') ?? '')),
+            'NoRekRiauKepri'     => trim((string) ($this->request->getPost('NoRekRiauKepri') ?? '')),
+            'Npwp'               => trim((string) ($this->request->getPost('Npwp') ?? '')),
+            'NoSk'               => trim((string) ($this->request->getPost('NoSk') ?? '')),
+            'Profesi'            => trim((string) toTitleCase((string) ($this->request->getPost('Profesi') ?? ''))),
+            'Jabatan'            => trim((string) toTitleCase((string) ($this->request->getPost('Jabatan') ?? ''))),
+            'AlamatTugas'        => trim((string) toTitleCase((string) ($this->request->getPost('AlamatTugas') ?? ''))),
         ];
 
         $this->DataModels->update($idGuru, $updateGuru);
 
-        $userName = function_exists('user') && user() ? (user()->username ?? 'user') : 'user';
-        $this->DataModels->updateMetadataSection($idGuru, 'validasi', [
+        $newFotoUrl = null;
+        $fotoCropped = trim((string) ($this->request->getPost('foto_profil_cropped') ?? ''));
+        if ($fotoCropped !== '') {
+            $savedFile = $this->saveGuruPhotoFromBase64(
+                $idGuru,
+                (string) ($guru['IdTpq'] ?? ''),
+                $fotoCropped,
+                $guru['LinkPhoto'] ?? null
+            );
+            if ($savedFile !== null) {
+                $newFotoUrl = base_url('uploads/profil/user/' . $savedFile);
+            }
+        }
+
+        $loginUser     = function_exists('user') ? user() : null;
+        $userId        = $loginUser ? (int) ($loginUser->id ?? 0) : 0;
+        $username      = $loginUser ? trim((string) ($loginUser->username ?? '')) : '';
+        $fullname      = $loginUser ? trim((string) ($loginUser->fullname ?? '')) : '';
+        $displayUser   = $fullname !== '' ? trim((string) toTitleCase($fullname)) : ($username !== '' ? $username : 'user');
+        $activeRole    = (string) (session()->get('active_role') ?? '');
+        if ($activeRole === '' && function_exists('in_groups')) {
+            foreach (['Admin', 'Sekretaris FKPQ', 'Sekretaris', 'Operator', 'Kepala Sekolah'] as $grp) {
+                if (in_groups($grp)) {
+                    $activeRole = $grp;
+                    break;
+                }
+            }
+        }
+        $nowTime = date('Y-m-d H:i:s');
+
+        $oldMeta    = \App\Models\GuruModel::parseMetadata($guru['Metadata'] ?? null);
+        $oldVal     = is_array($oldMeta['validasi'] ?? null) ? $oldMeta['validasi'] : [];
+        $history    = is_array($oldVal['history'] ?? null) ? $oldVal['history'] : [];
+        array_unshift($history, [
             'status'       => $statusVal,
             'catatan'      => $catatan,
             'sumber_cek'   => $sumberCek,
-            'validated_by' => $userName,
-            'validated_at' => date('Y-m-d H:i:s'),
+            'by_id'        => $userId,
+            'by'           => $displayUser,
+            'username'     => $username,
+            'role'         => $activeRole,
+            'at'           => $nowTime,
+        ]);
+        $history = array_slice($history, 0, 10);
+
+        $this->DataModels->updateMetadataSection($idGuru, 'validasi', [
+            'status'             => $statusVal,
+            'catatan'            => $catatan,
+            'sumber_cek'         => $sumberCek,
+            'validated_by_id'    => $userId,
+            'validated_by'       => $displayUser,
+            'validated_username' => $username,
+            'validated_role'     => $activeRole,
+            'validated_tpq'      => $sessionIdTpq,
+            'validated_at'       => $nowTime,
+            'history'            => $history,
         ]);
 
         return $this->response->setJSON([
-            'success' => true,
-            'message' => 'Data guru dan status validasi berhasil disimpan.',
-            'status'  => $statusVal,
+            'success'  => true,
+            'message'  => 'Data guru dan status validasi berhasil disimpan.',
+            'status'   => $statusVal,
+            'foto_url' => $newFotoUrl,
         ]);
+    }
+
+    /**
+     * Simpan foto profil guru dari data base64 (crop 3:4) ke uploads/profil/user/
+     * dan sinkronkan ke tabel terkait melalui HelpFunctionModel.
+     */
+    private function saveGuruPhotoFromBase64(string $idGuru, string $idTpq, string $fotoCropped, ?string $oldPhoto = null): ?string
+    {
+        if (!preg_match('/^data:image\/(\w+);base64,/', $fotoCropped, $type)) {
+            return null;
+        }
+        $raw = substr($fotoCropped, strpos($fotoCropped, ',') + 1);
+        $bytes = base64_decode($raw);
+        if ($bytes === false || strlen($bytes) > 26214400) {
+            return null;
+        }
+
+        $extension = strtolower($type[1] ?? 'jpg');
+        if ($extension === 'jpeg') {
+            $extension = 'jpg';
+        }
+        if (!in_array($extension, ['jpg', 'png', 'webp'], true)) {
+            return null;
+        }
+
+        $optimized = $this->optimizeSavedBerkasImage($bytes, 900, 1200, 450000);
+        if ($optimized !== null) {
+            $bytes = $optimized;
+            $extension = 'jpg';
+        }
+
+        $uploadPath = FCPATH . 'uploads/profil/user/';
+        if (!is_dir($uploadPath)) {
+            mkdir($uploadPath, 0755, true);
+        }
+
+        $newFileName = 'profil_' . $idGuru . '_' . time() . '.' . $extension;
+        if (!file_put_contents($uploadPath . $newFileName, $bytes)) {
+            return null;
+        }
+
+        if (!empty($oldPhoto) && $oldPhoto !== $newFileName) {
+            $oldPath = $uploadPath . $oldPhoto;
+            if (file_exists($oldPath)) {
+                @unlink($oldPath);
+            }
+        }
+
+        $this->helpFunction->saveGuruProfilPhoto($idGuru, $newFileName, $idTpq);
+        return $newFileName;
     }
 }

@@ -110,6 +110,42 @@ $sessionIdTpq = $sessionIdTpq ?? null;
                     <input type="hidden" id="edit_TempatTugas" name="TempatTugas">
                     <div id="edit_TempatTugasError" class="invalid-feedback"></div>
 
+                    <ul class="nav nav-tabs mb-3" id="editGuruTabs" role="tablist">
+                        <li class="nav-item">
+                            <a class="nav-link active" id="edit-tab-pokok" data-toggle="tab" href="#editTabPokok" role="tab">
+                                <i class="fas fa-id-card mr-1"></i> Data Pokok
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="edit-tab-opsional" data-toggle="tab" href="#editTabOpsional" role="tab">
+                                <i class="fas fa-sliders-h mr-1"></i> Data Opsional
+                            </a>
+                        </li>
+                    </ul>
+                    <div class="tab-content" id="editGuruTabsContent">
+                    <div class="tab-pane fade show active" id="editTabPokok" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-4 mb-3 text-center">
+                            <label class="d-block font-weight-bold">Foto Profil (3:4)</label>
+                            <img id="editPreviewPhotoProfil" src="/images/no-photo.jpg" alt="Preview Photo"
+                                class="img-thumbnail mx-auto d-block" style="width: 100%; max-width: 165px; height: 220px; object-fit: cover;">
+                            <div class="mt-2 d-flex justify-content-center" style="gap: 6px;">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('editPhotoProfilInput').click()">
+                                    <i class="fas fa-upload"></i> Upload
+                                </button>
+                                <button type="button" class="btn btn-sm btn-success" onclick="GuruFotoProfil.openCamera('editPreviewPhotoProfil', 'editFotoProfilCropped')">
+                                    <i class="fas fa-camera"></i> Kamera
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="GuruFotoProfil.editCurrent('editPreviewPhotoProfil', 'editFotoProfilCropped')" title="Edit / Crop Ulang">
+                                    <i class="fas fa-crop-alt"></i>
+                                </button>
+                            </div>
+                            <small class="text-muted d-block mt-1">Rasio 3:4 (Pas Foto Studio)</small>
+                            <input type="file" id="editPhotoProfilInput" accept=".jpg,.jpeg,.png,.webp,image/*" style="display:none;"
+                                onchange="GuruFotoProfil.openFromFile(this, 'editPreviewPhotoProfil', 'editFotoProfilCropped')">
+                            <input type="hidden" name="foto_profil_cropped" id="editFotoProfilCropped" value="">
+                        </div>
+                        <div class="col-md-8">
                     <div class="form-group">
                         <label for="edit_Status">Status</label>
                         <select class="form-control" id="edit_Status" name="Status" required>
@@ -156,6 +192,8 @@ $sessionIdTpq = $sessionIdTpq ?? null;
                             </div>
                         </div>
                     </div>
+                        </div><!-- /.col-md-8 -->
+                    </div><!-- /.row -->
 
                     <div class="row">
                         <div class="col-md-3">
@@ -295,6 +333,53 @@ $sessionIdTpq = $sessionIdTpq ?? null;
                             </div>
                         </div>
                     </div>
+                    </div><!-- /#editTabPokok -->
+
+                    <div class="tab-pane fade" id="editTabOpsional" role="tabpanel">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="edit_Npwp">NPWP</label>
+                                    <input type="text" class="form-control" id="edit_Npwp" name="Npwp" placeholder="Nomor NPWP (Opsional)">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="edit_NoSk">No. SK Pengangkatan</label>
+                                    <input type="text" class="form-control" id="edit_NoSk" name="NoSk" placeholder="Nomor SK (Opsional)">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="edit_Profesi">Profesi / Pekerjaan Utama</label>
+                                    <select class="form-control" id="edit_Profesi" name="Profesi">
+                                        <option value="">-- Pilih Profesi --</option>
+                                        <?php foreach (\App\Models\GuruModel::PROFESI_OPTIONS as $opt): ?>
+                                            <option value="<?= esc($opt) ?>"><?= esc($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="edit_Jabatan">Jabatan di Lembaga</label>
+                                    <select class="form-control" id="edit_Jabatan" name="Jabatan">
+                                        <option value="">-- Pilih Jabatan --</option>
+                                        <?php foreach (\App\Models\GuruModel::JABATAN_OPTIONS as $opt): ?>
+                                            <option value="<?= esc($opt) ?>"><?= esc($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_AlamatTugas">Alamat Tempat Tugas</label>
+                            <textarea class="form-control" id="edit_AlamatTugas" name="AlamatTugas" rows="2" placeholder="Alamat lengkap tempat bertugas (Opsional)"></textarea>
+                        </div>
+                    </div><!-- /#editTabOpsional -->
+                    </div><!-- /.tab-content -->
                 </form>
             </div>
             <div class="modal-footer">
@@ -306,6 +391,7 @@ $sessionIdTpq = $sessionIdTpq ?? null;
 </div>
 
 <?= $this->include('backend/guru/wilayahCascadingJs'); ?>
+<?= $this->include('backend/guru/fotoProfilCropperJs'); ?>
 <?= $this->endSection(); ?>
 <?= $this->section('scripts'); ?>
 <script>
@@ -543,6 +629,31 @@ $sessionIdTpq = $sessionIdTpq ?? null;
 
     let wilayahEditCtrl = null;
 
+    function setSelectCaseInsensitive(selectEl, rawVal) {
+        if (!selectEl) return;
+        Array.from(selectEl.options).forEach(opt => {
+            if (opt.dataset.customOption === '1') opt.remove();
+        });
+        const val = String(rawVal || '').trim();
+        if (!val) {
+            selectEl.value = '';
+            return;
+        }
+        const upper = val.toUpperCase();
+        for (let i = 0; i < selectEl.options.length; i++) {
+            if (selectEl.options[i].value.toUpperCase() === upper) {
+                selectEl.selectedIndex = i;
+                return;
+            }
+        }
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        opt.dataset.customOption = '1';
+        selectEl.appendChild(opt);
+        selectEl.value = val;
+    }
+
     function editGuru(id) {
         // Ambil data guru dari server
         fetch('<?= base_url('backend/guru/getData/') ?>' + id)
@@ -553,6 +664,16 @@ $sessionIdTpq = $sessionIdTpq ?? null;
 
                     // Reset form terlebih dahulu
                     document.getElementById('editGuruForm').reset();
+                    $('#edit-tab-pokok').tab('show');
+                    document.getElementById('editFotoProfilCropped').value = '';
+                    document.getElementById('editPreviewPhotoProfil').src = guru.LinkPhoto
+                        ? ('<?= base_url('uploads/profil/user/') ?>' + guru.LinkPhoto)
+                        : '/images/no-photo.jpg';
+                    document.getElementById('edit_Npwp').value = guru.Npwp || '';
+                    document.getElementById('edit_NoSk').value = guru.NoSk || '';
+                    setSelectCaseInsensitive(document.getElementById('edit_Profesi'), guru.Profesi || '');
+                    setSelectCaseInsensitive(document.getElementById('edit_Jabatan'), guru.Jabatan || '');
+                    document.getElementById('edit_AlamatTugas').value = guru.AlamatTugas || '';
 
                     // Isi form dengan data guru
                     document.getElementById('edit_IdGuru').value = guru.IdGuru;
