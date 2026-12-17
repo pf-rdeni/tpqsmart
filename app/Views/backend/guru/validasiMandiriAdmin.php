@@ -472,8 +472,45 @@
 <?= $this->section('scripts'); ?>
 <script>
 $(function() {
+    const ADMIN_UI_STORAGE_KEY = 'tpqsmart_validasi_mandiri_admin_ui_v1';
+
+    function loadAdminUiState() {
+        try {
+            const raw = localStorage.getItem(ADMIN_UI_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : null;
+            return (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveAdminUiState(patch) {
+        try {
+            const next = Object.assign({}, loadAdminUiState(), patch || {});
+            localStorage.setItem(ADMIN_UI_STORAGE_KEY, JSON.stringify(next));
+        } catch (e) {}
+    }
+
+    const savedUi = loadAdminUiState();
+    if (savedUi.activeTab && $('#adminValidasiTabs a[href="' + savedUi.activeTab + '"]').length) {
+        $('#adminValidasiTabs a[href="' + savedUi.activeTab + '"]').tab('show');
+    }
+    if (savedUi.progresKelurahan !== undefined) $('#filterProgresKelurahan').val(savedUi.progresKelurahan);
+    if (savedUi.progresStatus !== undefined)    $('#filterProgresStatus').val(savedUi.progresStatus);
+    if (savedUi.belumTpq !== undefined)         $('#filterBelumTpq').val(savedUi.belumTpq);
+    if (savedUi.belumHp !== undefined)          $('#filterBelumHp').val(savedUi.belumHp);
+    if (savedUi.mandiriTpq !== undefined)       $('#filterMandiriTpq').val(savedUi.mandiriTpq);
+    if (savedUi.mandiriStatus !== undefined)    $('#filterMandiriStatus').val(savedUi.mandiriStatus);
+
+    $('#adminValidasiTabs a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
+        saveAdminUiState({ activeTab: $(e.target).attr('href') || '' });
+        $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+    });
+
     const dtOpts = {
         pageLength: 25,
+        stateSave: true,
+        stateDuration: 0,
         language: { url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/id.json' }
     };
     const dtProgres = $('#tblProgresTpqAdmin').DataTable(dtOpts);
@@ -512,9 +549,32 @@ $(function() {
         return true;
     });
 
-    $('#filterProgresKelurahan, #filterProgresStatus').on('change', function() { dtProgres.draw(); });
-    $('#filterBelumTpq, #filterBelumHp').on('change', function() { dtBelum.draw(); });
-    $('#filterMandiriTpq, #filterMandiriStatus').on('change', function() { dtMandiri.draw(); });
+    $('#filterProgresKelurahan, #filterProgresStatus').on('change', function() {
+        saveAdminUiState({
+            progresKelurahan: $('#filterProgresKelurahan').val() || '',
+            progresStatus: $('#filterProgresStatus').val() || ''
+        });
+        dtProgres.draw();
+    });
+    $('#filterBelumTpq, #filterBelumHp').on('change', function() {
+        saveAdminUiState({
+            belumTpq: $('#filterBelumTpq').val() || '',
+            belumHp: $('#filterBelumHp').val() || ''
+        });
+        dtBelum.draw();
+    });
+    $('#filterMandiriTpq, #filterMandiriStatus').on('change', function() {
+        saveAdminUiState({
+            mandiriTpq: $('#filterMandiriTpq').val() || '',
+            mandiriStatus: $('#filterMandiriStatus').val() || ''
+        });
+        dtMandiri.draw();
+    });
+
+    // Terapkan filter yang dipulihkan dari localStorage
+    dtProgres.draw();
+    dtBelum.draw();
+    dtMandiri.draw();
 
     $('#btnCopyPublicUrl').on('click', function() {
         const txt = document.getElementById('txtPublicUrl');

@@ -837,7 +837,7 @@
                                 <li class="nav-item">
                                     <a href=<?php echo base_url('backend/guru/validasiMandiriAdmin') ?> class="nav-link">
                                         <i class="fas fa-sliders-h nav-icon text-info"></i>
-                                        <p>Validasi Publik (Admin)</p>
+                                        <p>Validasi Publik</p>
                                     </a>
                                 </li>
                             <?php endif; ?>
