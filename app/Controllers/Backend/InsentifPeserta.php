@@ -90,7 +90,7 @@ class InsentifPeserta extends BaseController
         }
 
         $activeTab = (string) ($this->request->getGet('tab') ?? 'peserta');
-        if (!in_array($activeTab, ['peserta', 'berkas', 'rekap'], true)) {
+        if (!in_array($activeTab, ['peserta', 'berkas', 'rekap', 'cakupan'], true)) {
             $activeTab = 'peserta';
         }
 
@@ -157,6 +157,18 @@ class InsentifPeserta extends BaseController
             ? InsentifExcelConfig::getPresetIdForList((int) $activeList['id'], $excelConfig)
             : $excelConfig['default_preset_id'];
 
+        $availableYears = [];
+        foreach ($lists as $l) {
+            if (($l['Status'] ?? '') !== 'arsip' && !empty($l['TahunAnggaran'])) {
+                $availableYears[(string) $l['TahunAnggaran']] = true;
+            }
+        }
+        $availableYears = array_keys($availableYears);
+        rsort($availableYears);
+        $activeCoverageYear = $activeList !== null && !empty($activeList['TahunAnggaran'])
+            ? (string) $activeList['TahunAnggaran']
+            : ($availableYears[0] ?? date('Y'));
+
         return view('backend/insentif/index', [
             'page_title'            => 'Daftar Peserta Insentif',
             'lists'                 => $lists,
@@ -188,6 +200,8 @@ class InsentifPeserta extends BaseController
             'excelDateFormats'      => InsentifExcelConfig::getDateFormatOptions(),
             'excelCombineSeps'      => InsentifExcelConfig::getCombineSeparatorOptions(),
             'activeExcelPresetId'   => $activeExcelPresetId,
+            'availableYears'        => $availableYears,
+            'activeCoverageYear'    => $activeCoverageYear,
         ]);
     }
 
@@ -2043,6 +2057,63 @@ class InsentifPeserta extends BaseController
             'html'         => $html,
             'total_rows'   => $totalRows,
             'preview_rows' => count($previewData['rows']),
+        ]);
+    }
+
+    /**
+     * AJAX: Ambil data cakupan pendaftaran guru lintas list berdasarkan Tahun Pengajuan & filter.
+     */
+    public function coverage()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $data = $this->pesertaModel->getCoverageData([
+            'tahun'        => (string) ($this->request->getGet('tahun') ?? ''),
+            'activeListId' => (int) ($this->request->getGet('active_list') ?? 0),
+            'kabupaten'    => (string) ($this->request->getGet('kabupaten') ?? ''),
+            'idTpq'        => (string) ($this->request->getGet('tpq') ?? ''),
+            'statusGuru'   => $this->request->getGet('status_guru') !== null
+                ? (string) $this->request->getGet('status_guru')
+                : '1',
+        ]);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'data'    => $data,
+        ]);
+    }
+
+    /**
+     * AJAX: Atur status kepegawaian guru langsung dari tab Cakupan Guru (berlaku untuk guru terdaftar maupun belum terdaftar).
+     */
+    public function setGuruStatusPeg()
+    {
+        if ($deny = $this->guardAdmin(true)) {
+            return $deny;
+        }
+
+        $idGuru = trim((string) ($this->request->getPost('idGuru') ?? ''));
+        $rawVal = trim((string) ($this->request->getPost('statusId') ?? ''));
+        $statusId = ($rawVal !== '' && ctype_digit($rawVal) && (int) $rawVal > 0) ? (int) $rawVal : null;
+
+        if ($idGuru === '' || !$this->guruModel->find($idGuru)) {
+            return $this->jsonError('Data guru tidak ditemukan.', 404);
+        }
+
+        if ($statusId !== null) {
+            $kat = $this->kategoriModel->find($statusId);
+            if (!$kat || ($kat['Grup'] ?? '') !== 'status_kepegawaian') {
+                return $this->jsonError('Kategori status kepegawaian tidak valid.');
+            }
+        }
+
+        $ok = InsentifPesertaModel::saveGuruStatusPeg($idGuru, $statusId);
+
+        return $this->response->setJSON([
+            'success' => $ok,
+            'message' => $ok ? 'Status kepegawaian guru berhasil diperbarui.' : 'Gagal menyimpan status kepegawaian.',
         ]);
     }
 

@@ -164,6 +164,15 @@ $statusBadgeMap = [
                     </div>
                 </div>
 
+                <?php if (!empty($nonArchivedLists)): ?>
+                    <div class="mb-3 d-flex justify-content-end">
+                        <a href="<?= base_url('backend/insentif?list=' . (int) $nonArchivedLists[0]['id'] . '&tab=cakupan') ?>"
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-user-check mr-1"></i> Lihat Cakupan Guru (Lintas List)
+                        </a>
+                    </div>
+                <?php endif; ?>
+
                 <div class="table-responsive">
                     <table id="tabelIkhtisarList" class="table table-bordered table-striped table-hover">
                         <thead>
@@ -381,6 +390,13 @@ $statusBadgeMap = [
                         <a class="nav-link <?= $activeTab === 'rekap' ? 'active' : '' ?>"
                            data-toggle="pill" href="#tabRekap" role="tab">
                             <i class="fas fa-chart-bar mr-1"></i> Rekap &amp; Statistik
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <?= $activeTab === 'cakupan' ? 'active' : '' ?>"
+                           id="navTabCakupanGuru"
+                           data-toggle="pill" href="#tabCakupanGuru" role="tab">
+                            <i class="fas fa-user-check mr-1"></i> Cakupan Guru
                         </a>
                     </li>
                 </ul>
@@ -1056,6 +1072,169 @@ $statusBadgeMap = [
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- ========== SUB-TAB 4: CAKUPAN GURU (LINTAS LIST) ========== -->
+                    <div class="tab-pane fade <?= $activeTab === 'cakupan' ? 'show active' : '' ?>" id="tabCakupanGuru" role="tabpanel">
+                        <!-- Selector Scope -->
+                        <div class="border rounded p-2 mb-3 bg-light">
+                            <div class="row align-items-end">
+                                <div class="col-md-2 col-sm-6 mb-2 mb-md-0">
+                                    <label class="small font-weight-bold text-muted mb-1 d-block">Tahun Pengajuan</label>
+                                    <select id="covFilterTahun" class="form-control form-control-sm">
+                                        <?php foreach (($availableYears ?? [$activeCoverageYear ?? date('Y')]) as $yr): ?>
+                                            <option value="<?= esc($yr) ?>" <?= (string) $yr === (string) ($activeCoverageYear ?? '') ? 'selected' : '' ?>>
+                                                Tahun <?= esc($yr) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                        <option value="">Semua Tahun</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2 col-sm-6 mb-2 mb-md-0">
+                                    <label class="small font-weight-bold text-muted mb-1 d-block">Kabupaten</label>
+                                    <select id="covFilterKabupaten" class="form-control form-control-sm">
+                                        <option value="">Semua Wilayah</option>
+                                        <?php foreach (($wilayah['kabupaten'] ?? []) as $kabOpt): ?>
+                                            <option value="<?= esc($kabOpt) ?>" <?= strcasecmp((string) $kabOpt, (string) ($activeList['Kabupaten'] ?? '')) === 0 ? 'selected' : '' ?>>
+                                                <?= esc(toTitleCase((string) $kabOpt)) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                                    <label class="small font-weight-bold text-muted mb-1 d-block">Lembaga TPQ</label>
+                                    <select id="covFilterTpq" class="form-control form-control-sm">
+                                        <option value="">Semua Lembaga TPQ</option>
+                                        <?php foreach (($tpqList ?? []) as $tpqItem): ?>
+                                            <option value="<?= esc($tpqItem['IdTpq']) ?>">
+                                                <?= esc(toTitleCase((string) ($tpqItem['NamaTpq'] ?? ''))) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 col-sm-6 mb-2 mb-md-0">
+                                    <label class="small font-weight-bold text-muted mb-1 d-block">Status Guru</label>
+                                    <select id="covFilterStatusGuru" class="form-control form-control-sm">
+                                        <option value="1" selected>Guru Aktif Saja</option>
+                                        <option value="0">Guru Tidak Aktif</option>
+                                        <option value="">Semua Guru</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2 text-md-right">
+                                    <button type="button" class="btn btn-sm btn-outline-primary w-100" id="btnRefreshCoverage">
+                                        <i class="fas fa-sync-alt mr-1"></i> Muat Ulang
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kartu Ringkasan (klik untuk filter cepat) -->
+                        <div class="row mb-3" id="covSummaryCards">
+                            <div class="col-6 col-md-4 col-lg-2 mb-2">
+                                <div class="card mb-0 border-dark cov-card-filter shadow-sm" data-cov-filter="all" style="cursor:pointer;">
+                                    <div class="card-body py-2 px-2 text-center">
+                                        <div class="small text-muted">Total Guru</div>
+                                        <h4 class="mb-0 font-weight-bold text-dark" id="covCntTotal">-</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4 col-lg-2 mb-2">
+                                <div class="card mb-0 border-success cov-card-filter" data-cov-filter="in_active" style="cursor:pointer;">
+                                    <div class="card-body py-2 px-2 text-center">
+                                        <div class="small text-success font-weight-bold">Di List Ini</div>
+                                        <h4 class="mb-0 font-weight-bold text-success" id="covCntActive">-</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4 col-lg-2 mb-2">
+                                <div class="card mb-0 border-info cov-card-filter" data-cov-filter="in_other" style="cursor:pointer;">
+                                    <div class="card-body py-2 px-2 text-center">
+                                        <div class="small text-info font-weight-bold">Di List Lain</div>
+                                        <h4 class="mb-0 font-weight-bold text-info" id="covCntOther">-</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4 col-lg-2 mb-2">
+                                <div class="card mb-0 border-primary cov-card-filter" data-cov-filter="unregistered" style="cursor:pointer;">
+                                    <div class="card-body py-2 px-2 text-center">
+                                        <div class="small text-primary font-weight-bold">Belum Terdaftar</div>
+                                        <h4 class="mb-0 font-weight-bold text-primary" id="covCntUnreg">-</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4 col-lg-2 mb-2">
+                                <div class="card mb-0 border-warning cov-card-filter" data-cov-filter="pns_perhatian" style="cursor:pointer;">
+                                    <div class="card-body py-2 px-2 text-center">
+                                        <div class="small text-warning font-weight-bold"><i class="fas fa-exclamation-triangle"></i> PNS/P3K</div>
+                                        <h4 class="mb-0 font-weight-bold text-warning" id="covCntPns">-</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4 col-lg-2 mb-2">
+                                <div class="card mb-0 border-secondary cov-card-filter" data-cov-filter="status_kosong" style="cursor:pointer;">
+                                    <div class="card-body py-2 px-2 text-center">
+                                        <div class="small text-secondary font-weight-bold">Status Kosong</div>
+                                        <h4 class="mb-0 font-weight-bold text-secondary" id="covCntKosong">-</h4>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-light border py-2 px-3 mb-2 small text-muted">
+                            <i class="fas fa-info-circle text-info mr-1"></i>
+                            Tampilan ini <strong>bersifat informatif</strong> untuk memudahkan memantau posisi guru lintas daftar insentif.
+                            Satu guru dapat terdaftar di lebih dari satu list bila diperlukan, dan label <span class="badge badge-warning">PNS/P3K</span> hanya sebagai pengingat (keputusan tetap di Admin).
+                        </div>
+
+                        <!-- Bar Aksi Massal Cakupan Guru -->
+                        <div class="border rounded p-2 mb-3 bg-light" id="covBulkBar" style="display:none;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 8px;">
+                                <div class="small">
+                                    <strong id="covBulkCount">0</strong> guru dipilih
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                                    <select id="covBulkTargetList" class="form-control form-control-sm" style="width:auto; max-width:240px;">
+                                        <?php foreach (($nonArchivedLists ?? []) as $nl): ?>
+                                            <option value="<?= (int) $nl['id'] ?>" <?= (int) $nl['id'] === (int) $activeListId ? 'selected' : '' ?>>
+                                                List: <?= esc($nl['NamaList']) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <select id="covBulkStatus" class="form-control form-control-sm" style="width:auto;">
+                                        <option value="">-- Status Peg. (Default) --</option>
+                                        <?php foreach ($kategoriStatusActive as $ks): ?>
+                                            <option value="<?= (int) $ks['id'] ?>"><?= esc($ks['Nama']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <select id="covBulkPeran" class="form-control form-control-sm" style="width:auto;">
+                                        <option value="">-- Peran (Otomatis) --</option>
+                                        <?php foreach ($kategoriPeranActive as $kp): ?>
+                                            <option value="<?= (int) $kp['id'] ?>"><?= esc($kp['Nama']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <button type="button" class="btn btn-success btn-sm" id="btnCovBulkAdd">
+                                        <i class="fas fa-user-plus mr-1"></i> Masukkan Terpilih
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table id="tabelCakupanGuru" class="table table-bordered table-striped table-hover table-sm w-100">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th width="28" class="text-center"><input type="checkbox" id="covCheckAll"></th>
+                                        <th width="36" class="text-center">No</th>
+                                        <th>Guru (NIK / Nama / TPQ)</th>
+                                        <th width="130" class="text-center">Status Peg.</th>
+                                        <th>Posisi Pengajuan (Tahun Terpilih)</th>
+                                        <th width="175">Info / Perhatian</th>
+                                        <th width="145" class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -3074,6 +3253,397 @@ $statusBadgeMap = [
         const presetId = $('#epId').val() || ($('#selectActiveListExcelPreset').val() || '');
         const url = BASE_URL + 'backend/insentif/export-excel/' + ACTIVE_LIST_ID + (presetId ? ('?preset=' + encodeURIComponent(presetId)) : '');
         window.open(url, '_blank');
+    });
+
+    // =========================================================================
+    // SUB-TAB 4: CAKUPAN GURU (LINTAS LIST BERDASARKAN TAHUN PENGAJUAN)
+    // =========================================================================
+    const COV_STORAGE_KEY = 'tpqsmart_insentif_coverage_prefs_v1';
+    const COV_STATUS_OPTIONS = <?= json_encode(array_values($kategoriStatusActive ?? []), JSON_UNESCAPED_UNICODE) ?>;
+    let covDT = null;
+    let covLoadedOnce = false;
+    let covActiveCardFilter = 'all';
+    let covAllRows = [];
+    let covListsInYear = [];
+
+    function escCov(str) {
+        return $('<div>').text(String(str ?? '')).html();
+    }
+
+    function saveCovPrefs() {
+        try {
+            localStorage.setItem(COV_STORAGE_KEY, JSON.stringify({
+                tahun: $('#covFilterTahun').val() || '',
+                kabupaten: $('#covFilterKabupaten').val() || '',
+                tpq: $('#covFilterTpq').val() || '',
+                statusGuru: $('#covFilterStatusGuru').val() ?? '1',
+                cardFilter: covActiveCardFilter
+            }));
+        } catch (e) {}
+    }
+
+    function restoreCovPrefs() {
+        try {
+            const raw = localStorage.getItem(COV_STORAGE_KEY);
+            if (!raw) return;
+            const p = JSON.parse(raw);
+            if (!p || typeof p !== 'object') return;
+            if (p.tahun !== undefined && $('#covFilterTahun option[value="' + p.tahun + '"]').length) {
+                $('#covFilterTahun').val(p.tahun);
+            }
+            if (p.kabupaten !== undefined && $('#covFilterKabupaten option[value="' + p.kabupaten + '"]').length) {
+                $('#covFilterKabupaten').val(p.kabupaten);
+            }
+            if (p.tpq !== undefined && $('#covFilterTpq option[value="' + p.tpq + '"]').length) {
+                $('#covFilterTpq').val(p.tpq);
+            }
+            if (p.statusGuru !== undefined && $('#covFilterStatusGuru option[value="' + p.statusGuru + '"]').length) {
+                $('#covFilterStatusGuru').val(p.statusGuru);
+            }
+            if (p.cardFilter) {
+                covActiveCardFilter = p.cardFilter;
+            }
+        } catch (e) {}
+    }
+
+    function updateCovCardHighlight() {
+        $('.cov-card-filter').removeClass('bg-light shadow').css('border-width', '1px');
+        $('.cov-card-filter[data-cov-filter="' + covActiveCardFilter + '"]')
+            .addClass('bg-light shadow')
+            .css('border-width', '2px');
+    }
+
+    function updateCovBulkBar() {
+        const checked = $('.cov-row-check:checked');
+        const cnt = checked.length;
+        $('#covBulkCount').text(cnt);
+        $('#covBulkBar').toggle(cnt > 0);
+    }
+
+    function filterCovRowsByCard(rows) {
+        if (covActiveCardFilter === 'in_active') return rows.filter(r => r.inActiveList);
+        if (covActiveCardFilter === 'in_other') return rows.filter(r => r.isOtherOnly);
+        if (covActiveCardFilter === 'unregistered') return rows.filter(r => r.isUnregistered);
+        if (covActiveCardFilter === 'pns_perhatian') return rows.filter(r => r.isPnsPerhatian);
+        if (covActiveCardFilter === 'status_kosong') return rows.filter(r => r.isStatusKosong);
+        return rows;
+    }
+
+    function renderCoverageTable() {
+        if (!$('#tabelCakupanGuru').length) return;
+        const filtered = filterCovRowsByCard(covAllRows);
+
+        if (covDT) {
+            covDT.destroy();
+            covDT = null;
+        }
+        $('#covCheckAll').prop('checked', false);
+
+        let tbodyHtml = '';
+        filtered.forEach(function(r, idx) {
+            let statusOptsHtml = '<option value="">-- Belum Diatur --</option>';
+            (COV_STATUS_OPTIONS || []).forEach(function(opt) {
+                const sel = (r.statusPegId !== null && String(r.statusPegId) === String(opt.id)) ? ' selected' : '';
+                statusOptsHtml += '<option value="' + escCov(opt.id) + '"' + sel + '>' + escCov(opt.Nama) + '</option>';
+            });
+            const borderCls = r.isPnsPerhatian
+                ? 'border-warning text-dark'
+                : (r.statusPegNama ? ('border-' + escCov(r.statusPegWarna || 'secondary')) : 'text-muted');
+            const statusPegHtml = '<select class="form-control form-control-sm select-cov-status-peg ' + borderCls + '"'
+                + ' data-id-guru="' + escCov(r.IdGuru) + '"'
+                + ' style="min-width:130px;font-size:12px;">'
+                + statusOptsHtml
+                + '</select>';
+
+            let posHtml = '';
+            if (r.memberships && r.memberships.length > 0) {
+                r.memberships.forEach(function(m) {
+                    const isThis = (ACTIVE_LIST_ID > 0 && m.idList === ACTIVE_LIST_ID);
+                    const peranTxt = m.peranNama ? (m.peranNama + ' &bull; ') : '';
+                    posHtml += '<span class="badge badge-' + escCov(m.peranWarna || 'info') + ' mr-1 mb-1" style="font-weight:normal;">'
+                        + (isThis ? '<i class="fas fa-check-circle mr-1"></i>' : '')
+                        + peranTxt + escCov(m.namaList)
+                        + '</span>';
+                });
+            } else {
+                posHtml = '<span class="text-muted small font-italic">&mdash; Belum masuk list &mdash;</span>';
+            }
+
+            let infoHtml = '';
+            if (r.inActiveList) {
+                infoHtml += '<span class="badge badge-success d-inline-block mb-1"><i class="fas fa-check"></i> Di list ini</span> ';
+            } else if (r.isOtherOnly) {
+                infoHtml += '<span class="badge badge-info d-inline-block mb-1"><i class="fas fa-info-circle"></i> Ada di list lain</span> ';
+            } else {
+                infoHtml += '<span class="badge badge-primary d-inline-block mb-1"><i class="fas fa-plus-circle"></i> Belum terdaftar</span> ';
+            }
+            if (r.isPnsPerhatian) {
+                infoHtml += '<span class="badge badge-warning d-inline-block mb-1" title="Umumnya tidak diajukan (keputusan tetap di Admin)"><i class="fas fa-exclamation-triangle"></i> Perhatian: PNS/P3K</span> ';
+            }
+            if (r.isStatusKosong) {
+                infoHtml += '<span class="badge badge-light border text-secondary d-inline-block mb-1">Status kosong</span>';
+            }
+
+            // Status kelengkapan berkas yang sudah tersedia
+            const availBerkas = Array.isArray(r.berkasTersedia) ? r.berkasTersedia : [];
+            const missBerkas  = Array.isArray(r.berkasBelum) ? r.berkasBelum : [];
+            if (availBerkas.length > 0 || missBerkas.length > 0) {
+                const missTitle = missBerkas.length > 0 ? ('Belum ada: ' + missBerkas.join(', ')) : 'Semua berkas master sudah tersedia';
+                infoHtml += '<div class="mt-1" title="' + escCov(missTitle) + '">';
+                if (availBerkas.length > 0) {
+                    availBerkas.forEach(function(bLbl) {
+                        infoHtml += '<span class="badge badge-light border border-success text-success mr-1 mb-1" style="font-size:10px;font-weight:600;"><i class="fas fa-check mr-1"></i>' + escCov(bLbl) + '</span>';
+                    });
+                } else {
+                    infoHtml += '<span class="badge badge-light border border-danger text-danger mb-1" style="font-size:10px;"><i class="fas fa-times mr-1"></i>Belum ada berkas</span>';
+                }
+                infoHtml += '</div>';
+            }
+
+            const existingListIds = (r.memberships || []).map(m => m.idList);
+            let menuItems = '';
+            (covListsInYear || []).forEach(function(lst) {
+                const alreadyIn = existingListIds.indexOf(lst.id) !== -1;
+                menuItems += '<button type="button" class="dropdown-item small btn-cov-add-single"'
+                    + ' data-id-guru="' + escCov(r.IdGuru) + '"'
+                    + ' data-nama="' + escCov(r.Nama) + '"'
+                    + ' data-is-pns="' + (r.isPnsPerhatian ? '1' : '0') + '"'
+                    + ' data-id-list="' + lst.id + '"'
+                    + ' data-nama-list="' + escCov(lst.NamaList) + '"'
+                    + (alreadyIn ? ' disabled' : '') + '>'
+                    + (alreadyIn ? '<i class="fas fa-check text-success mr-1"></i>' : '<i class="fas fa-plus text-primary mr-1"></i>')
+                    + escCov(lst.NamaList)
+                    + (alreadyIn ? ' <small class="text-muted">(Sudah ada)</small>' : '')
+                    + '</button>';
+            });
+
+            const aksiHtml = menuItems
+                ? '<div class="btn-group btn-group-xs">'
+                  + '<button type="button" class="btn btn-xs btn-outline-success dropdown-toggle" data-toggle="dropdown">'
+                  + '<i class="fas fa-user-plus"></i> Masukkan ke'
+                  + '</button>'
+                  + '<div class="dropdown-menu dropdown-menu-right shadow-sm">' + menuItems + '</div>'
+                  + '</div>'
+                : '<span class="text-muted small">-</span>';
+
+            tbodyHtml += '<tr>'
+                + '<td class="text-center align-middle"><input type="checkbox" class="cov-row-check" value="' + escCov(r.IdGuru) + '" data-is-pns="' + (r.isPnsPerhatian ? '1' : '0') + '"></td>'
+                + '<td class="text-center align-middle">' + (idx + 1) + '</td>'
+                + '<td class="align-middle">'
+                +   '<div class="small text-muted">' + escCov(r.IdGuru) + (r.StatusGuru !== '1' ? ' <span class="badge badge-secondary">Non-Aktif</span>' : '') + '</div>'
+                +   '<strong>' + escCov(r.Nama) + '</strong>'
+                +   '<div class="small text-secondary"><i class="fas fa-mosque mr-1"></i>' + escCov(r.NamaTpq) + ' <span class="text-muted">(' + escCov(r.KelurahanTpq) + ')</span></div>'
+                +   (r.JenisLama ? '<div class="small text-muted">Catatan lama: <span class="badge badge-light border">' + escCov(r.JenisLama) + '</span></div>' : '')
+                + '</td>'
+                + '<td class="text-center align-middle">' + statusPegHtml + '</td>'
+                + '<td class="align-middle">' + posHtml + '</td>'
+                + '<td class="align-middle">' + infoHtml + '</td>'
+                + '<td class="text-center align-middle">' + aksiHtml + '</td>'
+                + '</tr>';
+        });
+
+        $('#tabelCakupanGuru tbody').html(tbodyHtml);
+
+        covDT = $('#tabelCakupanGuru').DataTable({
+            responsive: false,
+            autoWidth: false,
+            pageLength: 25,
+            stateSave: true,
+            stateDuration: 0,
+            order: [[1, 'asc']],
+            columnDefs: [{ orderable: false, targets: [0, -1] }],
+            language: {
+                search: 'Cari guru / TPQ / list:',
+                lengthMenu: 'Tampilkan _MENU_ guru',
+                info: 'Menampilkan _START_ - _END_ dari _TOTAL_ guru',
+                zeroRecords: 'Tidak ada guru pada filter ini'
+            }
+        });
+
+        updateCovCardHighlight();
+        updateCovBulkBar();
+    }
+
+    function loadCoverageData() {
+        if (!$('#tabCakupanGuru').length) return;
+        const $btn = $('#btnRefreshCoverage');
+        $btn.prop('disabled', true).find('i').addClass('fa-spin');
+
+        $.get(BASE_URL + 'backend/insentif/coverage', {
+            tahun: $('#covFilterTahun').val() || '',
+            active_list: ACTIVE_LIST_ID,
+            kabupaten: $('#covFilterKabupaten').val() || '',
+            tpq: $('#covFilterTpq').val() || '',
+            status_guru: $('#covFilterStatusGuru').val() ?? '1'
+        }).done(function(res) {
+            if (!res.success || !res.data) return;
+            const d = res.data;
+            covAllRows = d.rows || [];
+            covListsInYear = d.listsInYear || [];
+
+            const s = d.summary || {};
+            $('#covCntTotal').text(s.totalGuru ?? 0);
+            $('#covCntActive').text(s.inActiveListCount ?? 0);
+            $('#covCntOther').text(s.inOtherListOnlyCount ?? 0);
+            $('#covCntUnreg').text(s.unregisteredCount ?? 0);
+            $('#covCntPns').text(s.pnsPerhatianCount ?? 0);
+            $('#covCntKosong').text(s.statusKosongCount ?? 0);
+
+            // Sinkronkan opsi target list di bar aksi massal
+            if (covListsInYear.length > 0) {
+                const curTarget = $('#covBulkTargetList').val();
+                const $sel = $('#covBulkTargetList').empty();
+                covListsInYear.forEach(function(l) {
+                    $sel.append($('<option>').val(l.id).text('List: ' + l.NamaList));
+                });
+                if (curTarget && $sel.find('option[value="' + curTarget + '"]').length) {
+                    $sel.val(curTarget);
+                } else if (ACTIVE_LIST_ID && $sel.find('option[value="' + ACTIVE_LIST_ID + '"]').length) {
+                    $sel.val(ACTIVE_LIST_ID);
+                }
+            }
+
+            covLoadedOnce = true;
+            renderCoverageTable();
+        }).always(function() {
+            $btn.prop('disabled', false).find('i').removeClass('fa-spin');
+        });
+    }
+
+    function submitAddGuruFromCoverage(idList, guruIds, statusId, peranId, pnsCount, targetListName) {
+        const doPost = function() {
+            $.post(BASE_URL + 'backend/insentif/add-peserta', {
+                idList: idList,
+                guruIds: guruIds,
+                defaultKategoriStatus: statusId || 0,
+                defaultKategoriPeran: peranId || 0
+            }).done(function(res) {
+                if (res.success) {
+                    if (typeof toastr !== 'undefined') {
+                        toastr.success(res.message || 'Guru berhasil dimasukkan ke list.');
+                    } else {
+                        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, timer: 1600, showConfirmButton: false });
+                    }
+                    loadCoverageData();
+                } else {
+                    Swal.fire('Gagal', res.message || 'Gagal memasukkan guru ke list.', 'error');
+                }
+            }).fail(function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menghubungi server.', 'error');
+            });
+        };
+
+        if (pnsCount > 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Perhatian: Status PNS/P3K',
+                html: 'Terdapat <strong>' + pnsCount + ' guru</strong> berstatus <strong>PNS/P3K</strong> (umumnya tidak diajukan insentif).<br>Tetap masukkan ke <strong>' + escCov(targetListName) + '</strong>?',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Tetap Masukkan',
+                cancelButtonText: 'Batal'
+            }).then(function(r) {
+                if (r.isConfirmed) doPost();
+            });
+        } else {
+            doPost();
+        }
+    }
+
+    if ($('#tabCakupanGuru').length) {
+        restoreCovPrefs();
+        if ($('#tabCakupanGuru').hasClass('active')) {
+            loadCoverageData();
+        }
+        $('#navTabCakupanGuru').on('shown.bs.tab', function() {
+            if (!covLoadedOnce) {
+                loadCoverageData();
+            }
+        });
+    }
+
+    $('#covFilterTahun, #covFilterKabupaten, #covFilterTpq, #covFilterStatusGuru').on('change', function() {
+        saveCovPrefs();
+        loadCoverageData();
+    });
+
+    $('#btnRefreshCoverage').on('click', function() {
+        loadCoverageData();
+    });
+
+    $(document).on('click', '.cov-card-filter', function() {
+        covActiveCardFilter = String($(this).data('cov-filter') || 'all');
+        saveCovPrefs();
+        renderCoverageTable();
+    });
+
+    $(document).on('change', '#covCheckAll', function() {
+        $('.cov-row-check').prop('checked', $(this).is(':checked'));
+        updateCovBulkBar();
+    });
+
+    $(document).on('change', '.cov-row-check', function() {
+        updateCovBulkBar();
+    });
+
+    $(document).on('focus', '.select-cov-status-peg', function() {
+        $(this).data('prev-val', $(this).val());
+    });
+
+    $(document).on('change', '.select-cov-status-peg', function() {
+        const $sel = $(this);
+        const idGuru = String($sel.attr('data-id-guru') || '');
+        const statusId = $sel.val() || '';
+        const prevVal = $sel.data('prev-val') || '';
+        if (!idGuru) return;
+
+        $sel.prop('disabled', true);
+        $.post(BASE_URL + 'backend/insentif/set-guru-status-peg', {
+            idGuru: idGuru,
+            statusId: statusId
+        }).done(function(res) {
+            if (res.success) {
+                if (typeof toastr !== 'undefined') {
+                    toastr.success(res.message || 'Status kepegawaian diperbarui.');
+                } else {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, timer: 1400, showConfirmButton: false });
+                }
+                loadCoverageData();
+            } else {
+                $sel.val(prevVal);
+                Swal.fire('Gagal', res.message || 'Gagal menyimpan status kepegawaian.', 'error');
+            }
+        }).fail(function(xhr) {
+            $sel.val(prevVal);
+            Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menghubungi server.', 'error');
+        }).always(function() {
+            $sel.prop('disabled', false);
+        });
+    });
+
+    $(document).on('click', '.btn-cov-add-single', function() {
+        const $b = $(this);
+        if ($b.is(':disabled')) return;
+        const idList = parseInt($b.data('id-list'), 10);
+        const idGuru = String($b.data('id-guru') || '');
+        const isPns  = String($b.data('is-pns')) === '1' ? 1 : 0;
+        const namaList = String($b.data('nama-list') || 'list tujuan');
+        if (!idList || !idGuru) return;
+        submitAddGuruFromCoverage(idList, [idGuru], 0, 0, isPns, namaList);
+    });
+
+    $('#btnCovBulkAdd').on('click', function() {
+        const guruIds = [];
+        let pnsCount = 0;
+        $('.cov-row-check:checked').each(function() {
+            guruIds.push($(this).val());
+            if (String($(this).attr('data-is-pns')) === '1') pnsCount++;
+        });
+        if (guruIds.length === 0) return;
+        const idList = parseInt($('#covBulkTargetList').val(), 10);
+        const namaList = $('#covBulkTargetList option:selected').text();
+        const statusId = parseInt($('#covBulkStatus').val() || '0', 10);
+        const peranId  = parseInt($('#covBulkPeran').val() || '0', 10);
+        submitAddGuruFromCoverage(idList, guruIds, statusId, peranId, pnsCount, namaList);
     });
 })(jQuery);
 </script>

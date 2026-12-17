@@ -837,6 +837,8 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->post('insentif/set-default-excel-preset', 'InsentifPeserta::setDefaultExcelPreset');
     $routes->post('insentif/set-list-excel-preset', 'InsentifPeserta::setListExcelPreset');
     $routes->post('insentif/preview-excel', 'InsentifPeserta::previewExcel');
+    $routes->get('insentif/coverage', 'InsentifPeserta::coverage');
+    $routes->post('insentif/set-guru-status-peg', 'InsentifPeserta::setGuruStatusPeg');
     
     // Absensi Link Management
     $routes->get('absensi/link', 'Absensi::linkIndex');

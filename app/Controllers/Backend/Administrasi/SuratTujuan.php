@@ -130,9 +130,74 @@ class SuratTujuan extends BaseController
         ];
 
         if ($this->tujuanModel->update($id, $updateData)) {
+            $syncedPenerima = 0;
+            $syncedSurat    = 0;
+
+            try {
+                $db         = \Config\Database::connect();
+                $oldNama    = trim((string) ($existing['NamaTujuan'] ?? ''));
+                $oldNoHp    = trim((string) ($existing['NoHp'] ?? ''));
+                $newNama    = trim((string) ($updateData['NamaTujuan'] ?? ''));
+                $newJabatan = (string) ($updateData['Jabatan'] ?? '');
+                $newNoHp    = trim((string) ($updateData['NoHp'] ?? ''));
+
+                // 1. Sinkronkan ke tbl_surat_penerima yang merujuk tujuan master ini
+                $penerimaRows = $db->table('tbl_surat_penerima')
+                    ->where('IdReferensi', (int) $id)
+                    ->whereIn('TipePenerima', ['TujuanMaster', 'Master'])
+                    ->get()
+                    ->getResultArray();
+
+                $affectedSuratIds = [];
+                foreach ($penerimaRows as $pRow) {
+                    $updPenerima = [
+                        'NamaPenerima'    => $newNama,
+                        'JabatanPenerima' => $newJabatan,
+                    ];
+                    $curWa = trim((string) ($pRow['NoWa'] ?? ''));
+                    if ($newNoHp !== '' && ($curWa === '' || $curWa === $oldNoHp)) {
+                        $updPenerima['NoWa'] = $newNoHp;
+                    }
+                    $db->table('tbl_surat_penerima')->where('Id', $pRow['Id'])->update($updPenerima);
+                    $syncedPenerima++;
+                    if (!empty($pRow['IdSurat'])) {
+                        $affectedSuratIds[(int) $pRow['IdSurat']] = true;
+                    }
+                }
+
+                // 2. Sinkronkan ke tbl_surat (berdasarkan IdTujuanMaster maupun TujuanNama yang masih sama dengan nama lama)
+                $db->table('tbl_surat')
+                    ->where('IdTujuanMaster', (int) $id)
+                    ->update([
+                        'TujuanNama'    => $newNama,
+                        'TujuanJabatan' => $newJabatan,
+                    ]);
+                $syncedSurat += (int) $db->affectedRows();
+
+                if (!empty($affectedSuratIds) && $oldNama !== '' && strcasecmp($oldNama, $newNama) !== 0) {
+                    $db->table('tbl_surat')
+                        ->whereIn('Id', array_keys($affectedSuratIds))
+                        ->where('LOWER(TujuanNama)', strtolower($oldNama))
+                        ->update([
+                            'TujuanNama'    => $newNama,
+                            'TujuanJabatan' => $newJabatan,
+                        ]);
+                    $syncedSurat += (int) $db->affectedRows();
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'SuratTujuan::update sync error: ' . $e->getMessage());
+            }
+
+            $msg = 'Tujuan surat berhasil diperbarui';
+            if ($syncedPenerima > 0 || $syncedSurat > 0) {
+                $msg .= " ({$syncedPenerima} penerima surat tersinkronisasi)";
+            }
+
             return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Tujuan surat berhasil diperbarui'
+                'success'        => true,
+                'message'        => $msg,
+                'syncedPenerima' => $syncedPenerima,
+                'syncedSurat'    => $syncedSurat,
             ]);
         }
 
