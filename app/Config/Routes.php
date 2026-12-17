@@ -74,6 +74,16 @@ $routes->get('pendaftaran/getNikSantri/(:segment)', 'SantriPendaftaran::getNikSa
 $routes->get('pendaftaran/checkMdaStatus/(:any)', 'SantriPendaftaran::checkMdaStatus/$1');
 $routes->get('pendaftaran/generatePDFSantriBaru/(:segment)', 'SantriPendaftaran::generatePDFSantriBaru/$1');
 
+// Public Validasi Data Guru Mandiri (tanpa login)
+$routes->get('validasi-guru', 'PublicValidasiGuru::index');
+$routes->post('validasi-guru/cek-identitas', 'PublicValidasiGuru::cekIdentitas');
+$routes->post('validasi-guru/konfirmasi', 'PublicValidasiGuru::konfirmasiIdentitas');
+$routes->post('validasi-guru/simpan', 'PublicValidasiGuru::simpanValidasi');
+$routes->post('validasi-guru/upload-lampiran', 'PublicValidasiGuru::uploadLampiran');
+$routes->get('validasi-guru/progres-detail', 'PublicValidasiGuru::progresDetail');
+$routes->get('validasi-guru/wilayah/(:segment)', 'PublicValidasiGuru::wilayah/$1');
+$routes->get('validasi-guru/wilayah/(:segment)/(:segment)', 'PublicValidasiGuru::wilayah/$1/$2');
+
 // Routes untuk cek status munaqosah (public access)
 // Route baru (simplified)
 $routes->get('cek-status', 'Frontend\StatusUjianMunaqosah::index');
@@ -811,6 +821,10 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->get('guru/validasiDataGuru', 'Guru::validasiDataGuru');
     $routes->get('guru/perbandinganDataGuru/(:segment)', 'Guru::perbandinganDataGuru/$1');
     $routes->post('guru/saveValidasiGuru', 'Guru::saveValidasiGuru');
+    $routes->post('guru/restoreValidasiMandiri', 'Guru::restoreValidasiMandiri');
+    $routes->get('guru/validasiMandiriAdmin', 'Guru::validasiMandiriAdmin');
+    $routes->post('guru/saveValidasiMandiriConfig', 'Guru::saveValidasiMandiriConfig');
+    $routes->post('guru/resetValidasiMandiri', 'Guru::resetValidasiMandiri');
     $routes->get('wilayah/provinces', 'Wilayah::provinces');
     $routes->get('wilayah/regencies/(:segment)', 'Wilayah::regencies/$1');
     $routes->get('wilayah/districts/(:segment)', 'Wilayah::districts/$1');

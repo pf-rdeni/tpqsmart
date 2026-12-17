@@ -833,6 +833,14 @@
                                     </a>
                                 </li>
                             <?php endif; ?>
+                            <?php if (in_groups('Admin')): ?>
+                                <li class="nav-item">
+                                    <a href=<?php echo base_url('backend/guru/validasiMandiriAdmin') ?> class="nav-link">
+                                        <i class="fas fa-sliders-h nav-icon text-info"></i>
+                                        <p>Validasi Publik (Admin)</p>
+                                    </a>
+                                </li>
+                            <?php endif; ?>
                             <li class="nav-item">
                                 <a href=<?php echo base_url('backend/kegiatan-absensi') ?> class="nav-link">
                                     <i class="fas fa-calendar-check nav-icon text-warning"></i>

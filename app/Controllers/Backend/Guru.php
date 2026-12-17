@@ -5029,6 +5029,7 @@ class Guru extends BaseController
             'ktpInfo'      => $this->resolveGuruBerkasPreviewInfo($gbMap['KTP'] ?? null),
             'kkInfo'       => $this->resolveGuruBerkasPreviewInfo($gbMap['KK'] ?? null),
             'lampiranList' => $lampiranList,
+            'valMandiri'   => is_array($meta['validasi_mandiri'] ?? null) ? $meta['validasi_mandiri'] : [],
             'validasi'     => [
                 'status'             => (string) ($valMeta['status'] ?? 'Belum'),
                 'catatan'            => (string) ($valMeta['catatan'] ?? ''),
@@ -5240,5 +5241,173 @@ class Guru extends BaseController
 
         $this->helpFunction->saveGuruProfilPhoto($idGuru, $newFileName, $idTpq);
         return $newFileName;
+    }
+
+    /**
+     * Halaman Pengaturan & Dashboard Statistik Validasi Guru Mandiri (Khusus Admin)
+     */
+    public function validasiMandiriAdmin()
+    {
+        if (!in_groups('Admin')) {
+            return redirect()->to(base_url('backend'))->with('error', 'Halaman ini hanya dapat diakses oleh Admin.');
+        }
+
+        $service  = new \App\Libraries\ValidasiGuruPublikService();
+        $cfg      = $service->getConfig();
+        $progress = $service->getProgressSummary($cfg['kecamatan_filter'], false);
+
+        // Ambil daftar guru belum validasi & sudah validasi mandiri untuk tabel tindak lanjut Admin
+        $db   = \Config\Database::connect();
+        $rows = $db->table('tbl_guru g')
+            ->select('g.IdGuru, g.IdTpq, g.Nama, g.NoHp, g.Status, g.Kecamatan, g.Metadata, t.NamaTpq')
+            ->join('tbl_tpq t', 't.IdTpq = g.IdTpq', 'left')
+            ->where('g.Status', 1)
+            ->orderBy('t.NamaTpq', 'ASC')
+            ->orderBy('g.Nama', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $kecFilter    = trim((string) ($cfg['kecamatan_filter'] ?? ''));
+        $belumList    = [];
+        $mandiriList  = [];
+
+        foreach ($rows as $r) {
+            if ($kecFilter !== '' && strcasecmp(trim((string) ($r['Kecamatan'] ?? '')), $kecFilter) !== 0) {
+                continue;
+            }
+            $v = $service->getValidationStatus($r);
+            if ($v['mandiri_done']) {
+                $mandiriList[] = [
+                    'IdGuru'       => $r['IdGuru'],
+                    'Nama'         => $r['Nama'],
+                    'NamaTpq'      => $r['NamaTpq'] ?: '-',
+                    'NoHp'         => $r['NoHp'] ?? '',
+                    'submitted_at' => $v['mandiri_at'],
+                    'perubahan'    => $v['mandiri_meta']['perubahan'] ?? [],
+                    'restored_at'  => $v['mandiri_meta']['restored_at'] ?? null,
+                ];
+            }
+            if (!$v['sudah_validasi']) {
+                $belumList[] = [
+                    'IdGuru'  => $r['IdGuru'],
+                    'IdTpq'   => $r['IdTpq'],
+                    'Nama'    => $r['Nama'],
+                    'NamaTpq' => $r['NamaTpq'] ?: '-',
+                    'NoHp'    => $r['NoHp'] ?? '',
+                ];
+            }
+        }
+
+        return view('backend/guru/validasiMandiriAdmin', [
+            'page_title'  => 'Dashboard & Pengaturan Validasi Guru Publik',
+            'cfg'         => $cfg,
+            'progress'    => $progress,
+            'belumList'   => $belumList,
+            'mandiriList' => $mandiriList,
+            'publicUrl'   => base_url('validasi-guru'),
+        ]);
+    }
+
+    /**
+     * AJAX: Simpan konfigurasi validasi publik (Khusus Admin)
+     */
+    public function saveValidasiMandiriConfig()
+    {
+        if (!in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Akses ditolak.']);
+        }
+        $service = new \App\Libraries\ValidasiGuruPublikService();
+        $ok = $service->saveConfig($this->request->getPost() ?? []);
+        return $this->response->setJSON([
+            'success' => $ok,
+            'message' => $ok ? 'Pengaturan validasi publik berhasil disimpan.' : 'Gagal menyimpan pengaturan.',
+        ]);
+    }
+
+    /**
+     * AJAX: Reset status validasi mandiri satu guru agar guru dapat mengisi ulang (Khusus Admin)
+     */
+    public function resetValidasiMandiri()
+    {
+        if (!in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Akses ditolak.']);
+        }
+        $idGuru = trim((string) ($this->request->getPost('IdGuru') ?? ''));
+        if ($idGuru === '' || !$this->DataModels->find($idGuru)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data guru tidak ditemukan.']);
+        }
+
+        $this->DataModels->updateMetadataSection($idGuru, 'validasi_mandiri', [
+            'status'       => 'Direset',
+            'reset_at'     => date('Y-m-d H:i:s'),
+            'reset_by'     => function_exists('user') && user() ? (user()->username ?? 'admin') : 'admin',
+        ]);
+
+        $service = new \App\Libraries\ValidasiGuruPublikService();
+        $cfg     = $service->getConfig();
+        $service->invalidateProgressCache($cfg['kecamatan_filter'] ?? '');
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Status validasi mandiri berhasil direset. Guru dapat mengisi ulang.',
+        ]);
+    }
+
+    /**
+     * AJAX: Pulihkan (Restore) data guru dari backup before_snapshot milik validasi_mandiri
+     * Dapat dijalankan oleh Admin, Sekretaris, atau Operator lembaga terkait.
+     */
+    public function restoreValidasiMandiri()
+    {
+        $isSekretaris = function_exists('in_groups') && (in_groups('Sekretaris') || in_groups('Sekretaris FKPQ'));
+        $isAdmin      = function_exists('in_groups') && in_groups('Admin');
+        $isOperator   = function_exists('in_groups') && (in_groups('Operator') || in_groups('Kepala Sekolah'));
+        if (!$isAdmin && !$isSekretaris && !$isOperator) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Akses ditolak.']);
+        }
+
+        $idGuru = trim((string) ($this->request->getPost('IdGuru') ?? ''));
+        $guru   = $this->DataModels->find($idGuru);
+        if (!$guru) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Data guru tidak ditemukan.']);
+        }
+
+        $sessionIdTpq = session()->get('IdTpq');
+        if (!$isAdmin && !in_groups('Sekretaris FKPQ') && $sessionIdTpq && (string) $guru['IdTpq'] !== (string) $sessionIdTpq) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Anda tidak berwenang memulihkan data guru lembaga lain.']);
+        }
+
+        $meta       = \App\Models\GuruModel::parseMetadata($guru['Metadata'] ?? null);
+        $valMandiri = is_array($meta['validasi_mandiri'] ?? null) ? $meta['validasi_mandiri'] : [];
+        $snapshot   = is_array($valMandiri['before_snapshot'] ?? null) ? $valMandiri['before_snapshot'] : [];
+
+        if (empty($snapshot)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Backup data sebelumnya tidak tersedia.']);
+        }
+
+        $allowedRestoreCols = [
+            'Nama', 'TempatLahir', 'TanggalLahir', 'JenisKelamin', 'PendidikanTerakhir',
+            'Alamat', 'Rt', 'Rw', 'Provinsi', 'Kabupaten', 'Kecamatan', 'KelurahanDesa', 'NoHp',
+            'TanggalMulaiTugas', 'NoRekBpr', 'NoRekRiauKepri', 'Npwp', 'NoSk', 'Profesi', 'Jabatan', 'AlamatTugas',
+        ];
+        $restoreData = [];
+        foreach ($allowedRestoreCols as $col) {
+            if (array_key_exists($col, $snapshot)) {
+                $restoreData[$col] = $snapshot[$col];
+            }
+        }
+
+        if (!empty($restoreData)) {
+            $this->DataModels->update($idGuru, $restoreData);
+        }
+
+        $valMandiri['restored_at'] = date('Y-m-d H:i:s');
+        $valMandiri['restored_by'] = function_exists('user') && user() ? (user()->username ?? 'user') : 'user';
+        $this->DataModels->updateMetadataSection($idGuru, 'validasi_mandiri', $valMandiri);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Data guru berhasil dipulihkan ke kondisi sebelum validasi mandiri.',
+        ]);
     }
 }

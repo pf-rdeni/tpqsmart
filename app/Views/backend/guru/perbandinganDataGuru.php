@@ -365,6 +365,40 @@
                                     </div>
                                 <?php endif; ?>
                             </div>
+
+                            <?php if (!empty($valMandiri) && !empty($valMandiri['status'])): ?>
+                            <div class="card border-info mb-2">
+                                <div class="card-header bg-light py-1 px-2 d-flex justify-content-between align-items-center">
+                                    <span class="small font-weight-bold text-info">
+                                        <i class="fas fa-mobile-alt mr-1"></i> Validasi Mandiri Publik (<?= esc($valMandiri['status']) ?>)
+                                        <?= !empty($valMandiri['submitted_at']) ? ' &bull; ' . esc(date('d-m-Y H:i', strtotime($valMandiri['submitted_at']))) : '' ?>
+                                    </span>
+                                    <?php if (!empty($valMandiri['before_snapshot']) && empty($valMandiri['restored_at'])): ?>
+                                        <button type="button" class="btn btn-xs btn-outline-warning font-weight-bold" id="btnRestoreMandiri" data-id="<?= esc($guru['IdGuru']) ?>">
+                                            <i class="fas fa-undo mr-1"></i> Pulihkan Data Sebelumnya
+                                        </button>
+                                    <?php elseif (!empty($valMandiri['restored_at'])): ?>
+                                        <span class="badge badge-info">Sudah Dipulihkan (<?= esc(date('d-m-Y H:i', strtotime($valMandiri['restored_at']))) ?>)</span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="card-body py-1 px-2 small">
+                                    <?php if (!empty($valMandiri['perubahan'])): ?>
+                                        <ul class="mb-0 pl-3">
+                                            <?php foreach ($valMandiri['perubahan'] as $chg): ?>
+                                                <li>
+                                                    <strong><?= esc($chg['label'] ?? $chg['field']) ?></strong>:
+                                                    <span class="text-muted"><del><?= esc($chg['before'] ?: '-') ?></del></span>
+                                                    &rarr;
+                                                    <span class="text-success font-weight-bold"><?= esc($chg['after'] ?: '-') ?></span>
+                                                </li>
+                                            <?php endforeach; ?>
+                                        </ul>
+                                    <?php else: ?>
+                                        <span class="text-muted">Guru mengirim konfirmasi tanpa perubahan field.</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <?php endif; ?>
                         </div>
                         <div class="card-footer bg-white d-flex justify-content-between align-items-center">
                             <a href="<?= base_url('backend/guru/validasiDataGuru') ?>" class="btn btn-sm btn-outline-secondary">Batal</a>
@@ -538,6 +572,27 @@
 
     $('#valGelarDepan').on('input blur', validateValGelarDepan);
     $('#valGelarBelakang').on('input blur', validateValGelarBelakang);
+
+    $('#btnRestoreMandiri').on('click', function() {
+        const idGuru = $(this).data('id');
+        Swal.fire({
+            title: 'Pulihkan Data Sebelumnya?',
+            text: 'Data guru akan dikembalikan ke kondisi sebelum perubahan oleh validasi mandiri publik.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Pulihkan',
+            cancelButtonText: 'Batal'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post('<?= base_url('backend/guru/restoreValidasiMandiri') ?>', { IdGuru: idGuru }, function(res) {
+                Swal.fire({
+                    icon: res.success ? 'success' : 'error',
+                    title: res.success ? 'Dipulihkan' : 'Gagal',
+                    text: res.message
+                }).then(function() { if (res.success) window.location.reload(); });
+            }, 'json');
+        });
+    });
 
     $('#formValidasiGuru').on('submit', function(e) {
         e.preventDefault();

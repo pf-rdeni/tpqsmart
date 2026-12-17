@@ -2,6 +2,7 @@
 (function(window, $) {
     window.initWilayahCascading = function(cfg) {
         const baseUrl = String(cfg.baseUrl || '').replace(/\/+$/, '');
+        const apiPrefix = String(cfg.wilayahPrefix || '/backend/wilayah').replace(/\/+$/, '');
         const $prov = $(cfg.provSel);
         const $kab  = $(cfg.kabSel);
         const $kec  = $(cfg.kecSel);
@@ -14,6 +15,21 @@
             kel:  cfg.initKel  || '',
             busy: false
         };
+
+        function toTitleCaseWilayah(str) {
+            const keepUpper = ['DKI', 'DI', 'II', 'III', 'IV'];
+            return String(str || '')
+                .trim()
+                .replace(/\s+/g, ' ')
+                .split(' ')
+                .filter(Boolean)
+                .map(function(w) {
+                    const up = w.toUpperCase();
+                    if (keepUpper.includes(up)) return up;
+                    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+                })
+                .join(' ');
+        }
 
         function normCore(str) {
             return String(str || '')
@@ -46,15 +62,17 @@
         function populateSelect($sel, items, placeholder, selectedVal) {
             $sel.empty().append($('<option>').val('').text(placeholder));
             (items || []).forEach(function(item) {
-                $sel.append($('<option>').val(item.name).attr('data-id', item.id).text(item.name));
+                const label = toTitleCaseWilayah(item.name);
+                $sel.append($('<option>').val(label).attr('data-id', item.id).text(label));
             });
             if (selectedVal) {
                 const matched = findBestMatchOption($sel, selectedVal);
                 if (matched) {
                     $sel.val(matched);
                 } else {
-                    $sel.append($('<option>').val(selectedVal).attr('data-id', '').text(selectedVal));
-                    $sel.val(selectedVal);
+                    const fallbackLabel = toTitleCaseWilayah(selectedVal);
+                    $sel.append($('<option>').val(fallbackLabel).attr('data-id', '').text(fallbackLabel));
+                    $sel.val(fallbackLabel);
                 }
             }
         }
@@ -65,7 +83,7 @@
                 return $.Deferred().resolve().promise();
             }
             $kel.html('<option value="">Memuat kelurahan/desa...</option>');
-            return $.getJSON(baseUrl + '/backend/wilayah/villages/' + encodeURIComponent(kecId))
+            return $.getJSON(baseUrl + apiPrefix + '/villages/' + encodeURIComponent(kecId))
                 .done(function(res) {
                     populateSelect($kel, res.data || [], '-- Pilih Kelurahan/Desa --', targetKel || '');
                 })
@@ -82,7 +100,7 @@
             }
             $kec.html('<option value="">Memuat kecamatan...</option>');
             populateSelect($kel, [], '-- Pilih Kelurahan/Desa --', '');
-            return $.getJSON(baseUrl + '/backend/wilayah/districts/' + encodeURIComponent(kabId))
+            return $.getJSON(baseUrl + apiPrefix + '/districts/' + encodeURIComponent(kabId))
                 .done(function(res) {
                     populateSelect($kec, res.data || [], '-- Pilih Kecamatan --', targetKec || '');
                     const kecId = $kec.find('option:selected').attr('data-id') || '';
@@ -104,7 +122,7 @@
             $kab.html('<option value="">Memuat kabupaten/kota...</option>');
             populateSelect($kec, [], '-- Pilih Kecamatan --', '');
             populateSelect($kel, [], '-- Pilih Kelurahan/Desa --', '');
-            return $.getJSON(baseUrl + '/backend/wilayah/regencies/' + encodeURIComponent(provId))
+            return $.getJSON(baseUrl + apiPrefix + '/regencies/' + encodeURIComponent(provId))
                 .done(function(res) {
                     populateSelect($kab, res.data || [], '-- Pilih Kabupaten/Kota --', targetKab || '');
                     const kabId = $kab.find('option:selected').attr('data-id') || '';
@@ -119,7 +137,7 @@
 
         function loadProvincesAndCascade() {
             $prov.html('<option value="">Memuat provinsi...</option>');
-            return $.getJSON(baseUrl + '/backend/wilayah/provinces')
+            return $.getJSON(baseUrl + apiPrefix + '/provinces')
                 .done(function(res) {
                     populateSelect($prov, res.data || [], '-- Pilih Provinsi --', state.prov);
                     const provId = $prov.find('option:selected').attr('data-id') || '';

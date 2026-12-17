@@ -121,6 +121,8 @@ class Filters extends BaseFilters
                     'surat/review/*',      // Public Draft Surat Review & Submit
                     'surat/lihat',         // Public Penerima Surat View
                     'surat/lihat/*',       // Public Penerima Surat View & PDF
+                    'validasi-guru',       // Public Validasi Data Guru Mandiri
+                    'validasi-guru/*',     // Public Validasi Data Guru Mandiri API & Wilayah
                     'assets/fonts/surat/*', // Font TTF dari vendor mPDF untuk preview surat
                 ]
             ],
