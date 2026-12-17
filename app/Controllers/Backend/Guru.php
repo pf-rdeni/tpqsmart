@@ -197,10 +197,9 @@ class Guru extends BaseController
     /**
      * Periksa keterkaitan IdGuru di seluruh tabel histori/relasi sebelum penghapusan.
      */
-    public function analyzeGuruDeleteSafety(string $idGuru): array
+    private function getGuruNikRelationDefs(): array
     {
-        $db = \Config\Database::connect();
-        $checks = [
+        return [
             ['table' => 'tbl_guru_kelas',        'col' => 'IdGuru', 'label' => 'Penugasan Guru Kelas'],
             ['table' => 'tbl_guru_berkas',       'col' => 'IdGuru', 'label' => 'Berkas Lampiran Guru'],
             ['table' => 'tbl_nilai',             'col' => 'IdGuru', 'label' => 'Data Nilai Santri'],
@@ -217,6 +216,12 @@ class Guru extends BaseController
             ['table' => 'tbl_tanda_tangan',      'col' => 'IdGuru', 'label' => 'Tanda Tangan Digital / QR'],
             ['table' => 'users',                 'col' => 'nik',    'label' => 'Akun Login Pengguna'],
         ];
+    }
+
+    public function analyzeGuruDeleteSafety(string $idGuru): array
+    {
+        $db = \Config\Database::connect();
+        $checks = $this->getGuruNikRelationDefs();
 
         $relatedTables = [];
         $totalRelated  = 0;
@@ -5408,6 +5413,142 @@ class Guru extends BaseController
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Data guru berhasil dipulihkan ke kondisi sebelum validasi mandiri.',
+        ]);
+    }
+
+    /**
+     * AJAX (Khusus Admin): Preview dampak perubahan NIK guru di seluruh tabel terkait.
+     */
+    public function previewUbahNik($oldNik = '')
+    {
+        if (!function_exists('in_groups') || !in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang berwenang mengubah NIK guru.',
+            ]);
+        }
+
+        $oldNik = trim((string) $oldNik);
+        $guru   = $this->DataModels->find($oldNik);
+        if (!$guru) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Data guru tidak ditemukan.',
+            ]);
+        }
+
+        $safety = $this->analyzeGuruDeleteSafety($oldNik);
+
+        return $this->response->setJSON([
+            'success'       => true,
+            'oldNik'        => $oldNik,
+            'nama'          => $guru['Nama'] ?? '',
+            'totalRelated'  => $safety['totalRelated'],
+            'relatedTables' => $safety['relatedTables'],
+        ]);
+    }
+
+    /**
+     * AJAX (Khusus Admin): Ubah NIK guru secara menyeluruh di tbl_guru dan seluruh tabel terkait.
+     */
+    public function ubahNik()
+    {
+        if (!function_exists('in_groups') || !in_groups('Admin')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Hanya Admin yang berwenang mengubah NIK guru.',
+            ]);
+        }
+
+        $oldNik = trim((string) ($this->request->getPost('old_nik') ?? ''));
+        $newNik = preg_replace('/\D+/', '', (string) ($this->request->getPost('new_nik') ?? ''));
+
+        if ($oldNik === '' || !preg_match('/^[1-9]\d{15}$/', $newNik)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'NIK baru harus terdiri dari 16 digit angka dan tidak diawali angka 0.',
+            ]);
+        }
+
+        if ($oldNik === $newNik) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'NIK baru tidak boleh sama dengan NIK lama.',
+            ]);
+        }
+
+        $guru = $this->DataModels->find($oldNik);
+        if (!$guru) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Data guru dengan NIK lama tidak ditemukan.',
+            ]);
+        }
+
+        if ($this->DataModels->find($newNik)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => "NIK baru {$newNik} sudah digunakan oleh data guru lain.",
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+
+        $affected = [];
+        $db->table('tbl_guru')->where('IdGuru', $oldNik)->update(['IdGuru' => $newNik]);
+        $affected[] = [
+            'table' => 'tbl_guru',
+            'label' => 'Data Pokok Guru (Primary)',
+            'count' => 1,
+        ];
+
+        foreach ($this->getGuruNikRelationDefs() as $def) {
+            if (!$db->tableExists($def['table'])) {
+                continue;
+            }
+            $cnt = (int) $db->table($def['table'])->where($def['col'], $oldNik)->countAllResults();
+            if ($cnt > 0) {
+                $db->table($def['table'])->where($def['col'], $oldNik)->update([$def['col'] => $newNik]);
+                $affected[] = [
+                    'table' => $def['table'],
+                    'label' => $def['label'],
+                    'count' => $cnt,
+                ];
+            }
+        }
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal memperbarui NIK guru (transaksi database dibatalkan).',
+            ]);
+        }
+
+        // Catat riwayat perubahan NIK di Metadata
+        $loginUser = function_exists('user') ? user() : null;
+        $meta      = \App\Models\GuruModel::parseMetadata($guru['Metadata'] ?? null);
+        $nikLog    = is_array($meta['nik_history'] ?? null) ? $meta['nik_history'] : [];
+        array_unshift($nikLog, [
+            'old_nik'  => $oldNik,
+            'new_nik'  => $newNik,
+            'by'       => $loginUser ? ($loginUser->username ?? 'admin') : 'admin',
+            'at'       => date('Y-m-d H:i:s'),
+            'affected' => $affected,
+        ]);
+        $this->DataModels->updateMetadataSection($newNik, 'nik_history', array_slice($nikLog, 0, 10));
+
+        // Bersihkan cache progres validasi publik bila ada
+        (new \App\Libraries\ValidasiGuruPublikService())->invalidateProgressCache();
+
+        return $this->response->setJSON([
+            'success'  => true,
+            'message'  => "NIK berhasil diubah dari {$oldNik} menjadi {$newNik} di seluruh tabel terkait.",
+            'old_nik'  => $oldNik,
+            'new_nik'  => $newNik,
+            'affected' => $affected,
         ]);
     }
 }

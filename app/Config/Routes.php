@@ -825,6 +825,8 @@ $routes->group('backend', ['namespace' => 'App\Controllers\Backend'], function (
     $routes->get('guru/validasiMandiriAdmin', 'Guru::validasiMandiriAdmin');
     $routes->post('guru/saveValidasiMandiriConfig', 'Guru::saveValidasiMandiriConfig');
     $routes->post('guru/resetValidasiMandiri', 'Guru::resetValidasiMandiri');
+    $routes->get('guru/preview-ubah-nik/(:segment)', 'Guru::previewUbahNik/$1');
+    $routes->post('guru/ubah-nik', 'Guru::ubahNik');
     $routes->get('wilayah/provinces', 'Wilayah::provinces');
     $routes->get('wilayah/regencies/(:segment)', 'Wilayah::regencies/$1');
     $routes->get('wilayah/districts/(:segment)', 'Wilayah::districts/$1');

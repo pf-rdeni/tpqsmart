@@ -118,8 +118,17 @@
                                 </div>
                                 <div class="col-md-8">
                                     <div class="form-group mb-2">
-                                        <label class="small font-weight-bold mb-1">NIK (IdGuru — Read Only)</label>
-                                        <input type="text" class="form-control form-control-sm bg-light" value="<?= esc($guru['IdGuru']) ?>" readonly>
+                                        <label class="small font-weight-bold mb-1">NIK (IdGuru<?= (function_exists('in_groups') && in_groups('Admin')) ? '' : ' — Read Only' ?>)</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" class="form-control form-control-sm bg-light" value="<?= esc($guru['IdGuru']) ?>" readonly>
+                                            <?php if (function_exists('in_groups') && in_groups('Admin')): ?>
+                                            <div class="input-group-append">
+                                                <button type="button" class="btn btn-warning font-weight-bold" onclick="openUbahNikPopup('<?= esc($guru['IdGuru']) ?>', function(newNik){ window.location.href = '<?= base_url('backend/guru/perbandinganDataGuru/') ?>' + encodeURIComponent(newNik); })" title="Ubah NIK Guru di seluruh tabel">
+                                                    <i class="fas fa-exchange-alt mr-1"></i> Ubah NIK
+                                                </button>
+                                            </div>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                     <div class="row">
                                         <div class="col-md-4 form-group mb-2">
@@ -417,6 +426,7 @@
 <?= $this->section('scripts'); ?>
 <?= $this->include('backend/guru/wilayahCascadingJs'); ?>
 <?= $this->include('backend/guru/fotoProfilCropperJs'); ?>
+<?= $this->include('backend/guru/ubahNikGuruJs'); ?>
 <script>
 (function($) {
     initWilayahCascading({

@@ -173,7 +173,16 @@ $sessionIdTpq = $sessionIdTpq ?? null;
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label for="edit_NIK">NIK</label>
-                                <input type="text" class="form-control" id="edit_NIK" name="NIK" required pattern="[0-9]{16}" placeholder="Contoh: 1234567890123456" maxlength="16" disabled>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="edit_NIK" name="NIK" required pattern="[0-9]{16}" placeholder="Contoh: 1234567890123456" maxlength="16" disabled>
+                                    <?php if (function_exists('in_groups') && in_groups('Admin')): ?>
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-warning font-weight-bold" onclick="openUbahNikPopup(document.getElementById('edit_IdGuru').value)" title="Ubah NIK Guru di seluruh tabel">
+                                            <i class="fas fa-exchange-alt"></i> Ubah
+                                        </button>
+                                    </div>
+                                    <?php endif; ?>
+                                </div>
                                 <div id="edit_NIKError" class="invalid-feedback"></div>
                             </div>
                         </div>
@@ -1641,4 +1650,5 @@ $sessionIdTpq = $sessionIdTpq ?? null;
     <?php endif; ?>
 </script>
 <?= $this->include('backend/guru/wilayahCascadingJs'); ?>
+<?= $this->include('backend/guru/ubahNikGuruJs'); ?>
 <?= $this->endSection(); ?>
