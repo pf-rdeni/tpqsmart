@@ -5276,7 +5276,7 @@ class Guru extends BaseController
         // Ambil daftar guru belum validasi & sudah validasi mandiri untuk tabel tindak lanjut Admin
         $db   = \Config\Database::connect();
         $rows = $db->table('tbl_guru g')
-            ->select('g.IdGuru, g.IdTpq, g.Nama, g.NoHp, g.Status, g.Kecamatan, g.Metadata, t.NamaTpq')
+            ->select('g.IdGuru, g.IdTpq, g.Nama, g.JenisKelamin, g.NoHp, g.Status, g.Kecamatan, g.Metadata, t.NamaTpq')
             ->join('tbl_tpq t', 't.IdTpq = g.IdTpq', 'left')
             ->where('g.Status', 1)
             ->orderBy('t.NamaTpq', 'ASC')
@@ -5306,11 +5306,12 @@ class Guru extends BaseController
             }
             if (!$v['sudah_validasi']) {
                 $belumList[] = [
-                    'IdGuru'  => $r['IdGuru'],
-                    'IdTpq'   => $r['IdTpq'],
-                    'Nama'    => $r['Nama'],
-                    'NamaTpq' => $r['NamaTpq'] ?: '-',
-                    'NoHp'    => $r['NoHp'] ?? '',
+                    'IdGuru'       => $r['IdGuru'],
+                    'IdTpq'        => $r['IdTpq'],
+                    'Nama'         => $r['Nama'],
+                    'JenisKelamin' => $r['JenisKelamin'] ?? '',
+                    'NamaTpq'      => $r['NamaTpq'] ?: '-',
+                    'NoHp'         => $r['NoHp'] ?? '',
                 ];
             }
         }

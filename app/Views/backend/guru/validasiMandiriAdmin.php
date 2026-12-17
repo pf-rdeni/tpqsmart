@@ -346,7 +346,15 @@
                                             <?php
                                             $hpWa = preg_replace('/\D+/', '', (string) $b['NoHp']);
                                             if (strpos($hpWa, '0') === 0) $hpWa = '62' . substr($hpWa, 1);
-                                            $pesanWa = rawurlencode("Assalamu'alaikum {$b['Nama']}, mohon kesediaannya melakukan validasi data guru mandiri melalui link: {$publicUrl}");
+                                            $jkLower = strtolower(trim((string) ($b['JenisKelamin'] ?? '')));
+                                            $sapaan  = strpos($jkLower, 'l') === 0 ? 'Bapak' : (strpos($jkLower, 'p') === 0 ? 'Ibu' : 'Bapak/Ibu');
+                                            $teksWa  = "Assalamu'alaikum warahmatullahi wabarakatuh,\n"
+                                                . "Yth. {$sapaan} {$b['Nama']} ({$b['NamaTpq']}),\n\n"
+                                                . "Mohon kesediaannya untuk melakukan pengecekan dan validasi data pokok guru secara mandiri melalui tautan berikut:\n"
+                                                . "{$publicUrl}\n\n"
+                                                . "Terima kasih atas perhatian dan kerja samanya.\n"
+                                                . "Wassalamu'alaikum warahmatullahi wabarakatuh.";
+                                            $pesanWa = rawurlencode($teksWa);
                                             ?>
                                             <a href="https://wa.me/<?= esc($hpWa) ?>?text=<?= $pesanWa ?>" target="_blank" class="btn btn-xs btn-success">
                                                 <i class="fab fa-whatsapp"></i> Ingatkan
