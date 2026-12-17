@@ -200,6 +200,9 @@
             <?php endif; ?>
         </div>
         <div class="d-flex align-items-center" style="gap: 8px;">
+            <span id="topTimerBadge" class="badge badge-warning text-dark px-2 py-1 d-none" style="font-size: 0.92rem;">
+                <i class="far fa-clock mr-1"></i><span id="topTimerText">--:--</span>
+            </span>
             <button type="button" id="btnTopRefresh" class="btn btn-sm btn-outline-light" title="Muat Ulang Halaman">
                 <i class="fas fa-sync-alt"></i>
             </button>
@@ -730,21 +733,24 @@
     function startWizardSessionTimer(batasAktif, expiresAtUnix) {
         if (sessionTimerHandle) clearInterval(sessionTimerHandle);
         if (!batasAktif || !expiresAtUnix) {
-            $('#wizTimerBadge').addClass('d-none');
+            $('#wizTimerBadge, #topTimerBadge').addClass('d-none');
             return;
         }
-        $('#wizTimerBadge').removeClass('d-none');
+        $('#wizTimerBadge, #topTimerBadge').removeClass('d-none');
         function tick() {
             if (hasSubmittedValidasi) {
                 clearInterval(sessionTimerHandle);
+                $('#wizTimerBadge, #topTimerBadge').addClass('d-none');
                 return;
             }
             const rem = Math.max(0, expiresAtUnix - Math.floor(Date.now() / 1000));
             const m = Math.floor(rem / 60);
             const s = rem % 60;
-            $('#wizTimerText').text((m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s);
+            const formatted = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+            $('#wizTimerText, #topTimerText').text(formatted);
             if (rem <= 120) {
                 $('#wizTimerBadge').removeClass('badge-light text-muted').addClass('badge-warning text-dark');
+                $('#topTimerBadge').removeClass('badge-warning text-dark').addClass('badge-danger text-white');
             }
             if (rem <= 0) {
                 handleSessionExpiredUi();
@@ -1160,6 +1166,7 @@
 
             $('#screenLogin').addClass('d-none');
             $('#screenConfirm').removeClass('d-none');
+            startWizardSessionTimer(res.batas_waktu_aktif, res.session_expires_at);
             window.scrollTo(0, 0);
         }, 'json').fail(function(xhr) {
             const json = xhr.responseJSON || {};

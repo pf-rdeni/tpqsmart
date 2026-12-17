@@ -173,9 +173,10 @@ class PublicValidasiGuru extends BaseController
         $sessionSec = !empty($cfg['batas_waktu_aktif'])
             ? max(300, ((int) ($cfg['batas_waktu_menit'] ?? 30)) * 60)
             : 86400;
+        $pendingExp = time() + $sessionSec;
         session()->set([
             'vg_pending_id'  => (string) $guru['IdGuru'],
-            'vg_pending_exp' => time() + $sessionSec,
+            'vg_pending_exp' => $pendingExp,
         ]);
 
         $tpqModel = new TpqModel();
@@ -199,12 +200,14 @@ class PublicValidasiGuru extends BaseController
         }
 
         return $this->response->setJSON([
-            'success'           => true,
-            'masked_nama'       => $this->service->maskNama((string) ($guru['Nama'] ?? '')),
-            'nama_tpq'          => $tpq['NamaTpq'] ?? ($guru['TempatTugas'] ?? '-'),
-            'require_tgl_lahir' => !empty($cfg['wajib_tgl_lahir']),
-            'foto_url'          => $fotoUrl,
-            'initials'          => $initials,
+            'success'            => true,
+            'masked_nama'        => $this->service->maskNama((string) ($guru['Nama'] ?? '')),
+            'nama_tpq'           => $tpq['NamaTpq'] ?? ($guru['TempatTugas'] ?? '-'),
+            'require_tgl_lahir'  => !empty($cfg['wajib_tgl_lahir']),
+            'foto_url'           => $fotoUrl,
+            'initials'           => $initials,
+            'batas_waktu_aktif'  => !empty($cfg['batas_waktu_aktif']),
+            'session_expires_at' => $pendingExp,
         ]);
     }
 
