@@ -49,6 +49,16 @@ $statusBadgeMap = [
         text-align: center;
         vertical-align: middle !important;
     }
+    #tabelCakupanGuru {
+        table-layout: fixed;
+        width: 100% !important;
+    }
+    #tabelCakupanGuru th,
+    #tabelCakupanGuru td {
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        white-space: normal;
+    }
     #tabelCakupanGuru thead th {
         position: relative;
         user-select: none;
@@ -1242,13 +1252,13 @@ $statusBadgeMap = [
                             <table id="tabelCakupanGuru" class="table table-bordered table-striped table-hover table-sm w-100">
                                 <thead class="thead-light">
                                     <tr>
-                                        <th style="width: 28px;" class="text-center"><input type="checkbox" id="covCheckAll"></th>
-                                        <th style="width: 34px;" class="text-center">No</th>
-                                        <th style="width: 23%; min-width: 190px;">Guru (NIK / Nama / TPQ)</th>
-                                        <th style="width: 135px;" class="text-center">Status Peg.</th>
-                                        <th style="width: 22%; min-width: 170px;">Posisi Pengajuan (Tahun Terpilih)</th>
-                                        <th style="width: 30%; min-width: 280px;">Info / Perhatian</th>
-                                        <th style="width: 115px;" class="text-center">Aksi</th>
+                                        <th style="width: 3%;" class="text-center"><input type="checkbox" id="covCheckAll"></th>
+                                        <th style="width: 4%;" class="text-center">No</th>
+                                        <th style="width: 24%;">Guru (NIK / Nama / TPQ)</th>
+                                        <th style="width: 14%;" class="text-center">Status Peg.</th>
+                                        <th style="width: 20%;">Posisi Pengajuan</th>
+                                        <th style="width: 25%;">Info / Perhatian</th>
+                                        <th style="width: 10%;" class="text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody></tbody>
@@ -3457,7 +3467,7 @@ $statusBadgeMap = [
                 + '</td>'
                 + '<td class="text-center align-middle" data-order="' + escCov(statusSortVal) + '" data-search="' + escCov(r.statusPegNama || 'Belum Diatur') + '">' + statusPegHtml + '</td>'
                 + '<td class="align-middle">' + posHtml + '</td>'
-                + '<td class="align-middle" style="min-width:280px;"><div class="d-flex flex-wrap align-items-center" style="gap:3px;">' + infoHtml + '</div></td>'
+                + '<td class="align-middle"><div class="d-flex flex-wrap align-items-center" style="gap:3px;">' + infoHtml + '</div></td>'
                 + '<td class="text-center align-middle">' + aksiHtml + '</td>'
                 + '</tr>';
         });
@@ -3467,7 +3477,7 @@ $statusBadgeMap = [
         covDT = $('#tabelCakupanGuru').DataTable({
             responsive: false,
             autoWidth: false,
-            scrollX: true,
+            scrollX: false,
             pageLength: 25,
             stateSave: true,
             stateDuration: 0,
@@ -3486,39 +3496,28 @@ $statusBadgeMap = [
         updateCovBulkBar();
     }
 
-    const COV_WIDTHS_KEY = 'tpqsmart_cov_col_widths_v1';
+    const COV_WIDTHS_KEY = 'tpqsmart_cov_col_widths_v2';
 
-    function applyCovSavedWidths($wrapper) {
+    function applyCovSavedWidths($table) {
         try {
             const raw = localStorage.getItem(COV_WIDTHS_KEY);
             if (!raw) return;
             const widths = JSON.parse(raw);
             if (!Array.isArray(widths) || widths.length === 0) return;
-            $wrapper.find('table thead tr').each(function() {
-                $(this).find('th').each(function(idx) {
-                    if (widths[idx] && widths[idx] >= 30) {
-                        $(this).css({ width: widths[idx] + 'px', minWidth: widths[idx] + 'px' });
-                    }
-                });
-            });
-            $wrapper.find('.dataTables_scrollBody table tbody tr').each(function() {
-                $(this).find('td').each(function(idx) {
-                    if (widths[idx] && widths[idx] >= 30) {
-                        $(this).css({ width: widths[idx] + 'px', minWidth: widths[idx] + 'px' });
-                    }
-                });
+            $table.find('thead th').each(function(idx) {
+                if (widths[idx] && widths[idx] > 0) {
+                    $(this).css('width', widths[idx] + '%');
+                }
             });
         } catch (e) {}
     }
 
     function initCovColumnResizer() {
-        const $wrapper = $('#tabelCakupanGuru').closest('.dataTables_wrapper');
-        if (!$wrapper.length) return;
-        const $headThs = $wrapper.find('.dataTables_scrollHead table thead th').length
-            ? $wrapper.find('.dataTables_scrollHead table thead th')
-            : $wrapper.find('thead th');
+        const $table = $('#tabelCakupanGuru');
+        if (!$table.length) return;
+        const $headThs = $table.find('thead th');
 
-        applyCovSavedWidths($wrapper);
+        applyCovSavedWidths($table);
 
         $headThs.each(function(colIdx) {
             const $th = $(this);
@@ -3530,33 +3529,43 @@ $statusBadgeMap = [
                 e.preventDefault();
                 e.stopPropagation();
                 const startX = e.pageX;
+                const tableW = $table.outerWidth() || 1000;
                 const startW = $th.outerWidth();
+                const $nextTh = $th.next('th');
+                const startNextW = $nextTh.length ? $nextTh.outerWidth() : 0;
                 $handle.addClass('resizing');
 
                 $(document).on('mousemove.covResize', function(ev) {
-                    const newW = Math.max(36, startW + (ev.pageX - startX));
-                    $th.css({ width: newW + 'px', minWidth: newW + 'px' });
-                    $wrapper.find('.dataTables_scrollBody table thead th').eq(colIdx).css({ width: newW + 'px', minWidth: newW + 'px' });
-                    $wrapper.find('.dataTables_scrollBody table tbody tr').each(function() {
-                        $(this).find('td').eq(colIdx).css({ width: newW + 'px', minWidth: newW + 'px' });
-                    });
+                    const delta = ev.pageX - startX;
+                    const newW = Math.max(32, startW + delta);
+                    if ($nextTh.length) {
+                        const newNextW = Math.max(40, startNextW - delta);
+                        const pctCur  = (newW / tableW) * 100;
+                        const pctNext = (newNextW / tableW) * 100;
+                        $th.css('width', pctCur.toFixed(2) + '%');
+                        $nextTh.css('width', pctNext.toFixed(2) + '%');
+                    } else {
+                        $th.css('width', ((newW / tableW) * 100).toFixed(2) + '%');
+                    }
                 });
 
                 $(document).on('mouseup.covResize', function() {
                     $(document).off('.covResize');
                     $handle.removeClass('resizing');
                     try {
+                        const curTableW = $table.outerWidth() || 1000;
                         const widths = [];
-                        $headThs.each(function() { widths.push($(this).outerWidth()); });
+                        $headThs.each(function() {
+                            widths.push(Number((($(this).outerWidth() / curTableW) * 100).toFixed(2)));
+                        });
                         localStorage.setItem(COV_WIDTHS_KEY, JSON.stringify(widths));
                     } catch (err) {}
-                    if (covDT) covDT.columns.adjust();
                 });
             });
         });
 
-        $('#tabelCakupanGuru').off('draw.dt.covWidth').on('draw.dt.covWidth', function() {
-            applyCovSavedWidths($wrapper);
+        $table.off('draw.dt.covWidth').on('draw.dt.covWidth', function() {
+            applyCovSavedWidths($table);
         });
     }
 
@@ -3741,6 +3750,66 @@ $statusBadgeMap = [
         const peranId  = parseInt($('#covBulkPeran').val() || '0', 10);
         submitAddGuruFromCoverage(idList, guruIds, statusId, peranId, pnsCount, namaList);
     });
+
+    // =========================================================================
+    // PERSISTENSI TAB LIST & SUB-TAB TERAKHIR DI LOCALSTORAGE
+    // =========================================================================
+    const LAST_LIST_TAB_KEY   = 'tpqsmart_insentif_last_list_v1';
+    const LAST_SUB_TAB_KEY    = 'tpqsmart_insentif_last_subtab_v1';
+    const urlParamsTab        = new URLSearchParams(window.location.search);
+
+    // 1. Simpan pilihan List Tab saat diklik & saat ini aktif (bila ?list=... ada)
+    try {
+        if (urlParamsTab.has('list')) {
+            localStorage.setItem(LAST_LIST_TAB_KEY, urlParamsTab.get('list') || '');
+        } else {
+            const savedList = localStorage.getItem(LAST_LIST_TAB_KEY);
+            const curListStr = <?= $isOverview ? "'overview'" : "'" . (int) $activeListId . "'" ?>;
+            if (savedList && savedList !== curListStr) {
+                const $targetListLink = $('.insentif-list-tabs a[href*="list=' + savedList + '"]');
+                if ($targetListLink.length) {
+                    window.location.replace($targetListLink.attr('href'));
+                    return;
+                }
+            }
+        }
+    } catch (e) {}
+
+    $(document).on('click', '.insentif-list-tabs a.nav-link', function() {
+        try {
+            const href = $(this).attr('href') || '';
+            const m = href.match(/[?&]list=([^&]+)/);
+            if (m && m[1]) {
+                localStorage.setItem(LAST_LIST_TAB_KEY, decodeURIComponent(m[1]));
+            }
+        } catch (e) {}
+    });
+
+    // 2. Simpan & pulihkan Sub-Tab aktif (#listSubTabs: Peserta, Setting Berkas, Rekap, Cakupan Guru)
+    if ($('#listSubTabs').length) {
+        $('#listSubTabs a[data-toggle="pill"]').on('shown.bs.tab', function(e) {
+            try {
+                const target = $(e.target).attr('href') || '';
+                if (target) {
+                    localStorage.setItem(LAST_SUB_TAB_KEY, target);
+                }
+            } catch (err) {}
+        });
+
+        try {
+            if (urlParamsTab.has('tab')) {
+                const activeHref = $('#listSubTabs a.nav-link.active').attr('href') || '';
+                if (activeHref) {
+                    localStorage.setItem(LAST_SUB_TAB_KEY, activeHref);
+                }
+            } else {
+                const savedSubTab = localStorage.getItem(LAST_SUB_TAB_KEY);
+                if (savedSubTab && $('#listSubTabs a[href="' + savedSubTab + '"]').length) {
+                    $('#listSubTabs a[href="' + savedSubTab + '"]').tab('show');
+                }
+            }
+        } catch (e) {}
+    }
 })(jQuery);
 </script>
 <?= $this->endSection(); ?>
