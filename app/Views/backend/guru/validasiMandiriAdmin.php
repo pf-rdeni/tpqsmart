@@ -409,7 +409,16 @@
                                     <td><?= !empty($m['submitted_at']) ? esc(date('d-m-Y H:i', strtotime($m['submitted_at']))) : '-' ?></td>
                                     <td>
                                         <?php if (!empty($m['perubahan'])): ?>
-                                            <span class="badge badge-warning"><?= count($m['perubahan']) ?> field diubah</span>
+                                            <button type="button"
+                                                    class="btn btn-xs btn-warning font-weight-bold btn-detail-perubahan"
+                                                    data-id="<?= esc($m['IdGuru']) ?>"
+                                                    data-nama="<?= esc($m['Nama']) ?>"
+                                                    data-tpq="<?= esc($m['NamaTpq']) ?>"
+                                                    data-waktu="<?= !empty($m['submitted_at']) ? esc(date('d-m-Y H:i', strtotime($m['submitted_at']))) : '-' ?>"
+                                                    data-changes="<?= esc(json_encode($m['perubahan'], JSON_UNESCAPED_UNICODE)) ?>"
+                                                    title="Klik untuk lihat rincian perubahan">
+                                                <i class="fas fa-info-circle mr-1"></i><?= count($m['perubahan']) ?> field diubah
+                                            </button>
                                         <?php else: ?>
                                             <span class="badge badge-success">Sesuai (tanpa ubah)</span>
                                         <?php endif; ?>
@@ -524,6 +533,48 @@ $(function() {
                 text: res.message
             }).then(() => { if (res.success) window.location.reload(); });
         }, 'json').always(() => $btn.prop('disabled', false));
+    });
+
+    $(document).on('click', '.btn-detail-perubahan', function() {
+        const id = $(this).data('id');
+        const nama = $(this).data('nama') || '-';
+        const tpq = $(this).data('tpq') || '-';
+        const waktu = $(this).data('waktu') || '-';
+        let changes = $(this).data('changes');
+        if (typeof changes === 'string') {
+            try { changes = JSON.parse(changes); } catch (e) { changes = []; }
+        }
+        if (!Array.isArray(changes)) changes = [];
+
+        const escHtml = s => $('<div>').text(String(s ?? '')).html();
+        let rowsHtml = '';
+        changes.forEach(function(chg) {
+            rowsHtml += '<tr>'
+                + '<td class="font-weight-bold">' + escHtml(chg.label || chg.field || '-') + '</td>'
+                + '<td class="text-muted"><del>' + escHtml(chg.before || '-') + '</del></td>'
+                + '<td class="text-success font-weight-bold">' + escHtml(chg.after || '-') + '</td>'
+                + '</tr>';
+        });
+
+        Swal.fire({
+            title: 'Rincian Perubahan Data',
+            width: 660,
+            html: '<div class="text-left small">'
+                + '<div class="mb-2"><strong>' + escHtml(nama) + '</strong> (' + escHtml(tpq) + ')<br>'
+                + '<span class="text-muted">Dikirim: ' + escHtml(waktu) + '</span></div>'
+                + '<div class="table-responsive"><table class="table table-sm table-bordered mb-0">'
+                + '<thead class="thead-light"><tr><th>Field</th><th>Sebelum</th><th>Sesudah</th></tr></thead>'
+                + '<tbody>' + (rowsHtml || '<tr><td colspan="3" class="text-center text-muted">Tidak ada rincian perubahan.</td></tr>') + '</tbody>'
+                + '</table></div></div>',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fas fa-history mr-1"></i> Cek / Pulihkan',
+            cancelButtonText: 'Tutup',
+            reverseButtons: true
+        }).then(function(r) {
+            if (r.isConfirmed && id) {
+                window.location.href = '<?= base_url('backend/guru/perbandinganDataGuru/') ?>' + encodeURIComponent(id);
+            }
+        });
     });
 
     $(document).on('click', '.btn-reset-mandiri', function() {

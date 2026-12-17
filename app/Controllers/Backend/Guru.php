@@ -4839,6 +4839,8 @@ class Guru extends BaseController
         $summary = [
             'totalAktif'     => 0,
             'valid'          => 0,
+            'validMandiri'   => 0,
+            'validOperator'  => 0,
             'perluPerbaikan' => 0,
             'belum'          => 0,
             'tanpaKtpKk'     => 0,
@@ -4850,11 +4852,13 @@ class Guru extends BaseController
             $isAktif = ((string) ($g['Status'] ?? '0') === '1');
             $meta    = \App\Models\GuruModel::parseMetadata($g['Metadata'] ?? null);
             $valMeta = is_array($meta['validasi'] ?? null) ? $meta['validasi'] : [];
+            $valMand = is_array($meta['validasi_mandiri'] ?? null) ? $meta['validasi_mandiri'] : [];
 
             $statusVal = (string) ($valMeta['status'] ?? 'Belum');
             if (!in_array($statusVal, ['Valid', 'Perlu Perbaikan', 'Belum'], true)) {
                 $statusVal = 'Belum';
             }
+            $isMandiriDone = (($valMand['status'] ?? '') === 'Terkirim');
 
             $ktpInfo = $this->resolveGuruBerkasPreviewInfo($berkasByGuru[$gid]['KTP'] ?? null);
             $kkInfo  = $this->resolveGuruBerkasPreviewInfo($berkasByGuru[$gid]['KK'] ?? null);
@@ -4862,6 +4866,12 @@ class Guru extends BaseController
             if ($isAktif) {
                 $summary['totalAktif']++;
                 if ($statusVal === 'Valid') {
+                    $summary['validOperator']++;
+                }
+                if ($isMandiriDone) {
+                    $summary['validMandiri']++;
+                }
+                if ($statusVal === 'Valid' || $isMandiriDone) {
                     $summary['valid']++;
                 } elseif ($statusVal === 'Perlu Perbaikan') {
                     $summary['perluPerbaikan']++;
@@ -4875,14 +4885,16 @@ class Guru extends BaseController
 
             $tpqRow = $tpqMap[(string) ($g['IdTpq'] ?? '')] ?? null;
             $rows[] = [
-                'IdGuru'          => $gid,
-                'Nama'            => formatNamaGuru((string) ($g['Nama'] ?? '')),
-                'IdTpq'           => (string) ($g['IdTpq'] ?? ''),
-                'NamaTpq'         => $tpqRow && !empty($tpqRow['NamaTpq']) ? toTitleCase((string) $tpqRow['NamaTpq']) : '-',
-                'StatusGuru'      => $isAktif ? '1' : '0',
-                'ktpReady'        => $ktpInfo['ready'],
-                'kkReady'         => $kkInfo['ready'],
+                'IdGuru'            => $gid,
+                'Nama'              => formatNamaGuru((string) ($g['Nama'] ?? '')),
+                'IdTpq'             => (string) ($g['IdTpq'] ?? ''),
+                'NamaTpq'           => $tpqRow && !empty($tpqRow['NamaTpq']) ? toTitleCase((string) $tpqRow['NamaTpq']) : '-',
+                'StatusGuru'        => $isAktif ? '1' : '0',
+                'ktpReady'          => $ktpInfo['ready'],
+                'kkReady'           => $kkInfo['ready'],
                 'statusValidasi'    => $statusVal,
+                'mandiriDone'       => $isMandiriDone,
+                'mandiriAt'         => (string) ($valMand['submitted_at'] ?? ''),
                 'catatanValidasi'   => (string) ($valMeta['catatan'] ?? ''),
                 'validatedBy'       => (string) ($valMeta['validated_by'] ?? ''),
                 'validatedUsername' => (string) ($valMeta['validated_username'] ?? ''),

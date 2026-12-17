@@ -20,7 +20,7 @@
         <div class="card-body">
             <!-- Kartu Ringkasan (klik untuk filter) -->
             <div class="row mb-3">
-                <div class="col-6 col-md-4 col-lg mb-2">
+                <div class="col-6 col-md-4 col-lg-2 mb-2">
                     <div class="card mb-0 border-dark val-card-filter shadow-sm" data-val-filter="all" style="cursor:pointer;">
                         <div class="card-body py-2 px-2 text-center">
                             <div class="small text-muted">Total Guru Aktif</div>
@@ -28,15 +28,23 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-md-4 col-lg mb-2">
-                    <div class="card mb-0 border-success val-card-filter" data-val-filter="Valid" style="cursor:pointer;">
+                <div class="col-6 col-md-4 col-lg-2 mb-2">
+                    <div class="card mb-0 border-success val-card-filter" data-val-filter="valid_operator" style="cursor:pointer;">
                         <div class="card-body py-2 px-2 text-center">
-                            <div class="small text-success font-weight-bold">Valid / Sesuai</div>
-                            <h4 class="mb-0 font-weight-bold text-success"><?= (int) ($summary['valid'] ?? 0) ?></h4>
+                            <div class="small text-success font-weight-bold">Valid (Operator/Sekr)</div>
+                            <h4 class="mb-0 font-weight-bold text-success"><?= (int) ($summary['validOperator'] ?? 0) ?></h4>
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-md-4 col-lg mb-2">
+                <div class="col-6 col-md-4 col-lg-2 mb-2">
+                    <div class="card mb-0 border-info val-card-filter" data-val-filter="valid_mandiri" style="cursor:pointer;">
+                        <div class="card-body py-2 px-2 text-center">
+                            <div class="small text-info font-weight-bold">Validasi Mandiri</div>
+                            <h4 class="mb-0 font-weight-bold text-info"><?= (int) ($summary['validMandiri'] ?? 0) ?></h4>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2 mb-2">
                     <div class="card mb-0 border-warning val-card-filter" data-val-filter="Perlu Perbaikan" style="cursor:pointer;">
                         <div class="card-body py-2 px-2 text-center">
                             <div class="small text-warning font-weight-bold">Perlu Perbaikan</div>
@@ -44,7 +52,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-md-4 col-lg mb-2">
+                <div class="col-6 col-md-4 col-lg-2 mb-2">
                     <div class="card mb-0 border-secondary val-card-filter" data-val-filter="Belum" style="cursor:pointer;">
                         <div class="card-body py-2 px-2 text-center">
                             <div class="small text-secondary font-weight-bold">Belum Divalidasi</div>
@@ -52,7 +60,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-md-4 col-lg mb-2">
+                <div class="col-6 col-md-4 col-lg-2 mb-2">
                     <div class="card mb-0 border-danger val-card-filter" data-val-filter="tanpa_berkas" style="cursor:pointer;">
                         <div class="card-body py-2 px-2 text-center">
                             <div class="small text-danger font-weight-bold">Belum Ada KTP/KK</div>
@@ -129,6 +137,7 @@
                             <tr data-status-guru="<?= esc($r['StatusGuru']) ?>"
                                 data-idtpq="<?= esc($r['IdTpq']) ?>"
                                 data-status-val="<?= esc($stVal) ?>"
+                                data-mandiri-done="<?= !empty($r['mandiriDone']) ? '1' : '0' ?>"
                                 data-berkas-key="<?= esc($berkasKey) ?>">
                                 <td class="text-center align-middle"><?= $idx + 1 ?></td>
                                 <td class="align-middle" data-order="<?= esc($r['Nama']) ?>">
@@ -151,6 +160,16 @@
                                 </td>
                                 <td class="text-center align-middle" data-order="<?= esc($stVal) ?>">
                                     <span class="badge <?= $badgeCls ?> px-2 py-1"><?= esc($stVal) ?></span>
+                                    <?php if (!empty($r['mandiriDone'])): ?>
+                                        <div class="mt-1">
+                                            <span class="badge badge-info px-2 py-1">
+                                                <i class="fas fa-mobile-alt mr-1"></i>Mandiri (Publik)
+                                            </span>
+                                            <?php if (!empty($r['mandiriAt'])): ?>
+                                                <div class="text-muted" style="font-size:10px;"><?= esc(date('d/m/Y H:i', strtotime($r['mandiriAt']))) ?></div>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
                                     <?php if (!empty($r['validatedBy'])): ?>
                                         <div class="text-muted mt-1" style="font-size:10px; line-height:1.25;">
                                             <i class="fas fa-user-edit"></i> <?= esc($r['validatedBy']) ?>
@@ -239,6 +258,12 @@
 
             if (cardFilterMode === 'tanpa_berkas') {
                 if (String(tr.attr('data-berkas-key')) !== 'kosong') return false;
+            } else if (cardFilterMode === 'valid_operator') {
+                if (String(tr.attr('data-status-val')) !== 'Valid') return false;
+            } else if (cardFilterMode === 'valid_mandiri') {
+                if (String(tr.attr('data-mandiri-done')) !== '1') return false;
+            } else if (cardFilterMode === 'Belum') {
+                if (String(tr.attr('data-status-val')) !== 'Belum' || String(tr.attr('data-mandiri-done')) === '1') return false;
             } else if (cardFilterMode !== 'all') {
                 if (String(tr.attr('data-status-val')) !== cardFilterMode) return false;
             }
