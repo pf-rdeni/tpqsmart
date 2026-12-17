@@ -49,6 +49,24 @@ $statusBadgeMap = [
         text-align: center;
         vertical-align: middle !important;
     }
+    #tabelCakupanGuru thead th {
+        position: relative;
+        user-select: none;
+    }
+    .cov-col-resizer {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 7px;
+        height: 100%;
+        cursor: col-resize;
+        z-index: 5;
+        background: transparent;
+    }
+    .cov-col-resizer:hover,
+    .cov-col-resizer.resizing {
+        background: rgba(0, 123, 255, 0.35);
+    }
 </style>
 
 <div class="col-12">
@@ -1224,13 +1242,13 @@ $statusBadgeMap = [
                             <table id="tabelCakupanGuru" class="table table-bordered table-striped table-hover table-sm w-100">
                                 <thead class="thead-light">
                                     <tr>
-                                        <th width="28" class="text-center"><input type="checkbox" id="covCheckAll"></th>
-                                        <th width="36" class="text-center">No</th>
-                                        <th>Guru (NIK / Nama / TPQ)</th>
-                                        <th width="130" class="text-center">Status Peg.</th>
-                                        <th>Posisi Pengajuan (Tahun Terpilih)</th>
-                                        <th width="175">Info / Perhatian</th>
-                                        <th width="145" class="text-center">Aksi</th>
+                                        <th style="width: 28px;" class="text-center"><input type="checkbox" id="covCheckAll"></th>
+                                        <th style="width: 34px;" class="text-center">No</th>
+                                        <th style="width: 23%; min-width: 190px;">Guru (NIK / Nama / TPQ)</th>
+                                        <th style="width: 135px;" class="text-center">Status Peg.</th>
+                                        <th style="width: 22%; min-width: 170px;">Posisi Pengajuan (Tahun Terpilih)</th>
+                                        <th style="width: 30%; min-width: 280px;">Info / Perhatian</th>
+                                        <th style="width: 115px;" class="text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody></tbody>
@@ -3437,7 +3455,7 @@ $statusBadgeMap = [
                 + '</td>'
                 + '<td class="text-center align-middle">' + statusPegHtml + '</td>'
                 + '<td class="align-middle">' + posHtml + '</td>'
-                + '<td class="align-middle">' + infoHtml + '</td>'
+                + '<td class="align-middle" style="min-width:280px;"><div class="d-flex flex-wrap align-items-center" style="gap:3px;">' + infoHtml + '</div></td>'
                 + '<td class="text-center align-middle">' + aksiHtml + '</td>'
                 + '</tr>';
         });
@@ -3447,6 +3465,7 @@ $statusBadgeMap = [
         covDT = $('#tabelCakupanGuru').DataTable({
             responsive: false,
             autoWidth: false,
+            scrollX: true,
             pageLength: 25,
             stateSave: true,
             stateDuration: 0,
@@ -3460,8 +3479,83 @@ $statusBadgeMap = [
             }
         });
 
+        initCovColumnResizer();
         updateCovCardHighlight();
         updateCovBulkBar();
+    }
+
+    const COV_WIDTHS_KEY = 'tpqsmart_cov_col_widths_v1';
+
+    function applyCovSavedWidths($wrapper) {
+        try {
+            const raw = localStorage.getItem(COV_WIDTHS_KEY);
+            if (!raw) return;
+            const widths = JSON.parse(raw);
+            if (!Array.isArray(widths) || widths.length === 0) return;
+            $wrapper.find('table thead tr').each(function() {
+                $(this).find('th').each(function(idx) {
+                    if (widths[idx] && widths[idx] >= 30) {
+                        $(this).css({ width: widths[idx] + 'px', minWidth: widths[idx] + 'px' });
+                    }
+                });
+            });
+            $wrapper.find('.dataTables_scrollBody table tbody tr').each(function() {
+                $(this).find('td').each(function(idx) {
+                    if (widths[idx] && widths[idx] >= 30) {
+                        $(this).css({ width: widths[idx] + 'px', minWidth: widths[idx] + 'px' });
+                    }
+                });
+            });
+        } catch (e) {}
+    }
+
+    function initCovColumnResizer() {
+        const $wrapper = $('#tabelCakupanGuru').closest('.dataTables_wrapper');
+        if (!$wrapper.length) return;
+        const $headThs = $wrapper.find('.dataTables_scrollHead table thead th').length
+            ? $wrapper.find('.dataTables_scrollHead table thead th')
+            : $wrapper.find('thead th');
+
+        applyCovSavedWidths($wrapper);
+
+        $headThs.each(function(colIdx) {
+            const $th = $(this);
+            $th.find('.cov-col-resizer').remove();
+            const $handle = $('<div class="cov-col-resizer" title="Geser untuk ubah lebar kolom"></div>');
+            $th.append($handle);
+
+            $handle.on('mousedown', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const startX = e.pageX;
+                const startW = $th.outerWidth();
+                $handle.addClass('resizing');
+
+                $(document).on('mousemove.covResize', function(ev) {
+                    const newW = Math.max(36, startW + (ev.pageX - startX));
+                    $th.css({ width: newW + 'px', minWidth: newW + 'px' });
+                    $wrapper.find('.dataTables_scrollBody table thead th').eq(colIdx).css({ width: newW + 'px', minWidth: newW + 'px' });
+                    $wrapper.find('.dataTables_scrollBody table tbody tr').each(function() {
+                        $(this).find('td').eq(colIdx).css({ width: newW + 'px', minWidth: newW + 'px' });
+                    });
+                });
+
+                $(document).on('mouseup.covResize', function() {
+                    $(document).off('.covResize');
+                    $handle.removeClass('resizing');
+                    try {
+                        const widths = [];
+                        $headThs.each(function() { widths.push($(this).outerWidth()); });
+                        localStorage.setItem(COV_WIDTHS_KEY, JSON.stringify(widths));
+                    } catch (err) {}
+                    if (covDT) covDT.columns.adjust();
+                });
+            });
+        });
+
+        $('#tabelCakupanGuru').off('draw.dt.covWidth').on('draw.dt.covWidth', function() {
+            applyCovSavedWidths($wrapper);
+        });
     }
 
     function loadCoverageData() {
