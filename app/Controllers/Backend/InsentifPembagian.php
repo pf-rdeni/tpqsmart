@@ -43,7 +43,7 @@ class InsentifPembagian extends BaseController
         $db = \Config\Database::connect();
 
         $allLists = $db->table('tbl_insentif_list')
-            ->orderBy('Tahun', 'DESC')
+            ->orderBy('TahunAnggaran', 'DESC')
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray();
@@ -58,13 +58,13 @@ class InsentifPembagian extends BaseController
             $selectedListIds = array_values(array_filter(array_map('intval', explode(',', $reqLists))));
         } else {
             foreach ($allLists as $l) {
-                if ((int) ($l['Tahun'] ?? 0) === $tahun && strcasecmp((string) ($l['Tingkat'] ?? ''), 'Kabupaten') === 0) {
+                if ((int) ($l['TahunAnggaran'] ?? 0) === $tahun && strcasecmp((string) ($l['Level'] ?? ''), 'Kabupaten') === 0) {
                     $selectedListIds[] = (int) $l['id'];
                 }
             }
             if (empty($selectedListIds)) {
                 foreach ($allLists as $l) {
-                    if (strcasecmp((string) ($l['Tingkat'] ?? ''), 'Kabupaten') === 0) {
+                    if (strcasecmp((string) ($l['Level'] ?? ''), 'Kabupaten') === 0) {
                         $selectedListIds[] = (int) $l['id'];
                     }
                 }
@@ -465,7 +465,7 @@ class InsentifPembagian extends BaseController
         }
         helper(['text_format', 'nilai']);
         $db = \Config\Database::connect();
-        $allLists = $db->table('tbl_insentif_list')->orderBy('Tahun', 'DESC')->get()->getResultArray();
+        $allLists = $db->table('tbl_insentif_list')->orderBy('TahunAnggaran', 'DESC')->get()->getResultArray();
 
         $tahun           = (int) ($this->request->getGet('tahun') ?: date('Y'));
         $tahunPembanding = (int) ($this->request->getGet('pembanding') ?: ($tahun - 1));
@@ -473,7 +473,7 @@ class InsentifPembagian extends BaseController
         $selectedListIds = $reqLists !== '' ? array_values(array_filter(array_map('intval', explode(',', $reqLists)))) : [];
         if (empty($selectedListIds)) {
             foreach ($allLists as $l) {
-                if ((int) ($l['Tahun'] ?? 0) === $tahun && strcasecmp((string) ($l['Tingkat'] ?? ''), 'Kabupaten') === 0) {
+                if ((int) ($l['TahunAnggaran'] ?? 0) === $tahun && strcasecmp((string) ($l['Level'] ?? ''), 'Kabupaten') === 0) {
                     $selectedListIds[] = (int) $l['id'];
                 }
             }

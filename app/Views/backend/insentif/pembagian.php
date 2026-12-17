@@ -65,7 +65,7 @@ if (empty($activeSumber)) {
                                     <input type="checkbox" class="custom-control-input chk-sumber-list" id="chkList<?= $lid ?>" value="<?= $lid ?>"
                                            <?= in_array($lid, $selectedListIds, true) ? 'checked' : '' ?>>
                                     <label class="custom-control-label small" for="chkList<?= $lid ?>">
-                                        <?= esc($l['NamaList']) ?> <span class="badge badge-light border"><?= esc($l['Tahun']) ?></span>
+                                        <?= esc($l['NamaList']) ?> <span class="badge badge-light border"><?= esc($l['TahunAnggaran'] ?? '') ?></span>
                                     </label>
                                 </div>
                             <?php endforeach; ?>
