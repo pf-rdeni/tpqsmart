@@ -368,6 +368,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if ($.fn.DataTable) {
         dtTujuan = $('#tableTujuan').DataTable({
             responsive: true,
+            stateSave: true,
+            stateDuration: 0,
             language: { url: '//cdn.datatables.net/plug-ins/1.11.5/i18n/id.json' }
         });
 
@@ -377,11 +379,18 @@ document.addEventListener('DOMContentLoaded', function() {
             applyKategoriFilter(filterVal, true);
         });
 
-        // Pulihkan filter terakhir dari localStorage
+        // Pulihkan filter tab terakhir dari localStorage (tanpa menimpa search & pageLength dari stateSave)
         try {
             const savedFilter = localStorage.getItem(FILTER_STORAGE_KEY);
-            if (savedFilter !== null && savedFilter !== '') {
-                applyKategoriFilter(savedFilter, false);
+            if (savedFilter !== null) {
+                $('.filter-tab').removeClass('active');
+                const $targetTab = $('.filter-tab').filter(function() {
+                    return String($(this).attr('data-filter') ?? '') === savedFilter;
+                }).first();
+                ($targetTab.length ? $targetTab : $('.filter-tab').first()).addClass('active');
+                if (dtTujuan.column(2).search() !== savedFilter) {
+                    dtTujuan.column(2).search(savedFilter).draw(false);
+                }
             }
         } catch (e) {}
     }
