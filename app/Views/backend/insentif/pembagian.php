@@ -681,21 +681,21 @@ $(function() {
         let tdC1 = SUMBER_LIST.map(s => '<td class="text-right">' + fmtRp(s.di_tarik * s.penerima_bpr) + '</td>').join('');
 
         const pngHtml = '<div class="font-weight-bold mb-2" style="font-size:15px;">Periode ' + esc(periode) + '</div>'
-            + '<table class="table table-sm table-bordered mb-0">'
-            + '<thead><tr><th colspan="2">Pemegang Rekening</th>' + thCols + '<th class="text-center">Jumlah</th></tr></thead>'
+            + '<table class="table table-sm table-bordered mb-0" style="width:100%;">'
+            + '<thead><tr><th colspan="2" style="min-width:210px;white-space:nowrap;">A. Pemegang Rekening</th>' + thCols + '<th class="text-center" style="min-width:125px;white-space:nowrap;">Jumlah</th></tr></thead>'
             + '<tbody>'
-            + '<tr><td>1</td><td>Di Rekening</td>' + tdA1 + '<td></td></tr>'
-            + '<tr><td>2</td><td>Di Tarik</td>' + tdA2 + '<td></td></tr>'
-            + '<tr><td>3</td><td>Penunggu Rek/Ongkos</td>' + tdA3 + '<td></td></tr>'
-            + '<tr><td>4</td><td class="font-weight-bold">Serah Terima ke Bendahara</td>' + tdA4 + '<td></td></tr>'
+            + '<tr><td width="28">1</td><td style="white-space:nowrap;">Di Rekening</td>' + tdA1 + '<td></td></tr>'
+            + '<tr><td>2</td><td style="white-space:nowrap;">Di Tarik</td>' + tdA2 + '<td></td></tr>'
+            + '<tr><td>3</td><td style="white-space:nowrap;">Penunggu Rek/Ongkos</td>' + tdA3 + '<td></td></tr>'
+            + '<tr><td>4</td><td class="font-weight-bold" style="white-space:nowrap;">Serah Terima ke Bendahara</td>' + tdA4 + '<td></td></tr>'
             + '<tr class="bg-light font-weight-bold"><td colspan="' + (SUMBER_LIST.length + 3) + '">B. Jumlah Guru</td></tr>'
-            + '<tr><td>1</td><td>Penerima BPR</td>' + tdB1 + '<td class="text-right font-weight-bold">' + calc.totalB1 + '</td></tr>'
-            + '<tr><td>2</td><td>Guru TPQ se-SKL</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right font-weight-bold">' + calc.totalB2 + '</td></tr>'
+            + '<tr><td>1</td><td style="white-space:nowrap;">Penerima BPR</td>' + tdB1 + '<td class="text-right font-weight-bold" style="white-space:nowrap;">' + calc.totalB1 + '</td></tr>'
+            + '<tr><td>2</td><td style="white-space:nowrap;">Guru TPQ se-SKL</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right font-weight-bold" style="white-space:nowrap;">' + calc.totalB2 + '</td></tr>'
             + '<tr class="bg-light font-weight-bold"><td colspan="' + (SUMBER_LIST.length + 3) + '">C. Kalkulasi</td></tr>'
-            + '<tr><td>1</td><td>Total Keseluruhan (A2 × B1)</td>' + tdC1 + '<td class="text-right font-weight-bold">' + fmtRp(calc.totalC1) + '</td></tr>'
-            + '<tr><td>2</td><td>Nominal Rata-rata (C1 / B2)</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right">Rp ' + calc.rataC2.toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '</td></tr>'
-            + '<tr class="bg-warning font-weight-bold"><td>3</td><td>Insentif Akhir Per Guru TPQ</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right">' + fmtRp(calc.c3) + '</td></tr>'
-            + '<tr><td>4</td><td>Kas FKPQ (Total Masuk Kas)</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right font-weight-bold text-success">' + fmtRp(calc.totalKas) + '</td></tr>'
+            + '<tr><td>1</td><td style="white-space:nowrap;">Total Keseluruhan (A2 × B1)</td>' + tdC1 + '<td class="text-right font-weight-bold" style="white-space:nowrap;">' + fmtRp(calc.totalC1) + '</td></tr>'
+            + '<tr><td>2</td><td style="white-space:nowrap;">Nominal Rata-rata (C1 / B2)</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right" style="white-space:nowrap;">Rp ' + calc.rataC2.toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '</td></tr>'
+            + '<tr class="bg-warning font-weight-bold"><td>3</td><td style="white-space:nowrap;">Insentif Akhir Per Guru TPQ</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right" style="white-space:nowrap;">' + fmtRp(calc.c3) + '</td></tr>'
+            + '<tr><td>4</td><td style="white-space:nowrap;">Kas FKPQ</td><td colspan="' + SUMBER_LIST.length + '"></td><td class="text-right font-weight-bold text-success" style="white-space:nowrap;">' + fmtRp(calc.kasPerGuru) + '</td></tr>'
             + '</tbody></table>';
         $('#waPngPreviewBox').html(pngHtml);
 
