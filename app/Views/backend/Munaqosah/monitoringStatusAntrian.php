@@ -23,8 +23,11 @@
                                 <span id="autoRefreshStatus" class="badge badge-info mr-2" style="display: none;">
                                     <i class="fas fa-sync-alt fa-spin"></i> Auto Refresh: <span id="autoRefreshCountdown">30</span>s
                                 </span>
-                                <button type="button" id="btnToggleAutoRefresh" class="btn btn-sm btn-outline-primary" title="Toggle Auto Refresh">
+                                <button type="button" id="btnToggleAutoRefresh" class="btn btn-sm btn-outline-primary mr-2" title="Toggle Auto Refresh">
                                     <i class="fas fa-sync-alt"></i> <span id="autoRefreshText">Aktifkan Auto Refresh</span>
+                                </button>
+                                <button type="button" id="btnToggleFullscreen" class="btn btn-sm btn-outline-secondary" title="Mode Layar Penuh (Fullscreen)">
+                                    <i class="fas fa-expand"></i> <span id="fullscreenBtnText">Fullscreen</span>
                                 </button>
                             </div>
                         </div>
@@ -2584,6 +2587,39 @@
                 checkIklanVersion();
             }
         });
+
+        // Toggle Fullscreen Halaman Monitoring
+        function updateFullscreenBtnUi() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+            const $btn = $('#btnToggleFullscreen');
+            if (isFs) {
+                $btn.removeClass('btn-outline-secondary').addClass('btn-secondary');
+                $btn.find('i').removeClass('fa-expand').addClass('fa-compress');
+                $('#fullscreenBtnText').text('Keluar Fullscreen');
+            } else {
+                $btn.removeClass('btn-secondary').addClass('btn-outline-secondary');
+                $btn.find('i').removeClass('fa-compress').addClass('fa-expand');
+                $('#fullscreenBtnText').text('Fullscreen');
+            }
+        }
+
+        $('#btnToggleFullscreen').on('click', function() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+            if (!isFs) {
+                const el = document.documentElement;
+                if (el.requestFullscreen) el.requestFullscreen();
+                else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+                else if (el.mozRequestFullScreen) el.mozRequestFullScreen();
+                else if (el.msRequestFullscreen) el.msRequestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                else if (document.mozCancelFullScreen) document.mozCancelFullScreen();
+                else if (document.msExitFullscreen) document.msExitFullscreen();
+            }
+        });
+
+        $(document).on('fullscreenchange webkitfullscreenchange mozfullscreenchange MSFullscreenChange', updateFullscreenBtnUi);
     });
 </script>
 <?= $this->endSection() ?>
