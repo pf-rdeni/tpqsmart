@@ -580,6 +580,12 @@
                                     </a>
                                 </li>
                                 <li class="nav-item">
+                                    <a href=<?php echo base_url('backend/munaqosah/administrasi') ?> class="nav-link">
+                                        <i class="fas fa-print nav-icon text-warning"></i>
+                                        <p>Administrasi Ujian</p>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
                                     <a href=<?php echo base_url('backend/munaqosah/monitoring?type=munaqosah&tpq=0') ?> class="nav-link">
                                         <i class="fas fa-chart-line nav-icon text-warning"></i>
                                         <p>Monitoring Munaqosah</p>
