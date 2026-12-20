@@ -403,8 +403,8 @@
                     buttons: ['excel', 'print']
                 });
 
-                // Attach event handler untuk tombol edit
-                $('.btn-edit-nilai').off('click').on('click', function() {
+                // Attach delegated event handler untuk tombol edit (berfungsi di semua halaman pagination DataTables)
+                $(document).off('click', '.btn-edit-nilai').on('click', '.btn-edit-nilai', function() {
                     const nilaiId = $(this).data('nilai-id');
                     const noPeserta = $(this).data('no-peserta');
                     const namaSantri = $(this).data('nama-santri');
