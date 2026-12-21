@@ -1315,7 +1315,10 @@ class InsentifPeserta extends BaseController
                                     $cellMeta     = $availableCols[$key] ?? ['is_text_number' => false, 'align' => 'left'];
                                     $combineKeys  = !empty($col['combine_keys']) && is_array($col['combine_keys']) ? $col['combine_keys'] : [];
                                     $combineSep   = (string) ($col['combine_sep'] ?? ', ');
-                                    $isTextNumber = !empty($cellMeta['is_text_number']) && empty($combineKeys);
+                                    $hasDateField = in_array($key, ['tmt_mengajar', 'ttl'], true)
+                                        || in_array('tmt_mengajar', $combineKeys, true)
+                                        || in_array('ttl', $combineKeys, true);
+                                    $isTextNumber = (!empty($cellMeta['is_text_number']) && empty($combineKeys)) || $hasDateField;
                                     $classes      = [$cellMeta['align'] ?? 'left'];
                                     if ($isTextNumber) {
                                         $classes[] = 'text-cell';

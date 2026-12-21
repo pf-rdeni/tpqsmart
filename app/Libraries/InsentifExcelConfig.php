@@ -77,8 +77,8 @@ class InsentifExcelConfig
             'tmt_mengajar' => [
                 'key' => 'tmt_mengajar',
                 'default_label' => 'TMT Mengajar',
-                'description' => 'Tanggal Mulai Tugas mengajar guru',
-                'is_text_number' => false,
+                'description' => 'Tanggal Mulai Tugas mengajar guru (format teks sesuai setting tanggal)',
+                'is_text_number' => true,
                 'align' => 'center',
             ],
             'nik' => [
