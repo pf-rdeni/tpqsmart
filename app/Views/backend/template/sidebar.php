@@ -154,6 +154,28 @@
         $isSekretarisLembaga = ($activeRole === 'sekretaris_lembaga' || (empty($activeRole) && in_groups('Sekretaris') && !in_groups('Admin') && !in_groups('Operator')));
         $isSekretarisFkpq    = ($activeRole === 'sekretaris_fkpq' || (empty($activeRole) && in_groups('Sekretaris FKPQ') && !in_groups('Admin')));
         $isSekretaris        = ($isSekretarisLembaga || $isSekretarisFkpq);
+
+        // Admin: semua menu modul tampil sekaligus (tanpa selector dashboard).
+        // Peran lain dinonaktifkan agar tidak ada menu ganda.
+        $isAdminMenu = in_groups('Admin') && !$isSekretaris;
+        if ($isAdminMenu) {
+            $hasOperatorRole   = false;
+            $isActiveOperator  = false;
+            $isActiveGuru      = false;
+            $isActiveKepalaTpq = false;
+        }
+
+        // Atribut link utama modul: Admin klik label -> halaman dashboard modul, klik panah -> buka sub menu
+        $dashLink = function (string $path, string $match) use ($isAdminMenu) {
+            if (!$isAdminMenu) {
+                return 'href="#"';
+            }
+            $url = base_url($path);
+            return 'href="' . esc($url) . '" data-dash-url="' . esc($url) . '" data-dash-match="' . esc($match) . '"';
+        };
+
+        // Penampung HTML tiap blok menu, dirender sesuai urutan di akhir sidebar
+        $sidebarMenus = [];
         ?>
         <?php if ($isActiveGuru || $isActiveOperator || $isSekretaris): ?>
             <?php
@@ -200,7 +222,9 @@
                     <?php 
                     // Tentukan URL dashboard berdasarkan halaman yang aktif
                     $dashboardUrl = base_url('/');
-                    if ($isPerlombaanPage) {
+                    if ($isAdminMenu) {
+                        $dashboardUrl = base_url('backend/dashboard/admin');
+                    } elseif ($isPerlombaanPage) {
                         $dashboardUrl = base_url('backend/perlombaan/dashboard');
                     } elseif ($isMunaqosahPage) {
                         $dashboardUrl = base_url('backend/munaqosah/dashboard-munaqosah');
@@ -223,8 +247,9 @@
                         <p> Dashboard</p>
                     </a>
                 </li>
+                <?php ob_start(); ?>
                 <!-- Jadwal Sholat & Al-Qur'an -->
-                <?php if (!$isSekretaris && in_groups('Admin') && !$isMyAuthPage && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage): ?>
+                <?php if ($isAdminMenu): ?>
                     <li class="nav-item no-hover">
                         <a href="#" class="nav-link">
                             <i class="nav-icon fas fa-mosque"></i>
@@ -261,13 +286,14 @@
                         </ul>
                     </li>
                 <?php endif; ?>
-                <!-- End Menu Kepala TPQ -->
+                <?php $sidebarMenus['sholat'] = ob_get_clean(); ?>
                 
+                <?php ob_start(); ?>
                 <!-- Start Menu Sertifikasi -->
-                <?php if (!$isSekretaris && (in_groups('JuriSertifikasi') || in_groups('Admin') || in_groups('PanitiaSertifikasi')) && $isSertifikasiPage): ?>
+                <?php if (!$isSekretaris && (in_groups('JuriSertifikasi') || in_groups('Admin') || in_groups('PanitiaSertifikasi')) && ($isSertifikasiPage || $isAdminMenu)): ?>
                     <!-- Sertifikasi -->
                     <li class="nav-item no-hover">
-                        <a href="#" class="nav-link">
+                        <a <?= $dashLink('backend/sertifikasi/dashboard-admin', '/backend/sertifikasi') ?> class="nav-link">
                             <i class="nav-icon fas fa-certificate"></i>
                             <p>
                                 Sertifikasi
@@ -338,13 +364,14 @@
                         </ul>
                     </li>
                 <?php endif; ?>
-                <!-- End Menu Sertifikasi -->
+                <?php $sidebarMenus['sertifikasi'] = ob_get_clean(); ?>
                 
-                <!-- Start Mneu Munaqosah -->
-                <?php if ((in_groups('Admin') || in_groups('Juri') || in_groups('Panitia') || $hasOperatorRole || $isSekretaris) && ($isMunaqosahPage || $hasOperatorRole || $isSekretaris)): ?>
+                <?php ob_start(); ?>
+                <!-- Start Menu Munaqosah -->
+                <?php if ((in_groups('Admin') || in_groups('Juri') || in_groups('Panitia') || $hasOperatorRole || $isSekretaris) && ($isMunaqosahPage || $hasOperatorRole || $isSekretaris || $isAdminMenu)): ?>
                     <!-- Munaqosah -->
                     <li class="nav-item no-hover">
-                        <a href="#" class="nav-link">
+                        <a <?= $dashLink('backend/munaqosah/dashboard-munaqosah', '/backend/munaqosah') ?> class="nav-link">
                             <i class="nav-icon fas fa-graduation-cap"></i>
                             <p>
                                 Munaqosah
@@ -615,7 +642,7 @@
                         </ul>
                     </li>
                 <?php endif; ?>
-                <!-- End Menu Munaqosah -->
+                <?php $sidebarMenus['munaqosah'] = ob_get_clean(); ?>
 
                 <!-- Start Logic Access Ujian MDTA -->
                 <?php
@@ -636,15 +663,16 @@
 
 
 
+                <?php ob_start(); ?>
                 <!-- Start Menu Perlombaan -->
                 <?php 
                 // Cek apakah user adalah Juri Lomba
                 $isJuriLomba = in_groups('JuriLomba');
                 ?>
-                <?php if (!$isSekretaris && (($isPerlombaanPage && (in_groups('Admin') || in_groups('Operator'))) || $isJuriLomba)): ?>
+                <?php if (!$isSekretaris && (($isPerlombaanPage && (in_groups('Admin') || in_groups('Operator'))) || $isAdminMenu || $isJuriLomba)): ?>
                     <!-- Perlombaan -->
                     <li class="nav-item no-hover">
-                        <a href="#" class="nav-link">
+                        <a <?= $dashLink('backend/perlombaan/dashboard', '/backend/perlombaan') ?> class="nav-link">
                             <i class="nav-icon fas fa-trophy"></i>
                             <p>
                                 Perlombaan
@@ -736,12 +764,13 @@
                         </ul>
                     </li>
                 <?php endif; ?>
-                <!-- End Menu Perlombaan -->
+                <?php $sidebarMenus['perlombaan'] = ob_get_clean(); ?>
 
 
 
+                <?php ob_start(); ?>
                 <!-- Start Menu Kelembagaan, Data Guru, Data Santri, Raport, Extra -->
-                <?php if ((in_groups('Admin') && !$isMyAuthPage && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage) || $isActiveOperator || $isActiveKepalaTpq || $isSekretaris): ?>
+                <?php if ($isAdminMenu || $isActiveOperator || $isActiveKepalaTpq || $isSekretaris): ?>
                     <?php if (!$isSekretaris): ?>
                     <!--  Kelembagaan -->
                     <li class="nav-item">
@@ -960,7 +989,7 @@
                         </ul>
                     </li>
                     <!-- Menu Ujian MDTA (UMBK) -->
-                    <?php if (!$isSekretaris && !empty($canAccessUjianMdta) && (in_groups('Admin') || $hasOperatorRole || $isActiveGuru) && !$isMyAuthPage && !$isSertifikasiPage && !$isLuckydrawPage && !$isPerlombaanPage): ?>
+                    <?php if (!$isSekretaris && !empty($canAccessUjianMdta) && (in_groups('Admin') || $hasOperatorRole || $isActiveGuru) && ($isAdminMenu || (!$isMyAuthPage && !$isSertifikasiPage && !$isLuckydrawPage && !$isPerlombaanPage))): ?>
                         <li class="nav-item <?= ($menu_open ?? '') == 'ujian-mdta' ? 'menu-open' : '' ?>">
                             <a href="#" class="nav-link <?= ($menu_open ?? '') == 'ujian-mdta' ? 'active' : '' ?>">
                                 <i class="nav-icon fas fa-laptop-code"></i>
@@ -1407,17 +1436,18 @@
                     </li>
                     <?php endif; ?>
                 <?php endif; ?>
-                <!-- End Menu Kelembagaan, Data Guru, Data Santri, Raport, Extra -->
+                <?php $sidebarMenus['kelembagaan'] = ob_get_clean(); ?>
 
+                <?php ob_start(); ?>
                 <!-- Start Menu Administrasi Surat -->
                 <?php 
-                $showAdministrasiMenu = (in_groups('Admin') || $isActiveOperator || $isActiveKepalaTpq || $isSekretaris)
+                $showAdministrasiMenu = $isAdminMenu || (in_groups('Admin') || $isActiveOperator || $isActiveKepalaTpq || $isSekretaris)
                     && !$isMyAuthPage && !$isSertifikasiPage 
                     && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage;
                 ?>
                 <?php if ($showAdministrasiMenu): ?>
                     <li class="nav-item no-hover">
-                        <a href="#" class="nav-link">
+                        <a <?= $dashLink('backend/administrasi', '/backend/administrasi') ?> class="nav-link">
                             <i class="nav-icon fas fa-envelope-open-text"></i>
                             <p>
                                 Administrasi Surat
@@ -1490,12 +1520,13 @@
                         </ul>
                     </li>
                 <?php endif; ?>
-                <!-- End Menu Administrasi Surat -->
+                <?php $sidebarMenus['surat'] = ob_get_clean(); ?>
 
+                <?php ob_start(); ?>
                 <!-- Start Menu Survey -->
                 <?php 
                 // Survey tersedia untuk Admin DAN Operator (Bukan Sekretaris)
-                $showSurveyMenu = !$isSekretaris && (in_groups('Admin') || $isActiveOperator) 
+                $showSurveyMenu = $isAdminMenu || !$isSekretaris && (in_groups('Admin') || $isActiveOperator) 
                     && !$isMyAuthPage && !$isSertifikasiPage 
                     && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage;
                 ?>
@@ -1524,13 +1555,14 @@
                         </ul>
                     </li>
                 <?php endif; ?>
-                <!-- End Menu Survey -->
+                <?php $sidebarMenus['survey'] = ob_get_clean(); ?>
 
+                <?php ob_start(); ?>
                 <!-- Start Menu MyAuth -->
-                <?php if (!$isSekretaris && in_groups('Admin') && $isMyAuthPage): ?>
+                <?php if ($isAdminMenu): ?>
                     <!--  MyAuth Management -->
                     <li class="nav-item no-hover">
-                        <a href="#" class="nav-link">
+                        <a <?= $dashLink('backend/auth', '/backend/auth') ?> class="nav-link">
                             <i class="nav-icon fas fa-shield-alt"></i>
                             <p>
                                 MyAuth
@@ -1583,10 +1615,11 @@
                         </ul>
                     </li>
                 <?php endif; ?>
-                <!-- End Menu MyAuth -->
+                <?php $sidebarMenus['myauth'] = ob_get_clean(); ?>
 
+                <?php ob_start(); ?>
                 <!-- TV Digital Menu -->
-                <?php if (!$isSekretaris && ((in_groups('Admin') && !$isMyAuthPage && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage) || $isActiveOperator)): ?>
+                <?php if (!$isSekretaris && ($isAdminMenu || $isActiveOperator)): ?>
                     <li class="nav-item <?= ($menu_open ?? '') == 'tv-digital' ? 'menu-open' : '' ?>">
                         <a href="#" class="nav-link <?= ($menu_open ?? '') == 'tv-digital' ? 'active' : '' ?>">
                             <i class="nav-icon fas fa-tv"></i>
@@ -1618,8 +1651,9 @@
                     </li>
                 <?php endif; ?>
 
+                <?php $sidebarMenus['tv'] = ob_get_clean(); ob_start(); ?>
                 <!-- Start Menu Setting -->
-                <?php if (!$isSekretaris && ((in_groups('Admin') && !$isMyAuthPage && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage && !$isLuckydrawPage) || $isActiveOperator)): ?>
+                <?php if (!$isSekretaris && ($isAdminMenu || $isActiveOperator)): ?>
                     <!--  General Setting -->
                     <li class="nav-item">
                         <a href="#" class="nav-link">
@@ -1702,6 +1736,7 @@
                     </li>
                 <?php endif; ?>
 
+                <?php $sidebarMenus['setting'] = ob_get_clean(); ob_start(); ?>
                 <!-- Kesiswaan Untuk Login Guru-->
                 <?php if (!$isSekretaris && $isActiveGuru && !$isMyAuthPage && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage && !$isActiveKepalaTpq): ?>
                     <li class="nav-item">
@@ -2002,6 +2037,7 @@
                     <?php endif; ?>
                 <?php endif; ?>
 
+                <?php $sidebarMenus['guru'] = ob_get_clean(); ob_start(); ?>
                 <!-- Start Santri -->
                 <?php if (!$isSekretaris && in_groups('Santri') && !$isSertifikasiPage && !$isMunaqosahPage && !$isPerlombaanPage): ?>
                     <!-- Kesantrian -->
@@ -2061,6 +2097,7 @@
                 <?php endif; ?>
                 <!-- End Santri -->
 
+                <?php $sidebarMenus['santri'] = ob_get_clean(); ob_start(); ?>
                 <!-- Start Menu Lucky Draw -->
                 <?php
                 // Tampilkan menu Lucky Draw:
@@ -2068,11 +2105,11 @@
                 // - Untuk Admin hanya saat berada di halaman luckydraw
                 $showLuckydrawMenu = !$isSekretaris && (in_groups('PanitiaUndianPemenang')
                                   || in_groups('PanitiaUndianVerifikasi')
-                                  || ($isLuckydrawPage && in_groups('Admin')));
+                                  || $isAdminMenu);
                 ?>
                 <?php if ($showLuckydrawMenu): ?>
                     <li class="nav-item no-hover">
-                        <a href="#" class="nav-link">
+                        <a <?= $dashLink('backend/luckydraw/dashboard/admin', '/backend/luckydraw') ?> class="nav-link">
                             <i class="nav-icon fas fa-gift"></i>
                             <p>
                                 Lucky Draw
@@ -2142,6 +2179,16 @@
                 <!-- End Menu Lucky Draw -->
 
 
+                <?php
+                $sidebarMenus['luckydraw'] = ob_get_clean();
+                // Urutan menu: Admin memakai urutan khusus, peran lain mengikuti urutan lama
+                $sidebarOrder = $isAdminMenu
+                    ? ['surat', 'sholat', 'munaqosah', 'perlombaan', 'sertifikasi', 'luckydraw', 'kelembagaan', 'survey', 'myauth', 'tv', 'setting', 'guru', 'santri']
+                    : ['sholat', 'sertifikasi', 'munaqosah', 'perlombaan', 'kelembagaan', 'surat', 'survey', 'myauth', 'tv', 'setting', 'guru', 'santri', 'luckydraw'];
+                foreach ($sidebarOrder as $sidebarKey) {
+                    echo $sidebarMenus[$sidebarKey] ?? '';
+                }
+                ?>
                 <!-- Logout -->
 
                 <li class="nav-item">
@@ -2156,6 +2203,67 @@
     </div>
     <!-- /.sidebar -->
 </aside>
+
+<?php if ($isAdminMenu): ?>
+    <style>
+        /* Area klik panah sub menu dibuat lebih besar agar terpisah dari klik label */
+        .main-sidebar .nav-link[data-dash-url]>p>i.right {
+            top: 0;
+            right: 0;
+            padding: .7rem 1rem;
+        }
+    </style>
+    <script>
+        (function() {
+            // Menu modul Admin: klik label -> halaman dashboard modul, klik panah -> buka/tutup sub menu
+            document.addEventListener('click', function(e) {
+                var link = e.target.closest('.main-sidebar a.nav-link[data-dash-url]');
+                if (!link || e.target.closest('i.right')) return;
+                if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                window.location.href = link.getAttribute('data-dash-url');
+            }, true);
+
+            // Buka otomatis menu yang sedang aktif, sisanya tertutup
+            document.addEventListener('DOMContentLoaded', function() {
+                var path = window.location.pathname.replace(/\/+$/, '');
+
+                function openParents(link) {
+                    link.classList.add('active');
+                    var el = link.parentElement;
+                    while (el && !el.classList.contains('nav-sidebar')) {
+                        if (el.matches('li.nav-item')) {
+                            var sub = el.querySelector(':scope > .nav-treeview');
+                            if (sub) {
+                                el.classList.add('menu-open');
+                                sub.style.display = 'block';
+                                var parentLink = el.querySelector(':scope > a.nav-link');
+                                if (parentLink) parentLink.classList.add('active');
+                            }
+                        }
+                        el = el.parentElement;
+                    }
+                }
+
+                document.querySelectorAll('.main-sidebar .nav-sidebar a.nav-link[href]').forEach(function(a) {
+                    var href = a.getAttribute('href');
+                    if (!href || href === '#') return;
+                    var matchPart = a.getAttribute('data-dash-match');
+                    var isMatch = false;
+                    if (matchPart) {
+                        isMatch = path.indexOf(matchPart) !== -1;
+                    } else {
+                        try {
+                            isMatch = new URL(a.href, window.location.origin).pathname.replace(/\/+$/, '') === path;
+                        } catch (err) {}
+                    }
+                    if (isMatch) openParents(a);
+                });
+            });
+        })();
+    </script>
+<?php endif; ?>
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {

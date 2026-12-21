@@ -141,3 +141,6 @@ nb-configuration.xml
 
 # Ignore SQL files
 *.sql
+
+# Source Xdebug (repository terpisah)
+/xdebug/

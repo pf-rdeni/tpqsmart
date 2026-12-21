@@ -220,6 +220,11 @@
             return;
         }
 
+        // Admin tidak lagi memakai selector dashboard: semua modul ada di sidebar
+        if (isAdmin) {
+            return;
+        }
+
         if (isJuri || isPanitia || isJuriSertifikasi || isPanitiaSertifikasi || isPanitiaUndianPemenang || isPanitiaUndianVerifikasi) {
             return;
         }

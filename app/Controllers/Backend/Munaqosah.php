@@ -12350,6 +12350,7 @@ class Munaqosah extends BaseController
         $idTpq = session()->get('IdTpq');
         $sessionIdTpq = session()->get('IdTpq');
         $selectedTpq = $this->request->getGet('tpq');
+        $selectedType = $this->request->getGet('type') ?? 'pra-munaqosah'; // Default: pra-munaqosah
         $isPanitia = in_groups('Panitia');
         $isPanitiaTpq = false;
 
@@ -12408,6 +12409,9 @@ class Munaqosah extends BaseController
             'pra-munaqosah' => 'Pra Munaqosah',
             'munaqosah' => 'Munaqosah'
         ];
+        if (!isset($typeOptions[$selectedType])) {
+            $selectedType = 'pra-munaqosah';
+        }
 
         // Ambil data TPQ dari query grouped tabel tbl_munaqosah_registrasi_uji
         $builder = $this->db->table('tbl_munaqosah_registrasi_uji r');
