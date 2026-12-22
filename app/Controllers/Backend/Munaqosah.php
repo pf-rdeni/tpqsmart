@@ -10855,7 +10855,7 @@ class Munaqosah extends BaseController
             $dompdf->setPaper('A4', 'portrait');
             $dompdf->render();
 
-            $filename = 'pedoman_range_nilai_' . $typeUjian . '_' . date('Ymd') . '.pdf';
+            $filename = 'pedoman_range_nilai_' . date('Ymd') . '.pdf';
 
             if (ob_get_level()) {
                 ob_end_clean();
@@ -11424,6 +11424,7 @@ class Munaqosah extends BaseController
         $builder->where('agu.group_id', 6); // Group ID untuk Panitia
 
         // trim id tpq 3 digit terakhir
+        $idTpqTrim = '';
         if ($idTpq && $idTpq != '0') {
             $idTpqTrim = substr($idTpq, -3);
             // Pencarian untuk TPQ tertentu contoh panitia.munaqosah.215.2
