@@ -234,6 +234,9 @@ if (empty($activeSumber)) {
                                     <i class="fas fa-save mr-1"></i> Simpan
                                 </button>
                                 <?php if (!empty($activePeriode['id'])): ?>
+                                <button type="button" id="btnDuplikatPeriode" class="btn btn-outline-primary btn-sm" title="Duplikasi periode ini, lalu cukup ganti nama periode">
+                                    <i class="fas fa-copy"></i>
+                                </button>
                                 <button type="button" id="btnDeletePeriode" class="btn btn-outline-danger btn-sm" data-id="<?= (int) $activePeriode['id'] ?>" title="Hapus Periode">
                                     <i class="fas fa-trash"></i>
                                 </button>
@@ -666,6 +669,12 @@ $(function() {
         return { totalB1, totalKuota, tambahanKas, totalB2, totalC1, rataC2, c3, kasPerGuru, totalKas };
     }
 
+    const WA_KEY_PREFIX = 'pembagianWaText_';
+    const waKey = () => WA_KEY_PREFIX + ($('#calcPeriodeId').val() || 0);
+    const waStored = localStorage.getItem(waKey());
+    let waTextDirty = waStored !== null;
+    if (waStored !== null) $('#txtPesanWaGrup').val(waStored);
+
     function recalcAndRenderShare(forceText) {
         const calc = recalcKalkulator();
         const periode = $('#calcNamaPeriode').val() || 'Periode Berjalan';
@@ -699,29 +708,27 @@ $(function() {
             + '</tbody></table>';
         $('#waPngPreviewBox').html(pngHtml);
 
-        if (forceText || !$('#txtPesanWaGrup').val().trim()) {
+        if (forceText) {
+            waTextDirty = false;
+            localStorage.removeItem(waKey());
+        }
+        if (forceText || !waTextDirty || !$('#txtPesanWaGrup').val().trim()) {
             let lines = [
                 'Assalamu\'alaikum warahmatullahi wabarakatuh,',
-                '*Informasi Pembagian Insentif Guru TPQ*',
-                'Periode: *' + periode + '*',
+                'Bapak/Ibu Guru TPQ yang kami hormati, berikut informasi insentif.',
                 '',
-                '*Rincian Pemegang Rekening:*'
+                '*Insentif Guru TPQ - ' + periode + '*',
+                '',
+                'Untuk guru: *' + fmtRp(calc.c3) + '* per orang.',
+                '',
+                'Khusus pemegang rekening:'
             ];
             SUMBER_LIST.forEach(s => {
-                lines.push('• *' + s.label + '* (' + s.penerima_bpr + ' guru):');
-                lines.push('  - Di Rekening: ' + fmtRp(s.di_rekening));
-                lines.push('  - Di Tarik: ' + fmtRp(s.di_tarik) + ' (Penunggu Rek: ' + fmtRp(s.penunggu_rek) + ')');
-                lines.push('  - *Serah Terima ke Bendahara FKPQ: ' + fmtRp(s.serah_terima) + '* / pemegang rek');
+                lines.push('• ' + s.label + ': tarik ' + fmtRp(s.di_tarik) + ' per guru, setor ' + fmtRp(s.serah_terima));
             });
             lines.push('');
-            lines.push('*Hasil Pembagian:*');
-            lines.push('• Total Dana Terkumpul: *' + fmtRp(calc.totalC1) + '*');
-            lines.push('• Total Pembagi: *' + calc.totalB2 + '* (Kuota ' + calc.totalKuota + ' + Kas FKPQ ' + calc.tambahanKas + ')');
-            lines.push('• *Insentif Akhir Per Guru TPQ: ' + fmtRp(calc.c3) + '*');
-            lines.push('• Kas FKPQ: ' + fmtRp(calc.totalKas));
-            lines.push('');
-            lines.push('Mohon kepada masing-masing pemegang rekening/pengurus TPQ untuk menyetorkan potongan serah terima ke Bendahara FKPQ agar dapat segera didistribusikan ke guru yang belum menerima langsung dari BPR.');
-            lines.push('Terima kasih atas kerja samanya.');
+            lines.push('Mohon bendahara TPQ mengkoordinir dan menyerahkan kepada Bendahara FKPQ.');
+            lines.push('Terima kasih atas perhatian dan kerja samanya. Jazakumullahu khairan.');
             $('#txtPesanWaGrup').val(lines.join('\n'));
         }
 
@@ -734,6 +741,8 @@ $(function() {
 
     $('#btnResetWaTemplate').on('click', function() { recalcAndRenderShare(true); });
     $('#txtPesanWaGrup').on('input', function() {
+        waTextDirty = true;
+        localStorage.setItem(waKey(), this.value || '');
         $('#btnSendWaText').attr('href', 'https://wa.me/?text=' + encodeURIComponent(this.value || ''));
     });
 
@@ -761,6 +770,7 @@ $(function() {
     $('#btnSavePeriode').on('click', function() {
         const calc = recalcKalkulator();
         const $btn = $(this).prop('disabled', true);
+        const waDraft = localStorage.getItem(waKey());
         $.post('<?= base_url('backend/insentif/pembagian/save-periode') ?>', {
             id: $('#calcPeriodeId').val(),
             tahun: <?= (int) $tahun ?>,
@@ -775,10 +785,29 @@ $(function() {
         }, function(res) {
             Swal.fire({ icon: res.success ? 'success' : 'error', text: res.message }).then(() => {
                 if (res.success) {
+                    if (waDraft !== null) {
+                        localStorage.setItem(WA_KEY_PREFIX + res.id, waDraft);
+                        if (String(res.id) !== String($('#calcPeriodeId').val())) localStorage.removeItem(waKey());
+                    }
                     window.location.href = '<?= base_url('backend/insentif/pembagian?tahun=' . $tahun . '&pembanding=' . $tahunPembanding . '&lists=' . implode(',', $selectedListIds)) ?>&periode=' + res.id;
                 }
             });
         }, 'json').always(() => $btn.prop('disabled', false));
+    });
+
+    $('#btnDuplikatPeriode').on('click', function() {
+        // Salin semua data periode aktif sebagai periode baru; user cukup mengganti nama lalu Simpan
+        const namaAsal = $('#calcNamaPeriode').val();
+        $('#calcPeriodeId').val(0);
+        $('#calcNamaPeriode').val(namaAsal + ' (Salinan)');
+        $('#calcStatusPeriode').val('Draft');
+        $('#selectPeriodeSaved').val('0');
+        $('#btnDeletePeriode, #btnDuplikatPeriode').hide();
+        Swal.fire({
+            icon: 'info',
+            title: 'Mode Duplikasi',
+            text: 'Data periode disalin. Ganti Nama Periode lalu klik Simpan untuk membuat periode baru.'
+        }).then(() => $('#calcNamaPeriode').focus().select());
     });
 
     $('#btnDeletePeriode').on('click', function() {

@@ -74,7 +74,11 @@ class InsentifPembagian extends BaseController
         $matrixData = $this->buildMatrixData($tahun, $tahunPembanding, $selectedListIds, $allLists);
 
         $periodes = $this->model->orderBy('Tahun', 'DESC')->orderBy('id', 'DESC')->findAll();
-        $activePeriodeId = (int) ($this->request->getGet('periode') ?: ($periodes[0]['id'] ?? 0));
+        $reqPeriode = $this->request->getGet('periode');
+        // periode=0 berarti mode "Buat Periode Baru" (tidak memuat periode tersimpan)
+        $activePeriodeId = ($reqPeriode !== null && $reqPeriode !== '')
+            ? (int) $reqPeriode
+            : (int) ($periodes[0]['id'] ?? 0);
         $activePeriode = null;
         $settlementRows = [];
 
