@@ -965,6 +965,7 @@
                         $santriPerTpq = $RingkasanStatistikSantri['santri_per_tpq'] ?? [];
                         $rasioSantri = $RingkasanStatistikSantri['rasio_guru_santri'] ?? [];
                         $matriksSantri = $RingkasanStatistikSantri['matriks_detail'] ?? [];
+                        $pendaftaranAwal = $RingkasanStatistikSantri['pendaftaran_awal'] ?? [];
                         $periodeTextSantri = $RingkasanStatistikSantri['periode_text'] ?? ('Data per ' . date('F Y'));
                         ?>
                         <div class="row mt-4">
@@ -982,10 +983,10 @@
                                             <div class="d-flex align-items-center">
                                                 <label for="selectFilterTpqSantri" class="mb-0 mr-1 font-weight-bold text-muted small"><i class="fas fa-building mr-1"></i>TPQ:</label>
                                                 <select id="selectFilterTpqSantri" class="form-control form-control-sm" style="min-width: 170px; border-radius: 8px;">
-                                                    <option value="0">Semua TPQ</option>
+                                                    <option value="0" <?= empty($RingkasanStatistikSantri['id_tpq']) ? 'selected' : '' ?>>Semua TPQ</option>
                                                     <?php if (!empty($ListTpq)): ?>
                                                         <?php foreach ($ListTpq as $tpq): ?>
-                                                            <option value="<?= esc($tpq['IdTpq']) ?>"><?= esc($tpq['NamaTpq']) ?></option>
+                                                            <option value="<?= esc($tpq['IdTpq']) ?>" <?= (string) $tpq['IdTpq'] === (string) ($RingkasanStatistikSantri['id_tpq'] ?? '0') ? 'selected' : '' ?>><?= esc($tpq['NamaTpq']) ?></option>
                                                         <?php endforeach; ?>
                                                     <?php endif; ?>
                                                 </select>
@@ -1355,7 +1356,48 @@
                                                 </table>
                                             </div>
 
-                                            <!-- 5. FOOTER INFOGRAFIS -->
+                                            <!-- 5. PENDAFTARAN GABUNGAN TERCATAT -->
+                                            <div class="infografis-section-head mt-4">
+                                                <div class="infografis-section-badge" style="background: #0f766e;">5</div>
+                                                <h3 class="infografis-section-title" style="white-space: normal;">Statistik Pendaftaran Santri Baru per TPQ</h3>
+                                                <div class="infografis-section-divider"><div class="line"></div></div>
+                                            </div>
+                                            <div id="pendaftaranInfo" class="alert alert-info" role="status">
+                                                <?php if (!empty($pendaftaranAwal['error'])): ?>
+                                                    Statistik pendaftaran gagal dimuat. Mulai pencatatan: —.
+                                                <?php elseif (empty($pendaftaranAwal['tersedia'])): ?>
+                                                    Statistik belum tersedia karena tabel pencatatan tidak tersedia.
+                                                <?php else: ?>
+                                                    Semua pendaftaran yang tercatat digabung. Data lama yang diimpor merupakan estimasi berdasarkan tanggal dibuat (created_at) dan TPQ saat impor, bukan kepastian TPQ awal. Cakupan data lama belum diketahui dan nol bukan bukti data lengkap. Pendaftaran baru tercatat langsung; angka tahun berjalan masih dapat bertambah. Filter status santri tidak berlaku.
+                                                <?php endif; ?>
+                                            </div>
+                                            <div id="pendaftaranIsi">
+                                                <h4 class="h6 font-weight-bold">Pendaftaran gabungan tersimpan per tahun — <span id="pendaftaranCakupan"><?= esc($RingkasanStatistikSantri['nama_tpq'] ?? 'Semua TPQ') ?> • Semua wilayah</span></h4>
+                                                <p class="small text-muted">Garis menghubungkan jumlah yang tercatat, bukan ukuran kelengkapan data. Tahun berjalan belum selesai; pencarian tabel tidak mengubah grafik atau total.</p>
+                                                <div id="pendaftaranGrafikKosong" class="text-muted small">Grafik belum tersedia; angka dapat dibaca pada tabel.</div>
+                                                <div id="wrapperChartPendaftaran" style="position: relative; height: 300px;" hidden><canvas id="chartPendaftaran" role="img" aria-label="Jumlah pendaftaran gabungan tersimpan per tahun ajaran, termasuk estimasi; angka tersedia dalam tabel di bawah"></canvas></div>
+                                                <p class="small text-muted mt-2">Total hanya menjumlahkan data tercatat pada tahun yang tersedia untuk semua TPQ dalam filter server, bukan hanya hasil pencarian atau halaman tabel. — berarti belum tersedia. Geser tabel ke samping bila diperlukan. Cetak PDF memuat semua baris; PNG hanya menangkap tampilan dan halaman tabel saat ini.</p>
+                                                <div class="table-responsive" id="pendaftaranTableContainer">
+                                                    <table id="tblPendaftaranAwal" class="table table-bordered table-striped table-sm" style="width:100%; min-width:850px;">
+                                                        <thead class="thead-light"><tr><th>No</th><th>Nama TPQ</th><th>Desa/Kelurahan</th>
+                                                            <?php foreach ($pendaftaranAwal['tahun'] ?? [] as $ta): ?>
+                                                                <th class="text-center"><?= esc($ta['label']) ?><?= $ta['berjalan'] ? ' (berjalan)' : '' ?></th>
+                                                            <?php endforeach; ?><th>Total tercatat 5 TA</th></tr></thead>
+                                                        <tbody>
+                                                            <?php foreach ($pendaftaranAwal['items'] ?? [] as $index => $tpq): ?>
+                                                                <tr><td><?= $index + 1 ?></td><td><?= esc($tpq['NamaTpq']) ?></td><td><?= esc($tpq['KelurahanDesa']) ?></td>
+                                                                    <?php foreach ($pendaftaranAwal['tahun'] ?? [] as $ta): ?><td class="text-center"><?= isset($tpq['jumlah'][$ta['id']]) ? (int) $tpq['jumlah'][$ta['id']] : '—' ?></td><?php endforeach; ?>
+                                                                    <td class="text-center font-weight-bold"><?= isset($tpq['total']) ? (int) $tpq['total'] : '—' ?></td></tr>
+                                                            <?php endforeach; ?>
+                                                        </tbody>
+                                                        <tfoot><tr><th colspan="3">TOTAL tercatat seluruh cakupan filter</th>
+                                                            <?php foreach ($pendaftaranAwal['tahun'] ?? [] as $ta): ?><th class="text-center"><?= isset($pendaftaranAwal['total_per_tahun'][$ta['id']]) ? (int) $pendaftaranAwal['total_per_tahun'][$ta['id']] : '—' ?></th><?php endforeach; ?>
+                                                            <th class="text-center"><?= isset($pendaftaranAwal['grand_total']) ? (int) $pendaftaranAwal['grand_total'] : '—' ?></th></tr></tfoot>
+                                                    </table>
+                                                </div>
+                                            </div>
+
+                                            <!-- FOOTER INFOGRAFIS -->
                                             <div class="infografis-footer">
                                                 <div class="infografis-footer-logo">
                                                     <i class="fas fa-award text-warning"></i> FKPQ &bull; TPQ SMART
@@ -3784,9 +3826,104 @@
             syncRasioChartHeight();
         });
 
+        var chartPendaftaran = null;
+        var tablePendaftaran = null;
+        var initialPendaftaran = <?= json_encode($pendaftaranAwal, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+        var escapeSantriText = function(value) {
+            return $('<div>').text(value == null ? '' : String(value)).html();
+        };
+
+        function renderPendaftaran(data, namaTpq, wilayah) {
+            data = data || {};
+            var available = data.tersedia === true;
+            $('#pendaftaranIsi').prop('hidden', false);
+            $('#pendaftaranInfo').text(data.error ? 'Statistik pendaftaran gagal dimuat.' : !available ?
+                'Statistik belum tersedia karena tabel pencatatan tidak tersedia.' :
+                'Semua pendaftaran yang tercatat digabung. Data lama yang diimpor merupakan estimasi berdasarkan tanggal dibuat (created_at) dan TPQ saat impor, bukan kepastian TPQ awal. Cakupan data lama belum diketahui dan nol bukan bukti data lengkap. Pendaftaran baru tercatat langsung; angka tahun berjalan masih dapat bertambah. Filter status santri tidak berlaku.');
+            if (data.error) $('#pendaftaranInfo').text('Statistik pendaftaran gagal dimuat. Mulai pencatatan: —.');
+            if (chartPendaftaran) { chartPendaftaran.destroy(); chartPendaftaran = null; }
+            if (tablePendaftaran) { $('#tblPendaftaranAwal').off('.pendaftaran'); tablePendaftaran.destroy(); tablePendaftaran = null; }
+
+            var years = data.tahun || [];
+            var items = data.items || [];
+            var displayJumlah = function(value) { return available && value != null ? String(Number(value)) : '—'; };
+            var $table = $('#tblPendaftaranAwal');
+            var header = '<tr><th>No</th><th>Nama TPQ</th><th>Desa/Kelurahan</th>';
+            years.forEach(function(y) { header += '<th class="text-center">' + escapeSantriText(y.label) + (y.berjalan ? ' (berjalan)' : '') + '</th>'; });
+            $table.find('thead').html(header + '<th>Total tercatat 5 TA</th></tr>');
+            var rows = '';
+            items.forEach(function(item, index) {
+                rows += '<tr><td>' + (index + 1) + '</td><td>' + escapeSantriText(item.NamaTpq) + '</td><td>' + escapeSantriText(item.KelurahanDesa) + '</td>';
+                years.forEach(function(y) { rows += '<td class="text-center">' + displayJumlah((item.jumlah || {})[y.id]) + '</td>'; });
+                rows += '<td class="text-center font-weight-bold">' + displayJumlah(item.total) + '</td></tr>';
+            });
+            $table.find('tbody').html(rows);
+            var footer = '<tr><th colspan="3">TOTAL tercatat seluruh cakupan filter</th>';
+            years.forEach(function(y) { footer += '<th class="text-center">' + displayJumlah((data.total_per_tahun || {})[y.id]) + '</th>'; });
+            $table.find('tfoot').html(footer + '<th class="text-center">' + displayJumlah(data.grand_total) + '</th></tr>');
+
+            if ($.fn.DataTable) {
+                tablePendaftaran = $table.DataTable({
+                    responsive: false, autoWidth: false, pageLength: 25,
+                    lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'Semua']],
+                    order: [[1, 'asc']], columnDefs: [{ targets: 0, orderable: false, searchable: false }],
+                    language: { search: 'Cari TPQ:', lengthMenu: 'Tampilkan _MENU_ entri', info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ entri', infoEmpty: 'Tidak ada TPQ dalam cakupan filter', infoFiltered: '(disaring dari _MAX_ TPQ)', zeroRecords: 'Tidak ada TPQ yang cocok', emptyTable: 'Tidak ada TPQ dalam cakupan filter', paginate: { next: 'Selanjutnya', previous: 'Sebelumnya' } }
+                });
+                tablePendaftaran.on('order.dt.pendaftaran search.dt.pendaftaran draw.dt.pendaftaran', function() {
+                    var start = tablePendaftaran.page.info().start;
+                    tablePendaftaran.column(0, { search: 'applied', order: 'applied', page: 'current' }).nodes().each(function(cell, i) { cell.textContent = start + i + 1; });
+                }).draw();
+            }
+
+            $('#pendaftaranCakupan').text((namaTpq && namaTpq !== 'SEMUA TPQ' ? namaTpq : 'Semua TPQ') + (wilayah ? ' • Wilayah ' + wilayah : ' • Semua wilayah'));
+            var chronological = years.slice().reverse();
+            var chartValues = chronological.map(function(y) {
+                var value = (data.total_per_tahun || {})[y.id];
+                return available && value != null ? Number(value) : null;
+            });
+            if (!chartValues.some(function(value) { return value !== null; })) {
+                $('#wrapperChartPendaftaran').prop('hidden', true);
+                $('#pendaftaranGrafikKosong').prop('hidden', false).text('Data grafik belum tersedia.');
+                return;
+            }
+            $('#pendaftaranGrafikKosong').prop('hidden', items.length > 0);
+            $('#wrapperChartPendaftaran').prop('hidden', items.length === 0 || typeof Chart === 'undefined');
+            if (!items.length || typeof Chart === 'undefined') {
+                $('#pendaftaranGrafikKosong').prop('hidden', false).text(items.length ? 'Grafik tidak tersedia; angka dapat dibaca pada tabel.' : 'Tidak ada TPQ dalam cakupan filter.');
+                return;
+            }
+            $('#pendaftaranGrafikKosong').text('Tidak ada TPQ dalam cakupan filter.');
+            var modern = typeof Chart.version !== 'undefined' && parseInt(Chart.version, 10) >= 3;
+            var tooltipText = function(label, value) { return label + ': ' + value + ' tercatat; bergantung pada operasional sistem'; };
+            var options = {
+                responsive: true, maintainAspectRatio: false, animation: false,
+                scales: modern ? { y: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 8 } } } : { yAxes: [{ ticks: { beginAtZero: true, precision: 0, maxTicksLimit: 8 } }] }
+            };
+            if (modern) {
+                options.plugins = { legend: { display: false }, tooltip: { callbacks: { label: function(ctx) { return tooltipText(ctx.label, ctx.parsed.y); } } } };
+            } else {
+                options.legend = { display: false };
+                options.tooltips = { callbacks: { label: function(item) { return tooltipText(item.xLabel, item.yLabel); } } };
+            }
+            try {
+                chartPendaftaran = new Chart(document.getElementById('chartPendaftaran'), {
+                    type: 'line', data: {
+                        labels: chronological.map(function(y) { return y.label + (y.berjalan ? ' (berjalan, belum selesai)' : ''); }),
+                        datasets: [{ label: 'Pendaftaran gabungan tersimpan', data: chartValues, showLine: true, spanGaps: false, tension: 0, lineTension: 0, borderColor: '#0f766e', backgroundColor: '#0f766e', pointRadius: 5, pointHoverRadius: 7, fill: false }]
+                    }, options: options
+                });
+            } catch (e) {
+                console.error('Grafik pendaftaran tidak tersedia:', e);
+                $('#wrapperChartPendaftaran').prop('hidden', true);
+                $('#pendaftaranGrafikKosong').prop('hidden', false).text('Grafik tidak tersedia; angka dapat dibaca pada tabel.');
+            }
+        }
+        renderPendaftaran(initialPendaftaran, <?= json_encode($RingkasanStatistikSantri['nama_tpq'] ?? 'SEMUA TPQ', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>, <?= json_encode($RingkasanStatistikSantri['filter_kelurahan'] ?? '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>);
+
         // Fungsi Update DOM Infografis Santri
         function updateSantriInfografisDOM(d) {
             if (!d) return;
+            renderPendaftaran(d.pendaftaran_awal, d.nama_tpq, d.filter_kelurahan);
 
             // Header total valid & badges
             $('#txtTotalValidSantri').text(Number(d.total_valid || 0).toLocaleString());
@@ -3797,7 +3934,7 @@
             if (tpqText) badgeFilterParts.push(tpqText);
             if (kelText) badgeFilterParts.push(kelText);
             if (stText) badgeFilterParts.push('Status: ' + stText);
-            $('#txtFilterBadgeSantri').html('<i class="fas fa-filter text-muted mr-1"></i>' + (badgeFilterParts.length > 0 ? badgeFilterParts.join(' &bull; ') : 'Semua Wilayah & TPQ'));
+            $('#txtFilterBadgeSantri').text(badgeFilterParts.length > 0 ? badgeFilterParts.join(' • ') : 'Semua Wilayah & TPQ');
 
             // Top KPI Mini Cards
             var kpi = d.kpi || {};
@@ -3824,7 +3961,7 @@
             if (spk.items && spk.items.length > 0) {
                 spk.items.forEach(function(item) {
                     tbodyKelasHtml += '<tr>' +
-                        '<td class="font-weight-bold text-dark" style="padding-left: 12px;">' + (item.NamaKelas || '') + '</td>' +
+                        '<td class="font-weight-bold text-dark" style="padding-left: 12px;">' + escapeSantriText(item.NamaKelas) + '</td>' +
                         '<td class="text-center text-info font-weight-bold">' + Number(item.LakiLaki || 0).toLocaleString() + '</td>' +
                         '<td class="text-center font-weight-bold" style="color: #ec4899;">' + Number(item.Perempuan || 0).toLocaleString() + '</td>' +
                         '<td class="text-center font-weight-bold text-dark">' + Number(item.Total || 0).toLocaleString() + '</td>' +
@@ -3852,7 +3989,7 @@
                 rgs.items.forEach(function(r) {
                     tbodyRasioHtml += '<tr class="row-rasio-tpq">' +
                         '<td style="padding-left: 12px;">' +
-                            '<div class="font-weight-bold text-dark">' + (r.NamaTpq || '') + '</div>' +
+                            '<div class="font-weight-bold text-dark">' + escapeSantriText(r.NamaTpq) + '</div>' +
                         '</td>' +
                         '<td class="text-center font-weight-bold text-success align-middle">' + Number(r.TotalGuru || 0).toLocaleString() + '</td>' +
                         '<td class="text-center font-weight-bold text-primary align-middle">' + Number(r.TotalSantri || 0).toLocaleString() + '</td>' +
@@ -3873,8 +4010,8 @@
             if (mtx.data && mtx.data.length > 0) {
                 mtx.data.forEach(function(tpq) {
                     tbodyMatriksHtml += '<tr>' +
-                        '<td class="text-left font-weight-bold align-middle" style="padding-left: 12px;">' + (tpq.NamaTpq || '') + '</td>' +
-                        '<td class="text-left align-middle">' + (tpq.KelurahanDesa || '') + '</td>';
+                        '<td class="text-left font-weight-bold align-middle" style="padding-left: 12px;">' + escapeSantriText(tpq.NamaTpq) + '</td>' +
+                        '<td class="text-left align-middle">' + escapeSantriText(tpq.KelurahanDesa) + '</td>';
                     if (mtx.kelasList && mtx.kelasList.length > 0) {
                         mtx.kelasList.forEach(function(k) {
                             var j = (tpq.Kelas && tpq.Kelas[k.IdKelas]) ? (tpq.Kelas[k.IdKelas].Jumlah || 0) : 0;
@@ -3888,7 +4025,13 @@
                 var colSpan = 3 + ((mtx.kelasList && mtx.kelasList.length) || 0);
                 tbodyMatriksHtml = '<tr><td colspan="' + colSpan + '" class="text-center py-3 text-muted">Data matriks santri per kelas belum tersedia</td></tr>';
             }
-            $('#tbodyMatriksSantri').html(tbodyMatriksHtml);
+            if (tableSantriPerKelas) {
+                tableSantriPerKelas.clear();
+                if (mtx.data && mtx.data.length) tableSantriPerKelas.rows.add($(tbodyMatriksHtml));
+                tableSantriPerKelas.draw();
+            } else {
+                $('#tbodyMatriksSantri').html(tbodyMatriksHtml);
+            }
 
             // Footer Matriks
             var tfootMatriksHtml = '<tr>' +
@@ -3906,7 +4049,7 @@
 
             // Periode Footer
             if (d.periode_text) {
-                $('#txtFooterPeriodeSantri').html(d.periode_text);
+                $('#txtFooterPeriodeSantri').text(d.periode_text);
             }
 
             // Update chart data
@@ -3935,14 +4078,21 @@
         }
 
         // Fetch Filtered Santri Stats via AJAX
+        var santriRequest = null;
+        var santriRequestSequence = 0;
+        var lastSantriTotal = $('#txtTotalValidSantri').text().trim();
         function fetchFilteredSantriStats() {
             var idTpq = $('#selectFilterTpqSantri').val() || 0;
             var kelurahan = $('#selectFilterKelurahanSantri').val() || '';
             var status = currentSantriFilterStatus;
+            var sequence = ++santriRequestSequence;
+            if (santriRequest) santriRequest.abort();
 
             $('#txtTotalValidSantri').html('<i class="fas fa-spinner fa-spin"></i>');
+            $('#pendaftaranIsi').prop('hidden', true);
+            $('#pendaftaranInfo').text('Memuat statistik pendaftaran untuk filter yang dipilih...');
 
-            $.ajax({
+            santriRequest = $.ajax({
                 url: '<?= base_url('backend/dashboard/getStatistikSantriAjax') ?>',
                 method: 'GET',
                 data: {
@@ -3952,11 +4102,19 @@
                 },
                 dataType: 'json',
                 success: function(response) {
+                    if (sequence !== santriRequestSequence) return;
                     if (response.status === 'success' && response.data) {
                         updateSantriInfografisDOM(response.data);
+                        lastSantriTotal = $('#txtTotalValidSantri').text().trim();
+                    } else {
+                        $('#txtTotalValidSantri').text(lastSantriTotal);
+                        $('#pendaftaranInfo').text('Gagal memuat statistik untuk filter yang dipilih; coba lagi.');
                     }
                 },
                 error: function(xhr) {
+                    if (sequence !== santriRequestSequence) return;
+                    $('#txtTotalValidSantri').text(lastSantriTotal);
+                    $('#pendaftaranInfo').text('Gagal memuat statistik untuk filter yang dipilih; coba lagi.');
                     console.error('Gagal mengambil statistik santri:', xhr);
                     if (typeof toastr !== 'undefined') {
                         toastr.error('Gagal memuat filter statistik santri');
@@ -4277,7 +4435,31 @@
     function printSantriInfographic() {
         var $printContent = $('#infografis-santri-card-print').clone();
 
-        // Konversi 3 canvas Chart.js ke gambar PNG high-res agar tidak hilang saat print PDF
+        // Cetak seluruh cakupan server, bukan hanya halaman atau pencarian DataTables.
+        if ($.fn.DataTable && $.fn.DataTable.isDataTable('#tblPendaftaranAwal')) {
+            var dtPendaftaran = $('#tblPendaftaranAwal').DataTable();
+            var $printTable = $('#tblPendaftaranAwal').clone();
+            var $printBody = $printTable.find('tbody').empty();
+            dtPendaftaran.rows({ search: 'none', order: 'applied' }).nodes().each(function(row, index) {
+                var $row = $(row).clone();
+                $row.children().first().text(index + 1);
+                $printBody.append($row);
+            });
+            $printContent.find('#pendaftaranTableContainer').empty().append($printTable);
+        }
+        var canvasPendaftaran = document.getElementById('chartPendaftaran');
+        if (canvasPendaftaran && !$('#wrapperChartPendaftaran').prop('hidden')) {
+            try {
+                var imgPendaftaran = document.createElement('img');
+                imgPendaftaran.src = canvasPendaftaran.toDataURL('image/png');
+                imgPendaftaran.style.cssText = 'width:100%;height:auto;max-height:300px;object-fit:contain;display:block';
+                $printContent.find('#chartPendaftaran').replaceWith(imgPendaftaran);
+            } catch (e) {
+                console.error('Error converting pendaftaran canvas:', e);
+            }
+        }
+
+        // Konversi canvas Chart.js ke gambar PNG agar tidak hilang saat print PDF
         var canvasKelas = document.getElementById('chartSantriPerKelas');
         if (canvasKelas) {
             try {
@@ -4350,6 +4532,7 @@
             '@page { size: A4 portrait; margin: 8mm 10mm; }' +
             '* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }' +
             'body { background: #ffffff !important; margin: 0; padding: 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }' +
+            '#pendaftaranTableContainer { overflow: visible !important; } #tblPendaftaranAwal { min-width: 0 !important; width: 100% !important; font-size: 8px; table-layout: fixed; } #tblPendaftaranAwal th, #tblPendaftaranAwal td { overflow-wrap: anywhere; padding: 2px; } #pendaftaranTableContainer tr { break-inside: avoid; } [hidden] { display: none !important; }' +
             stylesCss +
             '</style>' +
             '</head>' +

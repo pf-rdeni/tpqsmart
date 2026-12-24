@@ -3106,12 +3106,89 @@ class Dashboard extends BaseController
      * @param string|null $idTahunAjaran
      * @return array
      */
+    private function getStatistikPendaftaranAwal(array $targetTpqList): array
+    {
+        $tahunAwal = (int) substr($this->helpFunctionModel->getTahunAjaranSaatIni(), 0, 4);
+        $tahun = [];
+        $totals = [];
+        for ($i = 0; $i < 5; $i++) {
+            $awal = $tahunAwal - $i;
+            $id = (string) $awal . (string) ($awal + 1);
+            $tahun[] = ['id' => $id, 'label' => $awal . '/' . ($awal + 1), 'berjalan' => $i === 0];
+            $totals[$id] = null;
+        }
+
+        $items = [];
+        foreach ($targetTpqList as $tpq) {
+            $items[(string) $tpq['IdTpq']] = [
+                'IdTpq' => (string) $tpq['IdTpq'],
+                'NamaTpq' => $tpq['NamaTpq'],
+                'KelurahanDesa' => $tpq['KelurahanDesa'],
+                'jumlah' => $totals,
+                'total' => null,
+            ];
+        }
+
+        $tersedia = false;
+        $error = false;
+        try {
+            if ($this->db->tableExists('tbl_santri_pendaftaran_awal')) {
+                $tersedia = true;
+                $totals = array_fill_keys(array_column($tahun, 'id'), 0);
+                foreach ($items as &$item) {
+                    $item['jumlah'] = $totals;
+                    $item['total'] = 0;
+                }
+                unset($item);
+            }
+            if ($tersedia && $items) {
+                // Semua sumber dihitung bersama, termasuk estimasi sebelum mulai pencatatan.
+                $rows = $this->db->table('tbl_santri_pendaftaran_awal')
+                    ->select('IdTpq, IdTahunAjaran, COUNT(DISTINCT IdSantri) AS jumlah', false)
+                    ->whereIn('IdTpq', array_column($targetTpqList, 'IdTpq'))
+                    ->whereIn('IdTahunAjaran', array_column($tahun, 'id'))
+                    ->groupBy(['IdTpq', 'IdTahunAjaran'])
+                    ->get()->getResultArray();
+                foreach ($rows as $row) {
+                    $tpqId = (string) $row['IdTpq'];
+                    $tahunId = (string) $row['IdTahunAjaran'];
+                    if (!isset($items[$tpqId], $totals[$tahunId])) {
+                        continue;
+                    }
+                    $jumlah = (int) $row['jumlah'];
+                    $items[$tpqId]['jumlah'][$tahunId] += $jumlah;
+                    $items[$tpqId]['total'] += $jumlah;
+                    $totals[$tahunId] += $jumlah;
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Statistik pendaftaran awal gagal dimuat: {message}', ['message' => $e->getMessage()]);
+            $tersedia = false;
+            $error = true;
+            $totals = array_fill_keys(array_column($tahun, 'id'), null);
+            foreach ($items as &$item) {
+                $item['jumlah'] = $totals;
+                $item['total'] = null;
+            }
+            unset($item);
+        }
+
+        return [
+            'tersedia' => $tersedia,
+            'error' => $error,
+            'tahun' => $tahun,
+            'items' => array_values($items),
+            'total_per_tahun' => $totals,
+            'grand_total' => count(array_filter($totals, static function ($value) { return $value !== null; })) ? array_sum($totals) : null,
+        ];
+    }
+
     public function getRingkasanStatistikSantri($idTpq = 0, $kelurahan = '', $status = '1', $idTahunAjaran = null)
     {
         if (empty($idTahunAjaran)) {
             $idTahunAjaran = session()->get('IdTahunAjaran') ?? $this->helpFunctionModel->getTahunAjaranSaatIni();
         }
-        $idTpqForQuery = (empty($idTpq) || $idTpq == '0' || $idTpq == 0) ? 0 : (int)$idTpq;
+        $idTpqForQuery = (empty($idTpq) || $idTpq == '0') ? 0 : (string) $idTpq;
 
         // 1. Ambil list semua kelurahan/desa unik dari tbl_tpq untuk dropdown filter
         $listKelurahan = [];
@@ -3504,6 +3581,7 @@ class Dashboard extends BaseController
                 'totalPerKelas' => $totalPerKelas,
                 'grandTotal' => $grandTotal,
             ],
+            'pendaftaran_awal' => $this->getStatistikPendaftaranAwal($targetTpqList),
             'periode_text' => $periodeText,
         ];
     }

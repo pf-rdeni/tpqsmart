@@ -268,14 +268,47 @@ class SantriPendaftaran extends BaseController
                 throw new \Exception('Gagal memproses data: ' . $e->getMessage());
             }
 
-            // 3. Simpan data ke database
-            $result = $this->DataSantriBaru->insert($processedData);
+            // Catatan pendaftaran dan data santri harus tersimpan bersama.
+            $db = db_connect();
+            if (! $db->tableExists('tbl_santri_pendaftaran_awal')) {
+                throw new \RuntimeException('Pencatatan pendaftaran belum siap. Hubungi administrator.');
+            }
+            if ($isPublic) {
+                $idTpq = $this->request->getPost('IdTpq');
+                $nik = $this->request->getPost('NikSantri');
+                if (! is_string($idTpq) || $idTpq === '' || ! $db->table('tbl_tpq')->where('IdTpq', $idTpq)->countAllResults()) {
+                    throw new \RuntimeException('TPQ yang dipilih tidak tersedia.');
+                }
+                if (! is_string($nik) || ! preg_match('/^[0-9]{16}$/D', $nik)) {
+                    throw new \RuntimeException('NIK santri harus terdiri dari 16 angka.');
+                }
+                if ($db->table('tbl_santri_baru')->where('NikSantri', $nik)->countAllResults() > 0) {
+                    throw new \RuntimeException('NIK santri sudah terdaftar.');
+                }
+            }
+            if (! $db->transBegin()) {
+                throw new \RuntimeException('Transaksi pendaftaran tidak dapat dimulai.');
+            }
+            try {
+                $result = $this->DataSantriBaru->insert($processedData);
+                if ($result === false) {
+                    log_message('error', $logPrefix . ': save - Gagal menyimpan data: ' . json_encode($this->DataSantriBaru->errors()));
+                    throw new \RuntimeException('Gagal menyimpan data santri.');
+                }
 
-            if ($result === false) {
-                // Ambil error dari model
-                $errors = $this->DataSantriBaru->errors();
-                log_message('error', $logPrefix . ': save - Gagal menyimpan data: ' . json_encode($errors));
-                throw new \Exception('Gagal menyimpan data: ' . json_encode($errors));
+                \App\Libraries\PendaftaranStatistik::simpan(
+                    $db,
+                    (string) $IdSantri,
+                    (string) $processedData['IdTpq'],
+                    new \DateTimeImmutable('now', new \DateTimeZone(config('App')->appTimezone))
+                );
+                if ($db->transStatus() === false || ! $db->transCommit()) {
+                    throw new \RuntimeException('Gagal menyelesaikan transaksi pendaftaran.');
+                }
+            } catch (\Throwable $e) {
+                $db->transRollback();
+                log_message('error', $logPrefix . ': transaksi pendaftaran gagal: ' . $e->getMessage());
+                throw new \RuntimeException('Pendaftaran gagal disimpan. Silakan coba lagi.');
             }
 
             // 4. Proses upload file setelah data tersimpan

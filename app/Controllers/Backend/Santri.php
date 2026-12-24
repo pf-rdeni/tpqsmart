@@ -416,14 +416,51 @@ class Santri extends BaseController
                 throw new \Exception('Gagal memproses data: ' . $e->getMessage());
             }
 
-            // 3. Simpan data ke database
-            $result = $this->DataSantriBaru->insert($processedData);
+            // 3. Simpan data santri dan snapshot pendaftaran dalam satu transaksi
+            $db = null;
+            $transactionStarted = false;
+            try {
+                $db = db_connect();
+                if (!$db->tableExists('tbl_santri_pendaftaran_awal')) {
+                    throw new \RuntimeException('Tabel snapshot pendaftaran tidak tersedia');
+                }
 
-            if ($result === false) {
-                // Ambil error dari model
-                $errors = $this->DataSantriBaru->errors();
-                log_message('error', 'Santri: save - Gagal menyimpan data: ' . json_encode($errors));
-                throw new \Exception('Gagal menyimpan data: ' . json_encode($errors));
+                $this->DataSantriBaru = new SantriBaruModel($db);
+                if (!$db->transBegin()) {
+                    throw new \RuntimeException('Transaksi tidak dapat dimulai');
+                }
+                $transactionStarted = true;
+
+                $result = $this->DataSantriBaru->insert($processedData);
+                if ($result === false) {
+                    $errors = $this->DataSantriBaru->errors();
+                    log_message('error', 'Santri: save - Gagal menyimpan data: ' . json_encode($errors));
+                    throw new \RuntimeException('Insert santri gagal');
+                }
+
+                \App\Libraries\PendaftaranStatistik::simpan(
+                    $db,
+                    (string) $IdSantri,
+                    (string) $processedData['IdTpq'],
+                    new \DateTimeImmutable('now', new \DateTimeZone(config('App')->appTimezone))
+                );
+
+                if (!$db->transStatus() || !$db->transCommit()) {
+                    throw new \RuntimeException('Transaksi gagal');
+                }
+                $transactionStarted = false;
+            } catch (\Throwable $e) {
+                if ($transactionStarted) {
+                    try {
+                        if (!$db->transRollback()) {
+                            log_message('error', 'Santri: save - Rollback gagal');
+                        }
+                    } catch (\Throwable $rollbackError) {
+                        log_message('error', 'Santri: save - Rollback gagal: ' . $rollbackError->getMessage());
+                    }
+                }
+                log_message('error', 'Santri: save - Transaksi gagal: ' . $e->getMessage());
+                throw new \RuntimeException('Gagal menyimpan data pendaftaran');
             }
 
             // 4. Proses upload file setelah data tersimpan
