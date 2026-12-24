@@ -18,6 +18,7 @@
     "kint-php/kint": "5.0",
     "mpdf/mpdf": "^8.3",
     "myth/auth": "^1.2",
+    "phpoffice/phpspreadsheet": "^5.13",
     "setasign/fpdf": "^1.8",
     "setasign/fpdi": "^2.6"
   },
