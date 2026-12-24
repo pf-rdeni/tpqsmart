@@ -60,12 +60,22 @@ class InsentifPeserta extends BaseController
         $listSummaryMap = $this->pesertaModel->getListSummaryMap($lists);
 
         $requestedList = (string) ($this->request->getGet('list') ?? '');
+        $requestedYear = trim((string) ($this->request->getGet('tahun') ?? ''));
         $activeList = null;
         $isOverview = false;
 
-        if ($requestedList === 'overview' || empty($lists)) {
-            $isOverview = true;
-        } elseif ($requestedList !== '' && ctype_digit($requestedList)) {
+        // Daftar tahun anggaran yang tersedia (untuk filter tahun)
+        $filterYears = [];
+        foreach ($lists as $l) {
+            if (!empty($l['TahunAnggaran'])) {
+                $filterYears[(string) $l['TahunAnggaran']] = true;
+            }
+        }
+        $filterYears = array_keys($filterYears);
+        rsort($filterYears);
+        $filterYears = array_map('strval', $filterYears);
+
+        if ($requestedList !== '' && ctype_digit($requestedList)) {
             $reqId = (int) $requestedList;
             foreach ($lists as $l) {
                 if ((int) $l['id'] === $reqId) {
@@ -73,19 +83,43 @@ class InsentifPeserta extends BaseController
                     break;
                 }
             }
-            if ($activeList === null) {
-                $isOverview = true;
-            }
+        }
+
+        // Tentukan tahun terpilih: ikut list yang dibuka, lalu ?tahun=, lalu tahun terakhir yang punya list aktif
+        if ($activeList !== null) {
+            $selectedYear = (string) $activeList['TahunAnggaran'];
+        } elseif ($requestedYear === 'all' || in_array($requestedYear, $filterYears, true)) {
+            $selectedYear = $requestedYear;
         } else {
-            // Default: buka list aktif pertama
+            $activeYears = [];
             foreach ($lists as $l) {
+                if (($l['Status'] ?? '') === 'aktif' && !empty($l['TahunAnggaran'])) {
+                    $activeYears[] = (int) $l['TahunAnggaran'];
+                }
+            }
+            $selectedYear = !empty($activeYears)
+                ? (string) max($activeYears)
+                : ($filterYears[0] ?? 'all');
+        }
+
+        $filteredLists = $selectedYear === 'all'
+            ? $lists
+            : array_values(array_filter($lists, static fn($l) => (string) ($l['TahunAnggaran'] ?? '') === $selectedYear));
+
+        if ($activeList !== null) {
+            // list dibuka langsung via ?list=ID
+        } elseif ($requestedList === 'overview' || ($requestedList !== '' && ctype_digit($requestedList)) || empty($filteredLists)) {
+            $isOverview = true;
+        } else {
+            // Default: buka list aktif pertama pada tahun terpilih
+            foreach ($filteredLists as $l) {
                 if (($l['Status'] ?? '') === 'aktif') {
                     $activeList = $l;
                     break;
                 }
             }
             if ($activeList === null) {
-                $activeList = $lists[0];
+                $activeList = $filteredLists[0];
             }
         }
 
@@ -167,11 +201,14 @@ class InsentifPeserta extends BaseController
         rsort($availableYears);
         $activeCoverageYear = $activeList !== null && !empty($activeList['TahunAnggaran'])
             ? (string) $activeList['TahunAnggaran']
-            : ($availableYears[0] ?? date('Y'));
+            : ($selectedYear !== 'all' ? $selectedYear : ($availableYears[0] ?? date('Y')));
 
         return view('backend/insentif/index', [
             'page_title'            => 'Daftar Peserta Insentif',
             'lists'                 => $lists,
+            'filteredLists'         => $filteredLists,
+            'filterYears'           => $filterYears,
+            'selectedYear'          => $selectedYear,
             'listSummaryMap'        => $listSummaryMap,
             'activeList'            => $activeList,
             'activeListId'          => $activeList ? (int) $activeList['id'] : 0,

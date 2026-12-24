@@ -2,8 +2,14 @@
 <?= $this->section('content'); ?>
 <?php
 $activeListId = $activeList ? (int) $activeList['id'] : 0;
-$totalLists   = count($lists ?? []);
-$nonArchivedLists = array_values(array_filter($lists ?? [], static fn($l) => ($l['Status'] ?? '') !== 'arsip'));
+$viewLists    = $filteredLists ?? ($lists ?? []);
+$selectedYear = (string) ($selectedYear ?? 'all');
+$filterYears  = $filterYears ?? [];
+$totalLists   = count($viewLists);
+$nonArchivedLists = array_values(array_filter($viewLists, static fn($l) => ($l['Status'] ?? '') !== 'arsip'));
+$viewSummary  = array_intersect_key($listSummaryMap ?? [], array_flip(array_map(static fn($l) => (int) $l['id'], $viewLists)));
+$yearCounts   = array_count_values(array_map(static fn($l) => (string) ($l['TahunAnggaran'] ?? ''), $lists ?? []));
+$overviewUrl  = base_url('backend/insentif?list=overview&tahun=' . rawurlencode($selectedYear));
 $levelBadgeMap = [
     'kabupaten' => ['label' => 'Kab',  'class' => 'badge-primary'],
     'provinsi'  => ['label' => 'Prov', 'class' => 'badge-purple bg-indigo'],
@@ -16,14 +22,51 @@ $statusBadgeMap = [
 ];
 ?>
 <style>
-    .insentif-list-tabs .nav-link {
-        font-weight: 500;
-        padding: 0.55rem 0.85rem;
-        white-space: nowrap;
+    .insentif-nav-bar {
+        gap: 8px;
     }
-    .insentif-list-tabs .nav-link.active {
-        font-weight: 700;
-        border-top: 3px solid #007bff;
+    .insentif-nav-sep {
+        width: 1px;
+        align-self: stretch;
+        background: #dee2e6;
+    }
+    .insentif-year-select {
+        width: auto;
+        flex: 0 0 auto;
+    }
+    .insentif-list-dropdown {
+        flex: 1 1 260px;
+        min-width: 0;
+        max-width: 520px;
+    }
+    .insentif-list-dropdown > .btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        text-align: left;
+        background: #fff;
+    }
+    .insentif-list-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+    .insentif-list-menu {
+        width: 100%;
+        min-width: 280px;
+        max-height: 360px;
+        overflow-y: auto;
+    }
+    .insentif-list-menu .dropdown-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .insentif-list-menu .dropdown-item.active .text-muted {
+        color: rgba(255, 255, 255, 0.8) !important;
     }
     .filter-pill-btn {
         border-radius: 20px;
@@ -123,31 +166,81 @@ $statusBadgeMap = [
             </div>
         </div>
 
-        <!-- Bar Tab Daftar Insentif Dinamis -->
-        <div class="card-header bg-light pb-0 pt-2 border-bottom">
-            <ul class="nav nav-tabs insentif-list-tabs flex-nowrap overflow-auto" role="tablist">
-                <li class="nav-item">
-                    <a class="nav-link <?= $isOverview ? 'active' : '' ?>" href="<?= base_url('backend/insentif?list=overview') ?>">
-                        <i class="fas fa-th-list mr-1"></i> Ikhtisar Semua List
-                        <span class="badge badge-dark ml-1"><?= $totalLists ?></span>
-                    </a>
-                </li>
-                <?php foreach ($nonArchivedLists as $l): ?>
+        <!-- Bar Navigasi: Ikhtisar | Tahun | Nama Daftar -->
+        <div class="card-header bg-light py-2 border-bottom">
+            <div class="insentif-nav-bar d-flex flex-wrap align-items-center">
+                <a class="btn btn-sm <?= $isOverview ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= $overviewUrl ?>">
+                    <i class="fas fa-th-list mr-1"></i> Ikhtisar
+                    <span class="badge <?= $isOverview ? 'badge-light' : 'badge-primary' ?> ml-1"><?= $totalLists ?></span>
+                </a>
+
+                <div class="insentif-nav-sep d-none d-sm-block"></div>
+
+                <div class="input-group input-group-sm insentif-year-select">
+                    <div class="input-group-prepend">
+                        <span class="input-group-text"><i class="fas fa-calendar-alt mr-1"></i> Tahun</span>
+                    </div>
+                    <select id="filterTahunInsentif" class="custom-select custom-select-sm"
+                            data-overview="<?= $isOverview ? '1' : '0' ?>">
+                        <option value="all" <?= $selectedYear === 'all' ? 'selected' : '' ?>>Semua Tahun (<?= count($lists ?? []) ?>)</option>
+                        <?php foreach ($filterYears as $yr): ?>
+                            <option value="<?= esc($yr, 'attr') ?>" <?= $selectedYear === (string) $yr ? 'selected' : '' ?>>
+                                <?= esc($yr) ?> (<?= (int) ($yearCounts[(string) $yr] ?? 0) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="insentif-nav-sep d-none d-sm-block"></div>
+
+                <div class="dropdown insentif-list-dropdown">
                     <?php
-                    $lid = (int) $l['id'];
-                    $lvl = $levelBadgeMap[$l['Level']] ?? $levelBadgeMap['lainnya'];
-                    $cnt = $listSummaryMap[$lid]['totalPeserta'] ?? 0;
+                    $btnLvl = $activeList ? ($levelBadgeMap[$activeList['Level']] ?? $levelBadgeMap['lainnya']) : null;
+                    $btnCnt = $activeList ? ($listSummaryMap[$activeListId]['totalPeserta'] ?? 0) : 0;
                     ?>
-                    <li class="nav-item">
-                        <a class="nav-link <?= (!$isOverview && $activeListId === $lid) ? 'active' : '' ?>"
-                           href="<?= base_url('backend/insentif?list=' . $lid) ?>">
-                            <span class="badge <?= $lvl['class'] ?> mr-1"><?= $lvl['label'] ?></span>
-                            <?= esc($l['NamaList']) ?>
-                            <span class="badge badge-pill badge-secondary ml-1"><?= $cnt ?></span>
-                        </a>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+                    <button type="button" class="btn btn-sm <?= $isOverview ? 'btn-outline-secondary' : 'btn-outline-primary' ?> dropdown-toggle"
+                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                            title="<?= esc($activeList && !$isOverview ? $activeList['NamaList'] : 'Pilih Daftar Insentif', 'attr') ?>">
+                        <i class="fas fa-list-ul mr-2 text-muted"></i>
+                        <?php if ($activeList && !$isOverview): ?>
+                            <span class="badge <?= $btnLvl['class'] ?> mr-1"><?= $btnLvl['label'] ?></span>
+                            <span class="insentif-list-name"><?= esc($activeList['NamaList']) ?></span>
+                            <span class="badge badge-pill badge-secondary ml-1 mr-1"><?= $btnCnt ?></span>
+                        <?php else: ?>
+                            <span class="insentif-list-name text-muted font-weight-normal">Pilih Daftar Insentif...</span>
+                        <?php endif; ?>
+                    </button>
+                    <div class="dropdown-menu insentif-list-menu shadow-sm">
+                        <h6 class="dropdown-header">
+                            Daftar <?= $selectedYear === 'all' ? 'Semua Tahun' : 'Tahun ' . esc($selectedYear) ?>
+                            (<?= count($nonArchivedLists) ?>)
+                        </h6>
+                        <?php if (empty($nonArchivedLists)): ?>
+                            <span class="dropdown-item-text text-muted small">Tidak ada daftar pada tahun ini.</span>
+                        <?php endif; ?>
+                        <?php foreach ($nonArchivedLists as $l): ?>
+                            <?php
+                            $lid = (int) $l['id'];
+                            $lvl = $levelBadgeMap[$l['Level']] ?? $levelBadgeMap['lainnya'];
+                            $cnt = $listSummaryMap[$lid]['totalPeserta'] ?? 0;
+                            ?>
+                            <a class="dropdown-item <?= (!$isOverview && $activeListId === $lid) ? 'active' : '' ?>"
+                               href="<?= base_url('backend/insentif?list=' . $lid) ?>"
+                               title="<?= esc($l['NamaList'], 'attr') ?>">
+                                <span class="badge <?= $lvl['class'] ?>"><?= $lvl['label'] ?></span>
+                                <span class="insentif-list-name font-weight-normal"><?= esc($l['NamaList']) ?></span>
+                                <?php if ($selectedYear === 'all'): ?>
+                                    <small class="text-muted"><?= esc($l['TahunAnggaran']) ?></small>
+                                <?php endif; ?>
+                                <?php if (($l['Status'] ?? '') === 'draft'): ?>
+                                    <span class="badge badge-warning">Draft</span>
+                                <?php endif; ?>
+                                <span class="badge badge-pill badge-secondary"><?= $cnt ?></span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="card-body">
@@ -168,7 +261,7 @@ $statusBadgeMap = [
                             <span class="info-box-icon bg-success"><i class="fas fa-users"></i></span>
                             <div class="info-box-content">
                                 <span class="info-box-text">Total Peserta Terdaftar</span>
-                                <span class="info-box-number"><?= array_sum(array_column($listSummaryMap, 'totalPeserta')) ?></span>
+                                <span class="info-box-number"><?= array_sum(array_column($viewSummary, 'totalPeserta')) ?></span>
                             </div>
                         </div>
                     </div>
@@ -177,7 +270,7 @@ $statusBadgeMap = [
                             <span class="info-box-icon bg-info"><i class="fas fa-check-double"></i></span>
                             <div class="info-box-content">
                                 <span class="info-box-text">Peserta Berkas Lengkap</span>
-                                <span class="info-box-number"><?= array_sum(array_column($listSummaryMap, 'completeCount')) ?></span>
+                                <span class="info-box-number"><?= array_sum(array_column($viewSummary, 'completeCount')) ?></span>
                             </div>
                         </div>
                     </div>
@@ -186,7 +279,7 @@ $statusBadgeMap = [
                             <span class="info-box-icon bg-warning"><i class="fas fa-exclamation-triangle"></i></span>
                             <div class="info-box-content">
                                 <span class="info-box-text">Berkas Belum Lengkap</span>
-                                <span class="info-box-number"><?= array_sum(array_column($listSummaryMap, 'incompleteCount')) ?></span>
+                                <span class="info-box-number"><?= array_sum(array_column($viewSummary, 'incompleteCount')) ?></span>
                             </div>
                         </div>
                     </div>
@@ -217,7 +310,7 @@ $statusBadgeMap = [
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($lists as $idx => $l): ?>
+                            <?php foreach ($viewLists as $idx => $l): ?>
                                 <?php
                                 $lid = (int) $l['id'];
                                 $sm  = $listSummaryMap[$lid] ?? ['totalPeserta' => 0, 'completeCount' => 0, 'incompleteCount' => 0, 'requiredCount' => 0];
@@ -1291,6 +1384,12 @@ $statusBadgeMap = [
     $(document).ready(function() {
         // Pindahkan semua modal langsung ke <body> agar tidak terperangkap stacking context AdminLTE (.content-wrapper)
         $('.modal').appendTo('body');
+
+        $('#filterTahunInsentif').on('change', function() {
+            const tahun = encodeURIComponent($(this).val());
+            const isOverview = $(this).data('overview') === 1 || $(this).data('overview') === '1';
+            window.location.href = BASE_URL + 'backend/insentif?' + (isOverview ? 'list=overview&' : '') + 'tahun=' + tahun;
+        });
 
         if ($('#tabelIkhtisarList').length) {
             $('#tabelIkhtisarList').DataTable({
@@ -3766,7 +3865,10 @@ $statusBadgeMap = [
             const savedList = localStorage.getItem(LAST_LIST_TAB_KEY);
             const curListStr = <?= $isOverview ? "'overview'" : "'" . (int) $activeListId . "'" ?>;
             if (savedList && savedList !== curListStr) {
-                const $targetListLink = $('.insentif-list-tabs a[href*="list=' + savedList + '"]');
+                const $targetListLink = $('.insentif-nav-bar a[href]').filter(function() {
+                    const m = ($(this).attr('href') || '').match(/[?&]list=([^&]+)/);
+                    return m && decodeURIComponent(m[1]) === savedList;
+                }).first();
                 if ($targetListLink.length) {
                     window.location.replace($targetListLink.attr('href'));
                     return;
@@ -3775,7 +3877,7 @@ $statusBadgeMap = [
         }
     } catch (e) {}
 
-    $(document).on('click', '.insentif-list-tabs a.nav-link', function() {
+    $(document).on('click', '.insentif-nav-bar a[href]', function() {
         try {
             const href = $(this).attr('href') || '';
             const m = href.match(/[?&]list=([^&]+)/);
