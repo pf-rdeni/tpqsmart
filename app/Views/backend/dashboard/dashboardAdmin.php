@@ -1364,25 +1364,46 @@
                                             </div>
                                             <div id="pendaftaranInfo" class="alert alert-info" role="status">
                                                 <?php if (!empty($pendaftaranAwal['error'])): ?>
-                                                    Statistik pendaftaran gagal dimuat. Mulai pencatatan: —.
+                                                    Statistik pendaftaran gagal dimuat.
                                                 <?php elseif (empty($pendaftaranAwal['tersedia'])): ?>
                                                     Statistik belum tersedia karena tabel pencatatan tidak tersedia.
                                                 <?php else: ?>
-                                                    Semua pendaftaran yang tercatat digabung. Data lama yang diimpor merupakan estimasi berdasarkan tanggal dibuat (created_at) dan TPQ saat impor, bukan kepastian TPQ awal. Cakupan data lama belum diketahui dan nol bukan bukti data lengkap. Pendaftaran baru tercatat langsung; angka tahun berjalan masih dapat bertambah. Filter status santri tidak berlaku.
+                                                    Pendaftaran santri baru per tahun ajaran.
                                                 <?php endif; ?>
                                             </div>
                                             <div id="pendaftaranIsi">
                                                 <h4 class="h6 font-weight-bold">Pendaftaran gabungan tersimpan per tahun — <span id="pendaftaranCakupan"><?= esc($RingkasanStatistikSantri['nama_tpq'] ?? 'Semua TPQ') ?> • Semua wilayah</span></h4>
-                                                <p class="small text-muted">Garis menghubungkan jumlah yang tercatat, bukan ukuran kelengkapan data. Tahun berjalan belum selesai; pencarian tabel tidak mengubah grafik atau total.</p>
+                                                <p class="small text-muted">Batang menunjukkan jumlah pendaftaran; garis menunjukkan perubahan persentase dibanding tahun ajaran sebelumnya. Jika tahun sebelumnya nol atau tidak tersedia, persentase tidak ditampilkan. Tahun berjalan belum selesai.</p>
+                                                <div class="form-inline mb-3" style="gap: 8px;">
+                                                    <label for="filterModeTahunPendaftaran" class="mb-0">Rentang tahun ajaran:</label>
+                                                    <select id="filterModeTahunPendaftaran" class="custom-select custom-select-sm">
+                                                        <option value="range" <?= ($pendaftaranAwal['mode_tahun'] ?? 'range') === 'range' ? 'selected' : '' ?>>Pilih rentang</option>
+                                                        <option value="all" <?= ($pendaftaranAwal['mode_tahun'] ?? '') === 'all' ? 'selected' : '' ?>>Semua tahun ajaran</option>
+                                                    </select>
+                                                    <span id="pendaftaranRentangControls" class="form-inline" style="gap: 6px;">
+                                                        <label for="filterTahunPendaftaranMulai" class="mb-0 small">Dari</label>
+                                                        <select id="filterTahunPendaftaranMulai" class="custom-select custom-select-sm">
+                                                            <?php foreach ($pendaftaranAwal['opsi_tahun'] ?? [] as $yr): ?>
+                                                                <option value="<?= (int) $yr ?>" <?= (int) $yr === (int) ($pendaftaranAwal['tahun_mulai'] ?? 0) ? 'selected' : '' ?>><?= (int) $yr ?>/<?= (int) $yr + 1 ?></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                        <label for="filterTahunPendaftaranAkhir" class="mb-0 small">sampai</label>
+                                                        <select id="filterTahunPendaftaranAkhir" class="custom-select custom-select-sm">
+                                                            <?php foreach ($pendaftaranAwal['opsi_tahun'] ?? [] as $yr): ?>
+                                                                <option value="<?= (int) $yr ?>" <?= (int) $yr === (int) ($pendaftaranAwal['tahun_akhir'] ?? 0) ? 'selected' : '' ?>><?= (int) $yr ?>/<?= (int) $yr + 1 ?></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                    </span>
+                                                </div>
                                                 <div id="pendaftaranGrafikKosong" class="text-muted small">Grafik belum tersedia; angka dapat dibaca pada tabel.</div>
-                                                <div id="wrapperChartPendaftaran" style="position: relative; height: 300px;" hidden><canvas id="chartPendaftaran" role="img" aria-label="Jumlah pendaftaran gabungan tersimpan per tahun ajaran, termasuk estimasi; angka tersedia dalam tabel di bawah"></canvas></div>
+                                                <div id="wrapperChartPendaftaran" style="position: relative; height: 300px;" hidden><canvas id="chartPendaftaran" role="img" aria-label="Grafik batang jumlah pendaftaran dan garis persentase perubahan tahunan; angka tersedia dalam tabel di bawah"></canvas></div>
                                                 <p class="small text-muted mt-2">Total hanya menjumlahkan data tercatat pada tahun yang tersedia untuk semua TPQ dalam filter server, bukan hanya hasil pencarian atau halaman tabel. — berarti belum tersedia. Geser tabel ke samping bila diperlukan. Cetak PDF memuat semua baris; PNG hanya menangkap tampilan dan halaman tabel saat ini.</p>
                                                 <div class="table-responsive" id="pendaftaranTableContainer">
                                                     <table id="tblPendaftaranAwal" class="table table-bordered table-striped table-sm" style="width:100%; min-width:850px;">
                                                         <thead class="thead-light"><tr><th>No</th><th>Nama TPQ</th><th>Desa/Kelurahan</th>
                                                             <?php foreach ($pendaftaranAwal['tahun'] ?? [] as $ta): ?>
                                                                 <th class="text-center"><?= esc($ta['label']) ?><?= $ta['berjalan'] ? ' (berjalan)' : '' ?></th>
-                                                            <?php endforeach; ?><th>Total tercatat 5 TA</th></tr></thead>
+                                                            <?php endforeach; ?><th>Total tercatat <?= count($pendaftaranAwal['tahun'] ?? []) ?> TA</th></tr></thead>
                                                         <tbody>
                                                             <?php foreach ($pendaftaranAwal['items'] ?? [] as $index => $tpq): ?>
                                                                 <tr><td><?= $index + 1 ?></td><td><?= esc($tpq['NamaTpq']) ?></td><td><?= esc($tpq['KelurahanDesa']) ?></td>
@@ -3839,18 +3860,34 @@
             $('#pendaftaranIsi').prop('hidden', false);
             $('#pendaftaranInfo').text(data.error ? 'Statistik pendaftaran gagal dimuat.' : !available ?
                 'Statistik belum tersedia karena tabel pencatatan tidak tersedia.' :
-                'Semua pendaftaran yang tercatat digabung. Data lama yang diimpor merupakan estimasi berdasarkan tanggal dibuat (created_at) dan TPQ saat impor, bukan kepastian TPQ awal. Cakupan data lama belum diketahui dan nol bukan bukti data lengkap. Pendaftaran baru tercatat langsung; angka tahun berjalan masih dapat bertambah. Filter status santri tidak berlaku.');
-            if (data.error) $('#pendaftaranInfo').text('Statistik pendaftaran gagal dimuat. Mulai pencatatan: —.');
+                'Pendaftaran santri baru per tahun ajaran.');
+            if (data.error) $('#pendaftaranInfo').text('Statistik pendaftaran gagal dimuat.');
             if (chartPendaftaran) { chartPendaftaran.destroy(); chartPendaftaran = null; }
             if (tablePendaftaran) { $('#tblPendaftaranAwal').off('.pendaftaran'); tablePendaftaran.destroy(); tablePendaftaran = null; }
 
             var years = data.tahun || [];
             var items = data.items || [];
+            var yearOptions = data.opsi_tahun || [];
+            var selectedStart = String(data.tahun_mulai || '');
+            var selectedEnd = String(data.tahun_akhir || '');
+            var selectedMode = data.mode_tahun || 'range';
+            var rebuildYearOptions = function($select, selected) {
+                var options = '';
+                yearOptions.forEach(function(year) {
+                    year = String(year);
+                    options += '<option value="' + escapeSantriText(year) + '"' + (year === selected ? ' selected' : '') + '>' + escapeSantriText(year + '/' + (Number(year) + 1)) + '</option>';
+                });
+                $select.html(options);
+            };
+            rebuildYearOptions($('#filterTahunPendaftaranMulai'), selectedStart);
+            rebuildYearOptions($('#filterTahunPendaftaranAkhir'), selectedEnd);
+            $('#filterModeTahunPendaftaran').val(selectedMode);
+            $('#pendaftaranRentangControls').prop('hidden', selectedMode === 'all');
             var displayJumlah = function(value) { return available && value != null ? String(Number(value)) : '—'; };
             var $table = $('#tblPendaftaranAwal');
             var header = '<tr><th>No</th><th>Nama TPQ</th><th>Desa/Kelurahan</th>';
             years.forEach(function(y) { header += '<th class="text-center">' + escapeSantriText(y.label) + (y.berjalan ? ' (berjalan)' : '') + '</th>'; });
-            $table.find('thead').html(header + '<th>Total tercatat 5 TA</th></tr>');
+            $table.find('thead').html(header + '<th>Total tercatat ' + years.length + ' TA</th></tr>');
             var rows = '';
             items.forEach(function(item, index) {
                 rows += '<tr><td>' + (index + 1) + '</td><td>' + escapeSantriText(item.NamaTpq) + '</td><td>' + escapeSantriText(item.KelurahanDesa) + '</td>';
@@ -3894,22 +3931,43 @@
             }
             $('#pendaftaranGrafikKosong').text('Tidak ada TPQ dalam cakupan filter.');
             var modern = typeof Chart.version !== 'undefined' && parseInt(Chart.version, 10) >= 3;
-            var tooltipText = function(label, value) { return label + ': ' + value + ' tercatat; bergantung pada operasional sistem'; };
+            var growthValues = chartValues.map(function(value, index) {
+                if (index === 0 || value === null || chartValues[index - 1] === null || chartValues[index - 1] === 0) return null;
+                return ((value - chartValues[index - 1]) / chartValues[index - 1]) * 100;
+            });
+            var labels = chronological.map(function(y) { return y.label + (y.berjalan ? ' (berjalan, belum selesai)' : ''); });
+            var tooltipValue = function(label, value) {
+                if (value === null || value === undefined || !Number.isFinite(Number(value))) return label + ': tidak dapat dihitung';
+                return label.indexOf('Perubahan') === 0
+                    ? label + ': ' + (Number(value) > 0 ? '+' : '') + Number(value).toFixed(1) + '%'
+                    : label + ': ' + Number(value).toLocaleString() + ' pendaftaran';
+            };
             var options = {
                 responsive: true, maintainAspectRatio: false, animation: false,
-                scales: modern ? { y: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 8 } } } : { yAxes: [{ ticks: { beginAtZero: true, precision: 0, maxTicksLimit: 8 } }] }
+                scales: modern ? {
+                    y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Jumlah pendaftaran' }, ticks: { precision: 0, maxTicksLimit: 8 } },
+                    y1: { beginAtZero: true, position: 'right', title: { display: true, text: 'Perubahan (%)' }, grid: { drawOnChartArea: false }, ticks: { callback: function(value) { return value + '%'; }, maxTicksLimit: 8 } }
+                } : {
+                    yAxes: [
+                        { id: 'y-axis-count', type: 'linear', position: 'left', scaleLabel: { display: true, labelString: 'Jumlah pendaftaran' }, ticks: { beginAtZero: true, precision: 0, maxTicksLimit: 8 } },
+                        { id: 'y-axis-growth', type: 'linear', position: 'right', scaleLabel: { display: true, labelString: 'Perubahan (%)' }, gridLines: { drawOnChartArea: false }, ticks: { beginAtZero: true, callback: function(value) { return value + '%'; }, maxTicksLimit: 8 } }
+                    ]
+                }
             };
             if (modern) {
-                options.plugins = { legend: { display: false }, tooltip: { callbacks: { label: function(ctx) { return tooltipText(ctx.label, ctx.parsed.y); } } } };
+                options.plugins = { legend: { display: true, position: 'bottom' }, tooltip: { callbacks: { label: function(ctx) { return tooltipValue(ctx.dataset.label, ctx.parsed.y); } } } };
             } else {
-                options.legend = { display: false };
-                options.tooltips = { callbacks: { label: function(item) { return tooltipText(item.xLabel, item.yLabel); } } };
+                options.legend = { display: true, position: 'bottom' };
+                options.tooltips = { callbacks: { label: function(item, chartData) { return tooltipValue(chartData.datasets[item.datasetIndex].label, item.yLabel); } } };
             }
             try {
                 chartPendaftaran = new Chart(document.getElementById('chartPendaftaran'), {
-                    type: 'line', data: {
-                        labels: chronological.map(function(y) { return y.label + (y.berjalan ? ' (berjalan, belum selesai)' : ''); }),
-                        datasets: [{ label: 'Pendaftaran gabungan tersimpan', data: chartValues, showLine: true, spanGaps: false, tension: 0, lineTension: 0, borderColor: '#0f766e', backgroundColor: '#0f766e', pointRadius: 5, pointHoverRadius: 7, fill: false }]
+                    type: 'bar', data: {
+                        labels: labels,
+                        datasets: [
+                            { type: 'bar', label: 'Jumlah pendaftaran', data: chartValues, yAxisID: modern ? 'y' : 'y-axis-count', backgroundColor: 'rgba(15, 118, 110, 0.68)', borderColor: '#0f766e', borderWidth: 1, order: 2 },
+                            { type: 'line', label: 'Perubahan dari tahun sebelumnya', data: growthValues, yAxisID: modern ? 'y1' : 'y-axis-growth', borderColor: '#f59e0b', backgroundColor: '#f59e0b', pointBackgroundColor: '#f59e0b', pointRadius: 5, pointHoverRadius: 7, tension: 0.25, lineTension: 0.25, fill: false, spanGaps: false, order: 1 }
+                        ]
                     }, options: options
                 });
             } catch (e) {
@@ -4098,7 +4156,10 @@
                 data: {
                     id_tpq: idTpq,
                     kelurahan: kelurahan,
-                    status: status
+                    status: status,
+                    mode_tahun_pendaftaran: $('#filterModeTahunPendaftaran').val() || 'range',
+                    tahun_mulai_pendaftaran: $('#filterTahunPendaftaranMulai').val() || '',
+                    tahun_akhir_pendaftaran: $('#filterTahunPendaftaranAkhir').val() || ''
                 },
                 dataType: 'json',
                 success: function(response) {
@@ -4129,6 +4190,14 @@
         });
 
         $('#selectFilterKelurahanSantri').on('change', function() {
+            fetchFilteredSantriStats();
+        });
+
+        $('#filterModeTahunPendaftaran').on('change', function() {
+            $('#pendaftaranRentangControls').prop('hidden', $(this).val() === 'all');
+            fetchFilteredSantriStats();
+        });
+        $('#filterTahunPendaftaranMulai, #filterTahunPendaftaranAkhir').on('change', function() {
             fetchFilteredSantriStats();
         });
 

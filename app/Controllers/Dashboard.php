@@ -3106,15 +3106,54 @@ class Dashboard extends BaseController
      * @param string|null $idTahunAjaran
      * @return array
      */
-    private function getStatistikPendaftaranAwal(array $targetTpqList): array
+    private function getStatistikPendaftaranAwal(array $targetTpqList, string $mode = 'range', ?string $start = null, ?string $end = null): array
     {
-        $tahunAwal = (int) substr($this->helpFunctionModel->getTahunAjaranSaatIni(), 0, 4);
+        $tahunSaatIni = (int) substr($this->helpFunctionModel->getTahunAjaranSaatIni(), 0, 4);
+        $tahunTersedia = [$tahunSaatIni => true];
+        try {
+            if ($this->db->tableExists('tbl_santri_pendaftaran_awal')) {
+                $tahunRows = $this->db->table('tbl_santri_pendaftaran_awal')
+                    ->distinct()->select('IdTahunAjaran')->get()->getResultArray();
+                foreach ($tahunRows as $row) {
+                    $id = (string) ($row['IdTahunAjaran'] ?? '');
+                    if (preg_match('/^(\d{4})(\d{4})$/D', $id, $match)
+                        && (int) $match[2] === (int) $match[1] + 1
+                        && (int) $match[1] >= 1900 && (int) $match[1] <= $tahunSaatIni) {
+                        $tahunTersedia[(int) $match[1]] = true;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Gagal membaca daftar tahun pendaftaran: {message}', ['message' => $e->getMessage()]);
+        }
+        $tahunTersedia = array_keys($tahunTersedia);
+        sort($tahunTersedia, SORT_NUMERIC);
+        $tahunTerlama = min(min($tahunTersedia), $tahunSaatIni - 2);
+        $tahunTersedia = range($tahunTerlama, $tahunSaatIni);
+        $mode = $mode === 'all' ? 'all' : 'range';
+        $startYear = ctype_digit((string) $start) ? (int) $start : max($tahunTerlama, $tahunSaatIni - 2);
+        $endYear = ctype_digit((string) $end) ? (int) $end : $tahunSaatIni;
+        $startYear = max($tahunTerlama, min($tahunSaatIni, $startYear));
+        $endYear = max($tahunTerlama, min($tahunSaatIni, $endYear));
+        if ($startYear > $endYear) {
+            [$startYear, $endYear] = [$endYear, $startYear];
+        }
+        if ($mode === 'all') {
+            $startYear = $tahunTerlama;
+            $endYear = $tahunSaatIni;
+        }
+
+        $tahunPilihan = [];
+        foreach ($tahunTersedia as $year) {
+            if ($year >= $startYear && $year <= $endYear) {
+                $tahunPilihan[] = $year;
+            }
+        }
         $tahun = [];
         $totals = [];
-        for ($i = 0; $i < 5; $i++) {
-            $awal = $tahunAwal - $i;
+        foreach (array_reverse($tahunPilihan) as $awal) {
             $id = (string) $awal . (string) ($awal + 1);
-            $tahun[] = ['id' => $id, 'label' => $awal . '/' . ($awal + 1), 'berjalan' => $i === 0];
+            $tahun[] = ['id' => $id, 'label' => $awal . '/' . ($awal + 1), 'berjalan' => $awal === $tahunSaatIni];
             $totals[$id] = null;
         }
 
@@ -3177,13 +3216,17 @@ class Dashboard extends BaseController
             'tersedia' => $tersedia,
             'error' => $error,
             'tahun' => $tahun,
+            'opsi_tahun' => array_reverse($tahunTersedia),
+            'mode_tahun' => $mode,
+            'tahun_mulai' => $startYear,
+            'tahun_akhir' => $endYear,
             'items' => array_values($items),
             'total_per_tahun' => $totals,
             'grand_total' => count(array_filter($totals, static function ($value) { return $value !== null; })) ? array_sum($totals) : null,
         ];
     }
 
-    public function getRingkasanStatistikSantri($idTpq = 0, $kelurahan = '', $status = '1', $idTahunAjaran = null)
+    public function getRingkasanStatistikSantri($idTpq = 0, $kelurahan = '', $status = '1', $idTahunAjaran = null, string $modeTahunPendaftaran = 'range', ?string $tahunMulaiPendaftaran = null, ?string $tahunAkhirPendaftaran = null)
     {
         if (empty($idTahunAjaran)) {
             $idTahunAjaran = session()->get('IdTahunAjaran') ?? $this->helpFunctionModel->getTahunAjaranSaatIni();
@@ -3581,7 +3624,7 @@ class Dashboard extends BaseController
                 'totalPerKelas' => $totalPerKelas,
                 'grandTotal' => $grandTotal,
             ],
-            'pendaftaran_awal' => $this->getStatistikPendaftaranAwal($targetTpqList),
+            'pendaftaran_awal' => $this->getStatistikPendaftaranAwal($targetTpqList, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran),
             'periode_text' => $periodeText,
         ];
     }
@@ -3601,8 +3644,11 @@ class Dashboard extends BaseController
         $idTpq = $this->request->getGet('id_tpq') ?? 0;
         $kelurahan = $this->request->getGet('kelurahan') ?? '';
         $status = $this->request->getGet('status') ?? '1';
+        $modeTahunPendaftaran = (string) ($this->request->getGet('mode_tahun_pendaftaran') ?? 'range');
+        $tahunMulaiPendaftaran = (string) ($this->request->getGet('tahun_mulai_pendaftaran') ?? '');
+        $tahunAkhirPendaftaran = (string) ($this->request->getGet('tahun_akhir_pendaftaran') ?? '');
 
-        $data = $this->getRingkasanStatistikSantri($idTpq, $kelurahan, $status);
+        $data = $this->getRingkasanStatistikSantri($idTpq, $kelurahan, $status, null, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran);
 
         return $this->response->setJSON([
             'status' => 'success',
