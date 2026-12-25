@@ -1372,6 +1372,13 @@
                                                 <?php endif; ?>
                                             </div>
                                             <div id="pendaftaranIsi">
+                                                <ul class="nav nav-tabs mb-3 no-print" role="tablist" aria-label="Tampilan statistik pendaftaran">
+                                                    <li class="nav-item"><a class="nav-link active" id="tabPendaftaranTren" data-toggle="tab" href="#panelPendaftaranTren" role="tab" aria-controls="panelPendaftaranTren" aria-selected="true">Tren per Tahun</a></li>
+                                                    <li class="nav-item"><a class="nav-link" id="tabPendaftaranPola" data-toggle="tab" href="#panelPendaftaranPola" role="tab" aria-controls="panelPendaftaranPola" aria-selected="false">Pola Pendaftaran</a></li>
+                                                </ul>
+                                                <p class="small text-muted no-print">Cetak PDF dan PNG menampilkan tab yang aktif; PDF memuat seluruh baris tabel tahunan.</p>
+                                                <div class="tab-content">
+                                                <div class="tab-pane fade show active" id="panelPendaftaranTren" role="tabpanel" aria-labelledby="tabPendaftaranTren">
                                                 <h4 class="h6 font-weight-bold">Pendaftaran gabungan tersimpan per tahun — <span id="pendaftaranCakupan"><?= esc($RingkasanStatistikSantri['nama_tpq'] ?? 'Semua TPQ') ?> • Semua wilayah</span></h4>
                                                 <p class="small text-muted">Batang menunjukkan jumlah pendaftaran; garis menunjukkan perubahan persentase dibanding tahun ajaran sebelumnya. Jika tahun sebelumnya nol atau tidak tersedia, persentase tidak ditampilkan. Tahun berjalan belum selesai.</p>
                                                 <div class="form-inline mb-3" style="gap: 8px;">
@@ -1415,6 +1422,32 @@
                                                             <?php foreach ($pendaftaranAwal['tahun'] ?? [] as $ta): ?><th class="text-center"><?= isset($pendaftaranAwal['total_per_tahun'][$ta['id']]) ? (int) $pendaftaranAwal['total_per_tahun'][$ta['id']] : '—' ?></th><?php endforeach; ?>
                                                             <th class="text-center"><?= isset($pendaftaranAwal['grand_total']) ? (int) $pendaftaranAwal['grand_total'] : '—' ?></th></tr></tfoot>
                                                     </table>
+                                                </div>
+                                                </div>
+                                                <div class="tab-pane fade" id="panelPendaftaranPola" role="tabpanel" aria-labelledby="tabPendaftaranPola">
+                                                    <h4 class="h6 font-weight-bold">Pola pendaftaran gabungan — <span id="polaCakupan"></span></h4>
+                                                    <p class="small text-muted">Data historis dapat memakai estimasi tanggal <code>created_at</code> dan TPQ saat impor, bukan kepastian pendaftaran awal. Waktu mengikuti zona waktu aplikasi (<?= esc(config('App')->appTimezone) ?>). — berarti belum berlangsung atau data belum tersedia.</p>
+                                                    <div class="form-inline mb-3 no-print" style="gap: 8px;">
+                                                        <label for="filterPolaLevel" class="mb-0">Tingkat:</label>
+                                                        <select id="filterPolaLevel" class="custom-select custom-select-sm"><option value="0">Tahun ajaran</option><option value="1">Bulan / minggu</option><option value="2">Minggu / hari</option><option value="3">Hari / jam</option></select>
+                                                        <label for="filterPolaTahun" class="mb-0">Tahun ajaran:</label>
+                                                        <select id="filterPolaTahun" class="custom-select custom-select-sm"></select>
+                                                        <span id="kontrolPolaBulan" class="form-inline" style="gap: 6px;"><label for="filterPolaBulan" class="mb-0">Bulan:</label><select id="filterPolaBulan" class="custom-select custom-select-sm"></select></span>
+                                                        <span id="kontrolPolaMinggu" class="form-inline" style="gap: 6px;"><label for="filterPolaMinggu" class="mb-0">Minggu:</label><select id="filterPolaMinggu" class="custom-select custom-select-sm"></select></span>
+                                                        <span id="kontrolPolaTanggal" class="form-inline" style="gap: 6px;"><label for="filterPolaTanggal" class="mb-0">Tanggal:</label><select id="filterPolaTanggal" class="custom-select custom-select-sm"></select></span>
+                                                        <button type="button" id="kembaliPola" class="btn btn-sm btn-outline-secondary">Kembali</button>
+                                                    </div>
+                                                    <p id="polaPeriode" class="small font-weight-bold"></p>
+                                                    <div id="polaInfo" class="alert alert-info py-2" role="status"></div>
+                                                    <p id="polaJalur" class="font-weight-bold" aria-live="polite"></p>
+                                                    <p id="polaRingkasan" aria-live="polite"></p>
+                                                    <p class="small text-muted no-print">Klik batang atau tombol pada tabel untuk melihat rincian; pilihan tingkat dan filter juga dapat digunakan dengan keyboard.</p>
+                                                    <div id="polaDetail">
+                                                        <h5 class="h6 font-weight-bold" id="judulPola"></h5>
+                                                        <div class="table-responsive"><div id="wrapperPola" style="position:relative; height:280px; min-width:600px" hidden><canvas id="chartPola" role="img" aria-label="Grafik pola pendaftaran; angka dan rincian tersedia pada tabel berikut"></canvas></div></div>
+                                                        <div class="table-responsive"><table class="table table-sm table-bordered table-striped"><caption id="captionPola"></caption><thead><tr><th scope="col">Periode</th><th scope="col">Jumlah</th><th scope="col" class="no-print">Rincian</th></tr></thead><tbody id="tbodyPola"></tbody></table></div>
+                                                    </div>
+                                                </div>
                                                 </div>
                                             </div>
 
@@ -3839,6 +3872,8 @@
                 if (chartSantriPerKelasInstance) chartSantriPerKelasInstance.resize();
                 if (chartSantriPerTpqInstance) chartSantriPerTpqInstance.resize();
                 if (chartRasioGuruSantriInstance) chartRasioGuruSantriInstance.resize();
+                if (chartPendaftaran && $('#panelPendaftaranTren').hasClass('active')) chartPendaftaran.resize();
+                if ($('#panelPendaftaranPola').hasClass('active')) renderPolaCharts();
                 syncRasioChartHeight();
             }, 200);
         });
@@ -3853,10 +3888,196 @@
         var escapeSantriText = function(value) {
             return $('<div>').text(value == null ? '' : String(value)).html();
         };
+        var polaTahun = '';
+        var polaBulan = '';
+        var polaTanggal = '';
+        var polaData = {};
+        var polaState = { level: 0, minggu: '' };
+        var polaCommitted = { level: 0, minggu: '' };
+        var polaChart = null;
+        var polaRows = [];
+        var polaLoading = false;
+
+        function destroyPolaCharts() {
+            if (polaChart) polaChart.destroy();
+            polaChart = null;
+            $('#wrapperPola').prop('hidden', true);
+        }
+
+        function polaNumber(value) {
+            return value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+        }
+
+        function polaJumlah(value) {
+            var number = polaNumber(value);
+            return number === null ? '—' : number.toLocaleString('id-ID');
+        }
+
+        // Group only the server's days within the selected month; a Monday starts a new group.
+        function polaMinggu() {
+            var weeks = [];
+            (polaData.harian || []).forEach(function(day) {
+                if (!weeks.length || Number(day.nomor_hari) === 1) weeks.push({ days: [] });
+                weeks[weeks.length - 1].days.push(day);
+            });
+            return weeks.map(function(week, index) {
+                week.key = week.days[0].tanggal;
+                week.end = week.days[week.days.length - 1].tanggal;
+                week.label = 'Minggu ' + (index + 1) + ' (' + week.key + ' – ' + week.end + ')';
+                var numbers = week.days.map(function(day) { return polaNumber(day.jumlah); }).filter(function(value) { return value !== null; });
+                week.jumlah = numbers.length ? numbers.reduce(function(a, b) { return a + b; }, 0) : null;
+                return week;
+            });
+        }
+
+        function simpanPola() {
+            polaCommitted = { level: polaState.level, minggu: polaState.minggu };
+        }
+
+        function renderPolaCharts() {
+            destroyPolaCharts();
+            if (polaLoading || !$('#panelPendaftaranPola').hasClass('active') || !polaData.tersedia || polaData.error || !polaRows.some(function(row) { return polaNumber(row.jumlah) !== null; })) return;
+            if (typeof Chart === 'undefined') {
+                $('#polaInfo').text('Grafik tidak tersedia; angka dan rincian tetap tersedia pada tabel.');
+                return;
+            }
+            var modern = parseInt(Chart.version, 10) >= 3;
+            var options = {
+                responsive: true, maintainAspectRatio: false, animation: false,
+                scales: modern ? { y: { beginAtZero: true, ticks: { precision: 0 } } } : { yAxes: [{ ticks: { beginAtZero: true, precision: 0 } }] },
+                onClick: function(event, elements) {
+                    if (!elements || !elements.length) return;
+                    var index = elements[0].index != null ? elements[0].index : elements[0]._index;
+                    bukaPola(index);
+                }
+            };
+            if (modern) options.plugins = { legend: { display: false } };
+            else options.legend = { display: false };
+            try {
+                $('#wrapperPola').prop('hidden', false);
+                polaChart = new Chart(document.getElementById('chartPola'), {
+                    type: 'bar', data: { labels: polaRows.map(function(row) { return row.label; }), datasets: [{ label: 'Pendaftaran', data: polaRows.map(function(row) { return polaNumber(row.jumlah); }), backgroundColor: 'rgba(15, 118, 110, 0.68)', borderColor: '#0f766e', borderWidth: 1 }] }, options: options
+                });
+            } catch (e) {
+                destroyPolaCharts();
+                $('#polaInfo').text('Grafik tidak tersedia; angka dan rincian tetap tersedia pada tabel.');
+                console.error('Grafik pola pendaftaran tidak tersedia:', e);
+            }
+        }
+
+        function tampilPola() {
+            var weeks = polaMinggu();
+            var week = weeks.filter(function(item) { return item.key === polaState.minggu; })[0];
+            if (!week) {
+                week = weeks.filter(function(item) { return polaTanggal >= item.key && polaTanggal <= item.end; })[0] || weeks[0];
+                polaState.minggu = week ? week.key : '';
+            }
+            var month = (polaData.bulanan || []).filter(function(item) { return item.bulan === polaBulan; })[0];
+            var days = week ? week.days : [];
+            var level = polaState.level;
+            $('#filterPolaLevel').val(String(level)).prop('disabled', polaLoading || !polaData.tersedia);
+            $('#filterPolaTahun').val(polaTahun).prop('disabled', polaLoading || !$('#filterPolaTahun option').length);
+            var $month = $('#filterPolaBulan').empty();
+            (polaData.bulanan || []).forEach(function(item) { $('<option>').val(item.bulan).text(item.label).prop('disabled', polaNumber(item.jumlah) === null).appendTo($month); });
+            $month.val(polaBulan).prop('disabled', polaLoading || !$month.children().length);
+            var $week = $('#filterPolaMinggu').empty();
+            weeks.forEach(function(item) { $('<option>').val(item.key).text(item.label).prop('disabled', item.jumlah === null).appendTo($week); });
+            $week.val(polaState.minggu).prop('disabled', polaLoading || !weeks.length);
+            var $date = $('#filterPolaTanggal').empty();
+            days.forEach(function(day) { $('<option>').val(day.tanggal).text(day.hari + ', ' + day.tanggal).prop('disabled', polaNumber(day.jumlah) === null).appendTo($date); });
+            $date.val(polaTanggal).prop('disabled', polaLoading || !days.length);
+            $('#kontrolPolaBulan').prop('hidden', level < 1);
+            $('#kontrolPolaMinggu').prop('hidden', level < 2);
+            $('#kontrolPolaTanggal').prop('hidden', level < 3);
+            $('#kembaliPola').prop('disabled', polaLoading || level === 0);
+
+            var path = ['TA ' + (polaData.tahun_ajaran || '—')];
+            if (level >= 1) path.push(month ? month.label : 'Bulan belum tersedia');
+            if (level >= 2) path.push(week ? week.label : 'Minggu belum tersedia');
+            if (level >= 3) path.push(polaTanggal || 'Tanggal belum tersedia');
+            $('#polaJalur').text(path.join(' › '));
+            var titles = ['Pendaftaran per bulan (Juli–Juni)', 'Pendaftaran per minggu kalender (Senin–Minggu, dipotong batas bulan)', 'Pendaftaran per hari', 'Pendaftaran per jam (00–23)'];
+            $('#judulPola, #captionPola').text(titles[level]);
+            if (level === 0) polaRows = (polaData.bulanan || []).map(function(row) { return { key: row.bulan, label: row.label, jumlah: row.jumlah }; });
+            else if (level === 1) polaRows = weeks;
+            else if (level === 2) polaRows = days.map(function(row) { return { key: row.tanggal, label: row.hari + ', ' + row.tanggal, jumlah: row.jumlah }; });
+            else polaRows = (polaData.per_jam || []).map(function(row) { return { key: row.jam, label: row.label, jumlah: row.jumlah }; });
+            var known = polaRows.map(function(row) { return polaNumber(row.jumlah); }).filter(function(value) { return value !== null; });
+            var total = known.length ? known.reduce(function(a, b) { return a + b; }, 0) : null;
+            var today = polaData.per_tanggal || '';
+            var running = today && ((level === 0 && today >= polaData.tanggal_mulai && today <= polaData.tanggal_akhir) || (level === 1 && today.slice(0, 7) === polaBulan) || (level === 2 && week && today >= week.key && today <= week.end) || (level === 3 && today === polaTanggal));
+            if (level === 3 && running) $('#judulPola, #captionPola').text(titles[level] + ' — jam berjalan belum selesai');
+            $('#polaRingkasan').text('Total periode (jumlah data tersedia): ' + polaJumlah(total) + (running ? '. Periode berjalan belum selesai' + (level === 3 ? '; jam saat ini belum selesai' : '') + '.' : '.') + (known.length && known.length < polaRows.length ? ' Sebagian periode belum tersedia.' : ''));
+            $('#polaInfo').removeClass('alert-danger alert-warning').addClass('alert-info').text(polaData.error ? 'Pola pendaftaran gagal dimuat.' : !polaData.tersedia ? 'Data pola pendaftaran belum tersedia.' : 'Data pendaftaran gabungan, termasuk estimasi historis.');
+            var $body = $('#tbodyPola').empty();
+            if (!polaRows.length) $('<tr>').append($('<td colspan="3">').text('Data belum tersedia.')).appendTo($body);
+            polaRows.forEach(function(row, index) {
+                var $tr = $('<tr>');
+                $('<th scope="row">').text(row.label).appendTo($tr);
+                $('<td>').text(polaJumlah(row.jumlah)).appendTo($tr);
+                var $action = $('<td class="no-print">').appendTo($tr);
+                if (level < 3) $('<button type="button" class="btn btn-sm btn-outline-primary">').text('Lihat rincian').attr('aria-label', 'Lihat rincian ' + row.label).prop('disabled', polaLoading || polaNumber(row.jumlah) === null).on('click', function() { bukaPola(index); }).appendTo($action);
+                else $action.text('—');
+                $body.append($tr);
+            });
+            renderPolaCharts();
+        }
+
+        function renderPola(data, yearOptions, namaTpq, wilayah) {
+            polaData = data || {};
+            polaTahun = polaData.tahun == null ? '' : String(polaData.tahun);
+            polaBulan = polaData.bulan_dipilih || '';
+            polaTanggal = polaData.tanggal_dipilih || '';
+            var $year = $('#filterPolaTahun').empty();
+            (yearOptions || []).forEach(function(year) {
+                $('<option>').val(String(year)).text(year + '/' + (Number(year) + 1)).appendTo($year);
+            });
+            if (polaTahun && !$year.find('option').filter(function() { return this.value === polaTahun; }).length) $('<option>').val(polaTahun).text(polaData.tahun_ajaran || polaTahun).appendTo($year);
+            $('#polaCakupan').text((namaTpq && namaTpq !== 'SEMUA TPQ' ? namaTpq : 'Semua TPQ') + (wilayah ? ' • Wilayah ' + wilayah : ' • Semua wilayah'));
+            var months = (polaData.bulanan || []).map(function(row) { return polaNumber(row.jumlah); }).filter(function(value) { return value !== null; });
+            var totalTahun = months.length ? months.reduce(function(a, b) { return a + b; }, 0) : null;
+            $('#polaPeriode').text('TA ' + (polaData.tahun_ajaran || '—') + ' • ' + (polaData.range_text || 'Periode belum tersedia') + ' • Total tahun: ' + polaJumlah(totalTahun));
+            tampilPola();
+            simpanPola();
+        }
+
+        function bukaPola(index) {
+            var row = polaRows[index];
+            if (polaLoading || !row || polaNumber(row.jumlah) === null || polaState.level >= 3) return;
+            if (polaState.level === 0) {
+                if (row.key !== polaBulan) {
+                    polaBulan = row.key; polaTanggal = ''; polaState.minggu = ''; polaState.level = 1;
+                    fetchFilteredSantriStats();
+                } else { polaState.level = 1; tampilPola(); simpanPola(); }
+            } else if (polaState.level === 1) {
+                polaState.minggu = row.key; polaState.level = 2; tampilPola(); simpanPola();
+            } else {
+                pilihTanggalPola(row.key);
+            }
+        }
+
+        function pilihTanggalPola(date) {
+            polaState.level = 3;
+            if (date !== polaTanggal || !Array.isArray(polaData.per_jam)) {
+                polaTanggal = date;
+                fetchFilteredSantriStats();
+            } else { tampilPola(); simpanPola(); }
+        }
+
+        $('a[data-toggle="tab"][href="#panelPendaftaranPola"]').on('shown.bs.tab', function() {
+            renderPolaCharts();
+        }).on('hidden.bs.tab', function() {
+            destroyPolaCharts();
+        });
+        $('a[data-toggle="tab"][href="#panelPendaftaranTren"]').on('shown.bs.tab', function() {
+            if (chartPendaftaran) chartPendaftaran.resize();
+            if (tablePendaftaran) tablePendaftaran.columns.adjust();
+        });
 
         function renderPendaftaran(data, namaTpq, wilayah) {
             data = data || {};
             var available = data.tersedia === true;
+            renderPola(data.pola_pendaftaran, data.opsi_tahun, namaTpq, wilayah);
             $('#pendaftaranIsi').prop('hidden', false);
             $('#pendaftaranInfo').text(data.error ? 'Statistik pendaftaran gagal dimuat.' : !available ?
                 'Statistik belum tersedia karena tabel pencatatan tidak tersedia.' :
@@ -4139,6 +4360,40 @@
         var santriRequest = null;
         var santriRequestSequence = 0;
         var lastSantriTotal = $('#txtTotalValidSantri').text().trim();
+        function snapshotSantriFilters() {
+            return {
+                tpq: $('#selectFilterTpqSantri').val(), wilayah: $('#selectFilterKelurahanSantri').val(), status: currentSantriFilterStatus,
+                mode: $('#filterModeTahunPendaftaran').val(), mulai: $('#filterTahunPendaftaranMulai').val(), akhir: $('#filterTahunPendaftaranAkhir').val()
+            };
+        }
+        var committedSantriFilters = snapshotSantriFilters();
+        function setSantriStatusButtons(status) {
+            $('.btn-toggle-santri-status').removeClass('active btn-info btn-warning btn-secondary').addClass('btn-outline-info');
+            $('.btn-toggle-santri-status[data-status="0"]').removeClass('btn-outline-info').addClass('btn-outline-warning');
+            $('.btn-toggle-santri-status[data-status="2"]').removeClass('btn-outline-info').addClass('btn-outline-secondary');
+            var $selected = $('.btn-toggle-santri-status').filter(function() { return String($(this).data('status')) === String(status); });
+            if (String(status) === '0') $selected.removeClass('btn-outline-warning').addClass('btn-warning active');
+            else if (String(status) === '2') $selected.removeClass('btn-outline-secondary').addClass('btn-secondary active');
+            else $selected.removeClass('btn-outline-info').addClass('btn-info active');
+        }
+        function rollbackSantriFilters() {
+            var saved = committedSantriFilters;
+            $('#selectFilterTpqSantri').val(saved.tpq);
+            $('#selectFilterKelurahanSantri').val(saved.wilayah);
+            currentSantriFilterStatus = saved.status;
+            setSantriStatusButtons(saved.status);
+            $('#filterModeTahunPendaftaran').val(saved.mode);
+            $('#filterTahunPendaftaranMulai').val(saved.mulai);
+            $('#filterTahunPendaftaranAkhir').val(saved.akhir);
+            $('#pendaftaranRentangControls').prop('hidden', saved.mode === 'all');
+            polaTahun = polaData.tahun == null ? '' : String(polaData.tahun);
+            polaBulan = polaData.bulan_dipilih || '';
+            polaTanggal = polaData.tanggal_dipilih || '';
+            polaState = { level: polaCommitted.level, minggu: polaCommitted.minggu };
+            polaLoading = false;
+            tampilPola();
+            $('#polaInfo').removeClass('alert-info').addClass('alert-danger').text('Gagal memuat pilihan; tampilan dan filter sebelumnya dipulihkan.');
+        }
         function fetchFilteredSantriStats() {
             var idTpq = $('#selectFilterTpqSantri').val() || 0;
             var kelurahan = $('#selectFilterKelurahanSantri').val() || '';
@@ -4147,8 +4402,13 @@
             if (santriRequest) santriRequest.abort();
 
             $('#txtTotalValidSantri').html('<i class="fas fa-spinner fa-spin"></i>');
-            $('#pendaftaranIsi').prop('hidden', true);
-            $('#pendaftaranInfo').text('Memuat statistik pendaftaran untuk filter yang dipilih...');
+            $('#pendaftaranIsi').attr('aria-busy', 'true');
+            $('#pendaftaranInfo').text('Memuat statistik untuk filter yang dipilih; angka sebelumnya masih ditampilkan.');
+            polaLoading = true;
+            $('#panelPendaftaranPola select, #kembaliPola, #tbodyPola button').prop('disabled', true);
+            destroyPolaCharts();
+            $('#polaDetail, #polaJalur, #polaRingkasan, #polaPeriode').prop('hidden', true);
+            $('#polaInfo').removeClass('alert-danger').addClass('alert-info').text('Memuat pola pendaftaran…');
 
             santriRequest = $.ajax({
                 url: '<?= base_url('backend/dashboard/getStatistikSantriAjax') ?>',
@@ -4159,23 +4419,36 @@
                     status: status,
                     mode_tahun_pendaftaran: $('#filterModeTahunPendaftaran').val() || 'range',
                     tahun_mulai_pendaftaran: $('#filterTahunPendaftaranMulai').val() || '',
-                    tahun_akhir_pendaftaran: $('#filterTahunPendaftaranAkhir').val() || ''
+                    tahun_akhir_pendaftaran: $('#filterTahunPendaftaranAkhir').val() || '',
+                    pola_tahun: polaTahun,
+                    pola_bulan: polaBulan,
+                    pola_tanggal: polaTanggal
                 },
                 dataType: 'json',
                 success: function(response) {
                     if (sequence !== santriRequestSequence) return;
-                    if (response.status === 'success' && response.data) {
+                    $('#pendaftaranIsi').attr('aria-busy', 'false');
+                    var polaResponse = response && response.data && response.data.pendaftaran_awal && response.data.pendaftaran_awal.pola_pendaftaran;
+                    if (response && response.status === 'success' && response.data && polaResponse && !polaResponse.error) {
+                        polaLoading = false;
+                        $('#polaDetail, #polaJalur, #polaRingkasan, #polaPeriode').prop('hidden', false);
                         updateSantriInfografisDOM(response.data);
                         lastSantriTotal = $('#txtTotalValidSantri').text().trim();
+                        committedSantriFilters = snapshotSantriFilters();
                     } else {
+                        $('#polaDetail, #polaJalur, #polaRingkasan, #polaPeriode').prop('hidden', false);
+                        rollbackSantriFilters();
                         $('#txtTotalValidSantri').text(lastSantriTotal);
-                        $('#pendaftaranInfo').text('Gagal memuat statistik untuk filter yang dipilih; coba lagi.');
+                        $('#pendaftaranInfo').text('Gagal memuat filter; angka sebelumnya masih ditampilkan. Ubah filter untuk mencoba lagi.');
                     }
                 },
                 error: function(xhr) {
                     if (sequence !== santriRequestSequence) return;
+                    $('#polaDetail, #polaJalur, #polaRingkasan, #polaPeriode').prop('hidden', false);
+                    rollbackSantriFilters();
+                    $('#pendaftaranIsi').attr('aria-busy', 'false');
                     $('#txtTotalValidSantri').text(lastSantriTotal);
-                    $('#pendaftaranInfo').text('Gagal memuat statistik untuk filter yang dipilih; coba lagi.');
+                    $('#pendaftaranInfo').text('Gagal memuat filter; angka sebelumnya masih ditampilkan. Ubah filter untuk mencoba lagi.');
                     console.error('Gagal mengambil statistik santri:', xhr);
                     if (typeof toastr !== 'undefined') {
                         toastr.error('Gagal memuat filter statistik santri');
@@ -4200,24 +4473,57 @@
         $('#filterTahunPendaftaranMulai, #filterTahunPendaftaranAkhir').on('change', function() {
             fetchFilteredSantriStats();
         });
+        $('#filterPolaTahun').on('change', function() {
+            polaTahun = $(this).val() || '';
+            polaBulan = '';
+            polaTanggal = '';
+            polaState = { level: 0, minggu: '' };
+            fetchFilteredSantriStats();
+        });
+        $('#filterPolaBulan').on('change', function() {
+            polaBulan = $(this).val() || '';
+            polaTanggal = '';
+            polaState.minggu = '';
+            polaState.level = 1;
+            fetchFilteredSantriStats();
+        });
+        $('#filterPolaMinggu').on('change', function() {
+            polaState.minggu = $(this).val() || '';
+            polaState.level = 2;
+            tampilPola(); simpanPola();
+        });
+        $('#filterPolaTanggal').on('change', function() {
+            if ($(this).val()) pilihTanggalPola($(this).val());
+        });
+        $('#filterPolaLevel').on('change', function() {
+            var target = Number($(this).val());
+            var weeks = polaMinggu();
+            var month = (polaData.bulanan || []).filter(function(row) { return row.bulan === polaBulan; })[0];
+            var week = weeks.filter(function(row) { return row.key === polaState.minggu; })[0];
+            if (target > 0 && (!month || polaNumber(month.jumlah) === null)) {
+                tampilPola(); $('#polaInfo').text('Bulan pilihan belum tersedia; pilih bulan yang tersedia melalui tabel.'); return;
+            }
+            if (target >= 2 && (!week || week.jumlah === null)) {
+                week = weeks.filter(function(row) { return row.jumlah !== null; })[0];
+                if (!week) { tampilPola(); $('#polaInfo').text('Minggu belum tersedia.'); return; }
+                polaState.minggu = week.key;
+            }
+            if (target === 3) {
+                var day = week.days.filter(function(row) { return row.tanggal === polaTanggal && polaNumber(row.jumlah) !== null; })[0] || week.days.filter(function(row) { return polaNumber(row.jumlah) !== null; })[0];
+                if (!day) { tampilPola(); $('#polaInfo').text('Tanggal belum tersedia.'); return; }
+                pilihTanggalPola(day.tanggal);
+            } else { polaState.level = target; tampilPola(); simpanPola(); }
+        });
+        $('#kembaliPola').on('click', function() {
+            if (!polaLoading && polaState.level > 0) { polaState.level--; tampilPola(); simpanPola(); }
+        });
 
         $('.btn-toggle-santri-status').on('click', function(e) {
             e.preventDefault();
             var selectedStatus = $(this).data('status');
             currentSantriFilterStatus = String(selectedStatus);
 
-            $('.btn-toggle-santri-status').removeClass('active btn-info btn-warning btn-secondary')
-                .addClass('btn-outline-info');
-            $('.btn-toggle-santri-status[data-status="0"]').removeClass('btn-outline-info').addClass('btn-outline-warning');
-            $('.btn-toggle-santri-status[data-status="2"]').removeClass('btn-outline-info').addClass('btn-outline-secondary');
-
-            if (selectedStatus === 'all' || selectedStatus === '1' || selectedStatus === 1) {
-                $(this).removeClass('btn-outline-info').addClass('btn-info active');
-            } else if (selectedStatus === '0' || selectedStatus === 0) {
-                $(this).removeClass('btn-outline-warning').addClass('btn-warning active');
-            } else if (selectedStatus === '2' || selectedStatus === 2) {
-                $(this).removeClass('btn-outline-secondary').addClass('btn-secondary active');
-            }
+            setSantriStatusButtons(selectedStatus);
 
             fetchFilteredSantriStats();
         });
@@ -4503,6 +4809,15 @@
     // ==================== CETAK & EXPORT INFOGRAFIS SANTRI ====================
     function printSantriInfographic() {
         var $printContent = $('#infografis-santri-card-print').clone();
+        // Cetak hanya tab yang sedang dilihat, tanpa mengubah tab pada halaman.
+        var polaAktif = $('#panelPendaftaranPola').hasClass('active');
+        $printContent.find(polaAktif ? '#panelPendaftaranTren' : '#panelPendaftaranPola').remove();
+        $printContent.find('.nav-tabs').remove();
+        ['filterModeTahunPendaftaran', 'filterTahunPendaftaranMulai', 'filterTahunPendaftaranAkhir', 'filterPolaTahun', 'filterPolaBulan'].forEach(function(id) {
+            var $original = $('#' + id);
+            var label = $original.find('option:selected').text() || '—';
+            $printContent.find('#' + id).replaceWith($('<span class="font-weight-bold mr-2">').text(label));
+        });
 
         // Cetak seluruh cakupan server, bukan hanya halaman atau pencarian DataTables.
         if ($.fn.DataTable && $.fn.DataTable.isDataTable('#tblPendaftaranAwal')) {
@@ -4525,6 +4840,21 @@
                 $printContent.find('#chartPendaftaran').replaceWith(imgPendaftaran);
             } catch (e) {
                 console.error('Error converting pendaftaran canvas:', e);
+            }
+        }
+        if (polaAktif) {
+            var canvas = document.getElementById('chartPola');
+            if (canvas && !$('#wrapperPola').prop('hidden')) {
+                try {
+                    var img = document.createElement('img');
+                    img.src = canvas.toDataURL('image/png');
+                    img.alt = canvas.getAttribute('aria-label') || '';
+                    img.style.cssText = 'width:100%;height:auto;max-height:280px;object-fit:contain;display:block';
+                    $printContent.find('#chartPola').replaceWith(img);
+                } catch (e) {
+                    $printContent.find('#wrapperPola').remove();
+                    console.error('Error converting pola canvas:', e);
+                }
             }
         }
 
@@ -4601,7 +4931,7 @@
             '@page { size: A4 portrait; margin: 8mm 10mm; }' +
             '* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }' +
             'body { background: #ffffff !important; margin: 0; padding: 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }' +
-            '#pendaftaranTableContainer { overflow: visible !important; } #tblPendaftaranAwal { min-width: 0 !important; width: 100% !important; font-size: 8px; table-layout: fixed; } #tblPendaftaranAwal th, #tblPendaftaranAwal td { overflow-wrap: anywhere; padding: 2px; } #pendaftaranTableContainer tr { break-inside: avoid; } [hidden] { display: none !important; }' +
+            '#pendaftaranTableContainer, #panelPendaftaranPola .table-responsive { overflow: visible !important; } #panelPendaftaranPola [id^="wrapperPola"] { min-width: 0 !important; } #panelPendaftaranPola tr { break-inside: avoid; } #tblPendaftaranAwal { min-width: 0 !important; width: 100% !important; font-size: 8px; table-layout: fixed; } #tblPendaftaranAwal th, #tblPendaftaranAwal td { overflow-wrap: anywhere; padding: 2px; } #pendaftaranTableContainer tr { break-inside: avoid; } [hidden] { display: none !important; }' +
             stylesCss +
             '</style>' +
             '</head>' +

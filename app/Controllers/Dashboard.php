@@ -3106,9 +3106,10 @@ class Dashboard extends BaseController
      * @param string|null $idTahunAjaran
      * @return array
      */
-    private function getStatistikPendaftaranAwal(array $targetTpqList, string $mode = 'range', ?string $start = null, ?string $end = null): array
+    private function getStatistikPendaftaranAwal(array $targetTpqList, string $mode = 'range', ?string $start = null, ?string $end = null, ?string $polaTahun = null, ?string $polaBulan = null, ?string $polaTanggal = null): array
     {
-        $tahunSaatIni = (int) substr($this->helpFunctionModel->getTahunAjaranSaatIni(), 0, 4);
+        $now = new \DateTimeImmutable('now', new \DateTimeZone(config('App')->appTimezone));
+        $tahunSaatIni = (int) $now->format('Y') - ((int) $now->format('n') < 7 ? 1 : 0);
         $tahunTersedia = [$tahunSaatIni => true];
         try {
             if ($this->db->tableExists('tbl_santri_pendaftaran_awal')) {
@@ -3223,10 +3224,160 @@ class Dashboard extends BaseController
             'items' => array_values($items),
             'total_per_tahun' => $totals,
             'grand_total' => count(array_filter($totals, static function ($value) { return $value !== null; })) ? array_sum($totals) : null,
+            'pola_pendaftaran' => $this->getPolaPendaftaran($targetTpqList, $tahunTersedia, $polaTahun, $polaBulan, $now, $polaTanggal),
         ];
     }
 
-    public function getRingkasanStatistikSantri($idTpq = 0, $kelurahan = '', $status = '1', $idTahunAjaran = null, string $modeTahunPendaftaran = 'range', ?string $tahunMulaiPendaftaran = null, ?string $tahunAkhirPendaftaran = null)
+    /** Pola dihitung dari tanggal yang valid dalam TA, termasuk sumber estimasi. */
+    private function getPolaPendaftaran(array $targetTpqList, array $opsiTahun, ?string $polaTahun, ?string $polaBulan, \DateTimeImmutable $now, ?string $polaTanggal = null): array
+    {
+        $tahunSaatIni = (int) $now->format('Y') - ((int) $now->format('n') < 7 ? 1 : 0);
+        $tahun = $polaTahun !== null && preg_match('/^[0-9]{4}$/D', $polaTahun)
+            && in_array((int) $polaTahun, $opsiTahun, true) ? (int) $polaTahun : $tahunSaatIni;
+        $awal = $now->setDate($tahun, 7, 1)->setTime(0, 0);
+        $akhirEksklusif = $awal->modify('+1 year');
+        $hariIni = $now->setTime(0, 0);
+        $bulanDefault = $tahun === $tahunSaatIni ? $now->format('Y-m') : $awal->format('Y-m');
+        $bulan = $bulanDefault;
+        if ($polaBulan !== null && preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D', $polaBulan)) {
+            $calon = \DateTimeImmutable::createFromFormat('!Y-m', $polaBulan, $now->getTimezone());
+            if ($calon !== false && $calon >= $awal && $calon < $akhirEksklusif) {
+                $bulan = $polaBulan;
+            }
+        }
+        $tanggalDipilih = $bulan === $now->format('Y-m') ? $now->format('Y-m-d') : $bulan . '-01';
+        if ($polaTanggal !== null
+            && preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $polaTanggal, $tanggalParts)
+            && checkdate((int) $tanggalParts[2], (int) $tanggalParts[3], (int) $tanggalParts[1])
+            && substr($polaTanggal, 0, 7) === $bulan) {
+            $tanggalDipilih = $polaTanggal;
+        }
+
+        $namaBulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $namaHari = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        $idTahun = sprintf('%04d%04d', $tahun, $tahun + 1);
+        $tersedia = false;
+        $error = false;
+        $perTanggal = [];
+        $jumlahPerJam = [];
+        try {
+            if ($this->db->tableExists('tbl_santri_pendaftaran_awal')) {
+                $tersedia = true;
+                if ($targetTpqList) {
+                    // Batasi hari ini sampai saat ini, bukan sampai awal besok.
+                    $builder = $this->db->table('tbl_santri_pendaftaran_awal')
+                        ->select('DATE(WaktuDaftar) AS tanggal, COUNT(DISTINCT IdSantri) AS jumlah', false)
+                        ->whereIn('IdTpq', array_column($targetTpqList, 'IdTpq'))
+                        ->where('IdTahunAjaran', $idTahun)
+                        ->where('WaktuDaftar >=', $awal->format('Y-m-d H:i:s'))
+                        ->where('WaktuDaftar <', $akhirEksklusif->format('Y-m-d H:i:s'))
+                        ->where('WaktuDaftar <=', $now->format('Y-m-d H:i:s'));
+                    $query = $builder->groupBy('DATE(WaktuDaftar)', false)->get();
+                    if ($query === false) {
+                        throw new \RuntimeException('Query pola pendaftaran gagal.');
+                    }
+                    foreach ($query->getResultArray() as $row) {
+                        $perTanggal[$row['tanggal']] = (int) $row['jumlah'];
+                    }
+                    if ($tanggalDipilih <= $hariIni->format('Y-m-d')) {
+                        $awalTanggal = new \DateTimeImmutable($tanggalDipilih . ' 00:00:00', $now->getTimezone());
+                        $queryJam = $this->db->table('tbl_santri_pendaftaran_awal')
+                            ->select('HOUR(WaktuDaftar) AS jam, COUNT(DISTINCT IdSantri) AS jumlah', false)
+                            ->whereIn('IdTpq', array_column($targetTpqList, 'IdTpq'))
+                            ->where('IdTahunAjaran', $idTahun)
+                            ->where('WaktuDaftar >=', $awalTanggal->format('Y-m-d H:i:s'))
+                            ->where('WaktuDaftar <', $awalTanggal->modify('+1 day')->format('Y-m-d H:i:s'))
+                            ->where('WaktuDaftar <=', $now->format('Y-m-d H:i:s'))
+                            ->groupBy('HOUR(WaktuDaftar)', false)
+                            ->get();
+                        if ($queryJam === false) {
+                            throw new \RuntimeException('Query pola pendaftaran per jam gagal.');
+                        }
+                        foreach ($queryJam->getResultArray() as $row) {
+                            $jumlahPerJam[(int) $row['jam']] = (int) $row['jumlah'];
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Pola pendaftaran gagal dimuat: {message}', ['message' => $e->getMessage()]);
+            $tersedia = false;
+            $error = true;
+            $perTanggal = [];
+            $jumlahPerJam = [];
+        }
+
+        $perJam = [];
+        for ($jam = 0; $jam < 24; $jam++) {
+            $sudahBerjalan = $tanggalDipilih < $hariIni->format('Y-m-d')
+                || ($tanggalDipilih === $hariIni->format('Y-m-d') && $jam <= (int) $now->format('G'));
+            $perJam[] = [
+                'jam' => $jam,
+                'label' => sprintf('%02d.00–%02d.59', $jam, $jam),
+                'jumlah' => $tersedia && $sudahBerjalan ? ($jumlahPerJam[$jam] ?? 0) : null,
+            ];
+        }
+
+        $bulanan = [];
+        $harian = [];
+        $hariMinggu = [];
+        foreach ($namaHari as $nomor => $nama) {
+            $hariMinggu[$nomor] = ['nomor' => $nomor, 'label' => $nama, 'jumlah' => null];
+        }
+        $totalTahun = $tersedia ? 0 : null;
+        for ($tanggal = $awal; $tanggal < $akhirEksklusif; $tanggal = $tanggal->modify('+1 day')) {
+            $keyBulan = $tanggal->format('Y-m');
+            if (!isset($bulanan[$keyBulan])) {
+                $bulanan[$keyBulan] = [
+                    'bulan' => $keyBulan,
+                    'label' => $namaBulan[(int) $tanggal->format('n')] . ' ' . $tanggal->format('Y'),
+                    'jumlah' => $tersedia && $tanggal <= $hariIni ? 0 : null,
+                ];
+            }
+            $jumlah = $tersedia && $tanggal <= $hariIni ? ($perTanggal[$tanggal->format('Y-m-d')] ?? 0) : null;
+            if ($jumlah !== null) {
+                $bulanan[$keyBulan]['jumlah'] += $jumlah;
+                $totalTahun += $jumlah;
+            }
+            if ($keyBulan === $bulan) {
+                $nomorHari = (int) $tanggal->format('N');
+                $harian[] = [
+                    'tanggal' => $tanggal->format('Y-m-d'),
+                    'hari' => $namaHari[$nomorHari],
+                    'nomor_hari' => $nomorHari,
+                    'jumlah' => $jumlah,
+                ];
+                if ($jumlah !== null) {
+                    $hariMinggu[$nomorHari]['jumlah'] = ($hariMinggu[$nomorHari]['jumlah'] ?? 0) + $jumlah;
+                }
+            }
+        }
+        $totalBulan = $bulanan[$bulan]['jumlah'];
+
+        return [
+            'tersedia' => $tersedia,
+            'error' => $error,
+            'sumber' => 'gabungan',
+            'tahun' => $tahun,
+            'id_tahun_ajaran' => $idTahun,
+            'tahun_ajaran' => $tahun . '/' . ($tahun + 1),
+            'tanggal_mulai' => $awal->format('Y-m-d'),
+            'tanggal_akhir' => $akhirEksklusif->modify('-1 day')->format('Y-m-d'),
+            'range_text' => 'Juli ' . $tahun . ' - Juni ' . ($tahun + 1),
+            'per_tanggal' => $hariIni->format('Y-m-d'),
+            'bulan_dipilih' => $bulan,
+            'tanggal_dipilih' => $tanggalDipilih,
+            'per_jam' => $perJam,
+            'opsi_bulan' => array_map(static function ($item) { return ['value' => $item['bulan'], 'label' => $item['label']]; }, array_values($bulanan)),
+            'bulanan' => array_values($bulanan),
+            'harian' => $harian,
+            'hari_minggu' => array_values($hariMinggu),
+            'total_tahun' => $totalTahun,
+            'total_bulan' => $totalBulan,
+        ];
+    }
+
+    public function getRingkasanStatistikSantri($idTpq = 0, $kelurahan = '', $status = '1', $idTahunAjaran = null, string $modeTahunPendaftaran = 'range', ?string $tahunMulaiPendaftaran = null, ?string $tahunAkhirPendaftaran = null, ?string $polaTahun = null, ?string $polaBulan = null, ?string $polaTanggal = null)
     {
         if (empty($idTahunAjaran)) {
             $idTahunAjaran = session()->get('IdTahunAjaran') ?? $this->helpFunctionModel->getTahunAjaranSaatIni();
@@ -3624,7 +3775,7 @@ class Dashboard extends BaseController
                 'totalPerKelas' => $totalPerKelas,
                 'grandTotal' => $grandTotal,
             ],
-            'pendaftaran_awal' => $this->getStatistikPendaftaranAwal($targetTpqList, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran),
+            'pendaftaran_awal' => $this->getStatistikPendaftaranAwal($targetTpqList, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran, $polaTahun, $polaBulan, $polaTanggal),
             'periode_text' => $periodeText,
         ];
     }
@@ -3647,8 +3798,11 @@ class Dashboard extends BaseController
         $modeTahunPendaftaran = (string) ($this->request->getGet('mode_tahun_pendaftaran') ?? 'range');
         $tahunMulaiPendaftaran = (string) ($this->request->getGet('tahun_mulai_pendaftaran') ?? '');
         $tahunAkhirPendaftaran = (string) ($this->request->getGet('tahun_akhir_pendaftaran') ?? '');
+        $polaTahun = $this->request->getGet('pola_tahun');
+        $polaBulan = $this->request->getGet('pola_bulan');
+        $polaTanggal = $this->request->getGet('pola_tanggal');
 
-        $data = $this->getRingkasanStatistikSantri($idTpq, $kelurahan, $status, null, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran);
+        $data = $this->getRingkasanStatistikSantri($idTpq, $kelurahan, $status, null, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran, is_string($polaTahun) ? $polaTahun : null, is_string($polaBulan) ? $polaBulan : null, is_string($polaTanggal) ? $polaTanggal : null);
 
         return $this->response->setJSON([
             'status' => 'success',
