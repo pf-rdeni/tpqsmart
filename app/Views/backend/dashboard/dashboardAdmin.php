@@ -662,12 +662,13 @@
                                                 </div>
                                             </div>
                                             <!-- Action Buttons -->
-                                            <button type="button" class="btn btn-sm btn-outline-info ml-1" id="btnCopyGuruInfographic" style="border-radius: 8px;" onclick="copyGuruInfographicPNG()" title="Capture & Salin PNG ke Clipboard">
-                                                <i class="fas fa-copy mr-1"></i> Salin PNG
-                                            </button>
                                             <button type="button" class="btn btn-sm btn-outline-primary ml-1" id="btnDownloadGuruInfographic" style="border-radius: 8px;" onclick="downloadGuruInfographicPNG()" title="Unduh File Gambar PNG">
                                                 <i class="fas fa-download mr-1"></i> Unduh PNG
                                             </button>
+                                            <div id="downloadGuruPngProgress" class="ml-2" style="display:none; width:160px;" role="status" aria-live="polite">
+                                                <div class="d-flex justify-content-between small text-muted"><span id="downloadGuruPngStage">Menyiapkan PNG</span><span id="downloadGuruPngPercent">0%</span></div>
+                                                <div class="progress" style="height:5px;"><div id="downloadGuruPngBar" class="progress-bar bg-primary progress-bar-striped progress-bar-animated" role="progressbar" style="width:0%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+                                            </div>
                                             <button type="button" class="btn btn-sm btn-outline-success ml-1" style="border-radius: 8px;" onclick="printGuruInfographic()" title="Cetak / PDF Infografis">
                                                 <i class="fas fa-print mr-1"></i> Cetak PDF
                                             </button>
@@ -1014,12 +1015,13 @@
                                                 </div>
                                             </div>
                                             <!-- Action Buttons -->
-                                            <button type="button" class="btn btn-sm btn-outline-info ml-1" id="btnCopySantriInfographic" style="border-radius: 8px;" onclick="copySantriInfographicPNG()" title="Capture & Salin PNG ke Clipboard">
-                                                <i class="fas fa-copy mr-1"></i> Salin PNG
-                                            </button>
                                             <button type="button" class="btn btn-sm btn-outline-primary ml-1" id="btnDownloadSantriInfographic" style="border-radius: 8px;" onclick="downloadSantriInfographicPNG()" title="Unduh File Gambar PNG">
                                                 <i class="fas fa-download mr-1"></i> Unduh PNG
                                             </button>
+                                            <div id="downloadSantriPngProgress" class="ml-2" style="display:none; width:160px;" role="status" aria-live="polite">
+                                                <div class="d-flex justify-content-between small text-muted"><span id="downloadSantriPngStage">Menyiapkan PNG</span><span id="downloadSantriPngPercent">0%</span></div>
+                                                <div class="progress" style="height:5px;"><div id="downloadSantriPngBar" class="progress-bar bg-primary progress-bar-striped progress-bar-animated" role="progressbar" style="width:0%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+                                            </div>
                                             <button type="button" class="btn btn-sm btn-outline-success ml-1" id="btnPrintSantriInfographic" style="border-radius: 8px;" onclick="printSantriInfographic()" title="Cetak / PDF Infografis">
                                                 <i class="fas fa-print mr-1"></i> Cetak PDF
                                             </button>
@@ -1360,7 +1362,10 @@
                                             <div class="infografis-section-head mt-4">
                                                 <div class="infografis-section-badge" style="background: #0f766e;">5</div>
                                                 <h3 class="infografis-section-title" style="white-space: normal;">Statistik Pendaftaran Santri Baru per TPQ</h3>
-                                                <div class="infografis-section-divider"><div class="line"></div></div>
+                                                <div class="infografis-section-divider">
+                                                    <div class="line" style="background: #0f766e;"></div>
+                                                    <div class="dots"><div class="dot" style="background: #0f766e;"></div><div class="dot" style="background: #c59b27;"></div></div>
+                                                </div>
                                             </div>
                                             <div id="pendaftaranInfo" class="alert alert-info" role="status">
                                                 <?php if (!empty($pendaftaranAwal['error'])): ?>
@@ -1372,15 +1377,10 @@
                                                 <?php endif; ?>
                                             </div>
                                             <div id="pendaftaranIsi">
-                                                <ul class="nav nav-tabs mb-3 no-print" role="tablist" aria-label="Tampilan statistik pendaftaran">
-                                                    <li class="nav-item"><a class="nav-link active" id="tabPendaftaranTren" data-toggle="tab" href="#panelPendaftaranTren" role="tab" aria-controls="panelPendaftaranTren" aria-selected="true">Tren per Tahun</a></li>
-                                                    <li class="nav-item"><a class="nav-link" id="tabPendaftaranPola" data-toggle="tab" href="#panelPendaftaranPola" role="tab" aria-controls="panelPendaftaranPola" aria-selected="false">Pola Pendaftaran</a></li>
-                                                </ul>
-                                                <p class="small text-muted no-print">Cetak PDF dan PNG menampilkan tab yang aktif; PDF memuat seluruh baris tabel tahunan.</p>
-                                                <div class="tab-content">
-                                                <div class="tab-pane fade show active" id="panelPendaftaranTren" role="tabpanel" aria-labelledby="tabPendaftaranTren">
-                                                <h4 class="h6 font-weight-bold">Pendaftaran gabungan tersimpan per tahun — <span id="pendaftaranCakupan"><?= esc($RingkasanStatistikSantri['nama_tpq'] ?? 'Semua TPQ') ?> • Semua wilayah</span></h4>
+                                                <section id="sectionTrenPendaftaran" class="mb-4 pb-4 border-bottom" aria-labelledby="judulTrenPendaftaran">
+                                                <h4 class="h5 font-weight-bold" id="judulTrenPendaftaran">Tren pendaftaran lintas tahun — <span id="pendaftaranCakupan"><?= esc($RingkasanStatistikSantri['nama_tpq'] ?? 'Semua TPQ') ?> • Semua wilayah</span></h4>
                                                 <p class="small text-muted">Batang menunjukkan jumlah pendaftaran; garis menunjukkan perubahan persentase dibanding tahun ajaran sebelumnya. Jika tahun sebelumnya nol atau tidak tersedia, persentase tidak ditampilkan. Tahun berjalan belum selesai.</p>
+                                                <p class="small text-muted no-print">Klik batang tahun ajaran untuk membuka pola pendaftaran tahun tersebut.</p>
                                                 <div class="form-inline mb-3" style="gap: 8px;">
                                                     <label for="filterModeTahunPendaftaran" class="mb-0">Rentang tahun ajaran:</label>
                                                     <select id="filterModeTahunPendaftaran" class="custom-select custom-select-sm">
@@ -1403,7 +1403,7 @@
                                                     </span>
                                                 </div>
                                                 <div id="pendaftaranGrafikKosong" class="text-muted small">Grafik belum tersedia; angka dapat dibaca pada tabel.</div>
-                                                <div id="wrapperChartPendaftaran" style="position: relative; height: 300px;" hidden><canvas id="chartPendaftaran" role="img" aria-label="Grafik batang jumlah pendaftaran dan garis persentase perubahan tahunan; angka tersedia dalam tabel di bawah"></canvas></div>
+                                                <div id="wrapperChartPendaftaran" style="position: relative; height: 300px;" hidden><canvas id="chartPendaftaran" role="img" aria-label="Grafik batang jumlah pendaftaran dan garis persentase perubahan tahunan. Klik batang tahun ajaran untuk membuka pola pendaftaran tahun tersebut; angka tersedia dalam tabel di bawah" style="cursor:pointer"></canvas></div>
                                                 <p class="small text-muted mt-2">Total hanya menjumlahkan data tercatat pada tahun yang tersedia untuk semua TPQ dalam filter server, bukan hanya hasil pencarian atau halaman tabel. — berarti belum tersedia. Geser tabel ke samping bila diperlukan. Cetak PDF memuat semua baris; PNG hanya menangkap tampilan dan halaman tabel saat ini.</p>
                                                 <div class="table-responsive" id="pendaftaranTableContainer">
                                                     <table id="tblPendaftaranAwal" class="table table-bordered table-striped table-sm" style="width:100%; min-width:850px;">
@@ -1423,9 +1423,9 @@
                                                             <th class="text-center"><?= isset($pendaftaranAwal['grand_total']) ? (int) $pendaftaranAwal['grand_total'] : '—' ?></th></tr></tfoot>
                                                     </table>
                                                 </div>
-                                                </div>
-                                                <div class="tab-pane fade" id="panelPendaftaranPola" role="tabpanel" aria-labelledby="tabPendaftaranPola">
-                                                    <h4 class="h6 font-weight-bold">Pola pendaftaran gabungan — <span id="polaCakupan"></span></h4>
+                                                </section>
+                                                <section id="sectionPolaPendaftaran" aria-labelledby="judulPolaPendaftaran" hidden>
+                                                    <h4 class="h5 font-weight-bold" id="judulPolaPendaftaran">Pola pendaftaran dalam satu tahun ajaran — <span id="polaCakupan"></span></h4>
                                                     <p class="small text-muted">Data historis dapat memakai estimasi tanggal <code>created_at</code> dan TPQ saat impor, bukan kepastian pendaftaran awal. Waktu mengikuti zona waktu aplikasi (<?= esc(config('App')->appTimezone) ?>). — berarti belum berlangsung atau data belum tersedia.</p>
                                                     <div class="form-inline mb-3 no-print" style="gap: 8px;">
                                                         <label for="filterPolaLevel" class="mb-0">Tingkat:</label>
@@ -1441,14 +1441,22 @@
                                                     <div id="polaInfo" class="alert alert-info py-2" role="status"></div>
                                                     <p id="polaJalur" class="font-weight-bold" aria-live="polite"></p>
                                                     <p id="polaRingkasan" aria-live="polite"></p>
-                                                    <p class="small text-muted no-print">Klik batang atau tombol pada tabel untuk melihat rincian; pilihan tingkat dan filter juga dapat digunakan dengan keyboard.</p>
+                                                    <p class="small text-muted no-print">Klik batang grafik atau gunakan pilihan tingkat, bulan, minggu, dan tanggal untuk menavigasi rincian. Kontrol pilihan dapat dioperasikan dengan keyboard.</p>
                                                     <div id="polaDetail">
                                                         <h5 class="h6 font-weight-bold" id="judulPola"></h5>
                                                         <div class="table-responsive"><div id="wrapperPola" style="position:relative; height:280px; min-width:600px" hidden><canvas id="chartPola" role="img" aria-label="Grafik pola pendaftaran; angka dan rincian tersedia pada tabel berikut"></canvas></div></div>
-                                                        <div class="table-responsive"><table class="table table-sm table-bordered table-striped"><caption id="captionPola"></caption><thead><tr><th scope="col">Periode</th><th scope="col">Jumlah</th><th scope="col" class="no-print">Rincian</th></tr></thead><tbody id="tbodyPola"></tbody></table></div>
+                                                        <div class="d-flex align-items-center justify-content-between flex-wrap my-2" style="gap: 8px;">
+                                                            <h6 class="font-weight-bold mb-0">Detail TPQ untuk periode grafik</h6>
+                                                            <div class="btn-group btn-group-sm no-print" role="group" aria-label="Filter TPQ pada detail periode">
+                                                                <button type="button" class="btn btn-outline-primary active" id="polaTpqPendaftar" aria-pressed="true">Hanya TPQ dengan pendaftar</button>
+                                                                <button type="button" class="btn btn-outline-primary" id="polaTpqSemua" aria-pressed="false">Semua TPQ termasuk 0</button>
+                                                            </div>
+                                                        </div>
+                                                        <p class="small text-muted">Jumlah menunjukkan pendaftar dalam periode grafik aktif. Rincian kelas adalah penempatan yang tercatat pada Tahun Ajaran dan TPQ yang sama, bukan kelas ketika mendaftar. Belum ada kelas tercatat ditampilkan sebagai “Tidak diketahui”. “Ambigu” berarti santri yang sama memiliki lebih dari satu kelas tercatat pada TA dan TPQ tersebut.</p>
+                                                        <p id="captionPola" class="small font-weight-bold" aria-live="polite"></p>
+                                                        <div class="table-responsive"><table class="table table-sm table-bordered table-striped" id="tableDetailPola"><thead><tr><th scope="col">Nama TPQ</th><th scope="col">Desa/Kelurahan</th><th scope="col" class="text-center">Jumlah</th><th scope="col" class="no-print">Detail kelas</th></tr></thead><tbody id="tbodyPola"></tbody><tfoot id="tfootPola"></tfoot></table></div>
                                                     </div>
-                                                </div>
-                                                </div>
+                                                </section>
                                             </div>
 
                                             <!-- FOOTER INFOGRAFIS -->
@@ -3872,8 +3880,8 @@
                 if (chartSantriPerKelasInstance) chartSantriPerKelasInstance.resize();
                 if (chartSantriPerTpqInstance) chartSantriPerTpqInstance.resize();
                 if (chartRasioGuruSantriInstance) chartRasioGuruSantriInstance.resize();
-                if (chartPendaftaran && $('#panelPendaftaranTren').hasClass('active')) chartPendaftaran.resize();
-                if ($('#panelPendaftaranPola').hasClass('active')) renderPolaCharts();
+                if (chartPendaftaran) chartPendaftaran.resize();
+                renderPolaCharts();
                 syncRasioChartHeight();
             }, 200);
         });
@@ -3893,10 +3901,40 @@
         var polaTanggal = '';
         var polaData = {};
         var polaState = { level: 0, minggu: '' };
-        var polaCommitted = { level: 0, minggu: '' };
+        var polaCommitted = { level: 0, minggu: '', bulan: '', tanggal: '' };
         var polaChart = null;
         var polaRows = [];
         var polaLoading = false;
+        var polaTampilkanSemuaTpq = false;
+        var pendaftaranTampilan = 'tren';
+        var tampilanPendaftaranCommitted = 'tren';
+
+        function setTampilanPendaftaran(view) {
+            pendaftaranTampilan = view === 'pola' ? 'pola' : 'tren';
+            $('#sectionTrenPendaftaran').prop('hidden', pendaftaranTampilan !== 'tren');
+            $('#sectionPolaPendaftaran').prop('hidden', pendaftaranTampilan !== 'pola');
+            if (pendaftaranTampilan === 'pola') {
+                setTimeout(renderPolaCharts, 30);
+            } else {
+                destroyPolaCharts();
+                if (chartPendaftaran) {
+                    setTimeout(function() {
+                        if (chartPendaftaran) chartPendaftaran.resize();
+                        if (tablePendaftaran) tablePendaftaran.columns.adjust();
+                    }, 30);
+                }
+            }
+        }
+
+        function bukaPolaTahun(year) {
+            if (year == null || !/^\d{4}$/.test(String(year))) return;
+            polaTahun = String(year);
+            polaBulan = '';
+            polaTanggal = '';
+            polaState = { level: 0, minggu: '' };
+            setTampilanPendaftaran('pola');
+            fetchFilteredSantriStats();
+        }
 
         function destroyPolaCharts() {
             if (polaChart) polaChart.destroy();
@@ -3911,6 +3949,111 @@
         function polaJumlah(value) {
             var number = polaNumber(value);
             return number === null ? '—' : number.toLocaleString('id-ID');
+        }
+
+        function jumlahPeriodePola() {
+            var detail = polaData.periode_detail;
+            if (!detail || typeof detail !== 'object') return null;
+            if (polaState.level === 0) {
+                var totals = (polaData.bulanan || []).map(function(row) { return polaNumber(row.jumlah); });
+                var availableMonths = totals.filter(function(value) { return value !== null; });
+                return availableMonths.length ? availableMonths.reduce(function(a, b) { return a + b; }, 0) : null;
+            }
+            if (polaState.level === 1) {
+                var month = (polaData.bulanan || []).filter(function(row) { return row.bulan === polaBulan; })[0];
+                return month ? polaNumber(month.jumlah) : null;
+            }
+            if (polaState.level === 2) {
+                var week = polaMinggu().filter(function(row) { return row.key === polaState.minggu; })[0];
+                return week ? week.jumlah : null;
+            }
+            var day = (polaData.harian || []).filter(function(row) { return row.tanggal === polaTanggal; })[0];
+            return day ? polaNumber(day.jumlah) : null;
+        }
+
+        function renderDetailPola() {
+            var $body = $('#tbodyPola').empty();
+            var $foot = $('#tfootPola').empty();
+            var $toggleButtons = $('#polaTpqPendaftar, #polaTpqSemua');
+            $toggleButtons.prop('disabled', polaLoading);
+            $('#polaTpqPendaftar').toggleClass('active', !polaTampilkanSemuaTpq).attr('aria-pressed', String(!polaTampilkanSemuaTpq));
+            $('#polaTpqSemua').toggleClass('active', polaTampilkanSemuaTpq).attr('aria-pressed', String(polaTampilkanSemuaTpq));
+
+            var detail = polaData.periode_detail;
+            var rows = polaData.detail_tpq;
+            var detailError = polaData.detail_error;
+            var expected = jumlahPeriodePola();
+            var reason = '';
+            if (polaLoading) reason = 'Memuat detail TPQ untuk periode yang dipilih…';
+            else if (!polaData.tersedia || polaData.error) reason = 'Data pola pendaftaran tidak tersedia; detail TPQ belum dapat ditampilkan.';
+            else if (detailError) reason = typeof detailError === 'string' ? detailError : 'Detail TPQ gagal dimuat dari server.';
+            else if (!detail || typeof detail !== 'object' || !detail.label || detail.awal == null || detail.akhir == null) reason = 'Informasi periode detail dari server belum tersedia.';
+            else if (!Array.isArray(rows)) reason = 'Data detail TPQ untuk periode ini belum tersedia.';
+            else if (expected === null) reason = 'Total grafik pada periode ini belum tersedia; total detail tidak dapat diverifikasi.';
+
+            var normalized = [];
+            if (!reason) {
+                for (var i = 0; i < rows.length; i++) {
+                    var source = rows[i] || {};
+                    var count = polaNumber(source.jumlah);
+                    if (count === null || count < 0) { reason = 'Jumlah detail TPQ tidak lengkap; tabel disembunyikan agar tidak menampilkan angka yang keliru.'; break; }
+                    normalized.push({ source: source, jumlah: count });
+                }
+            }
+            var detailTotal = normalized.reduce(function(total, item) { return total + item.jumlah; }, 0);
+            if (!reason && detailTotal !== expected) reason = 'Total detail TPQ (' + polaJumlah(detailTotal) + ') tidak sama dengan total grafik (' + polaJumlah(expected) + '); detail belum dapat ditampilkan.';
+            if (reason) {
+                $('#captionPola').text(reason);
+                $('<tr>').append($('<td colspan="4" class="text-center text-muted py-3">').text(reason)).appendTo($body);
+                return;
+            }
+
+            $('#captionPola').text(detail.label + ' (' + detail.awal + ' – ' + detail.akhir + ') • Total sesuai grafik: ' + polaJumlah(detailTotal));
+            var visibleTotal = 0;
+            var visibleCount = 0;
+            normalized.forEach(function(item, index) {
+                if (!polaTampilkanSemuaTpq && item.jumlah === 0) return;
+                var source = item.source;
+                var classes = Array.isArray(source.kelas) ? source.kelas : [];
+                var rowId = 'detail-pola-kelas-' + index;
+                var $tr = $('<tr>');
+                $('<th scope="row">').text(source.NamaTpq == null ? 'Nama TPQ tidak tersedia' : source.NamaTpq).appendTo($tr);
+                $('<td>').text(source.KelurahanDesa == null || source.KelurahanDesa === '' ? '—' : source.KelurahanDesa).appendTo($tr);
+                $('<td class="text-center font-weight-bold">').text(polaJumlah(item.jumlah)).appendTo($tr);
+                var $action = $('<td class="no-print">').appendTo($tr);
+                var hasAmbiguousStudents = classes.some(function(kelas) { return String(kelas && kelas.nama) === 'Ambigu'; });
+                var $button = $('<button type="button" class="btn btn-sm btn-outline-primary">')
+                    .text('Lihat kelas' + (hasAmbiguousStudents ? ' (beberapa kelas tercatat pada sebagian santri)' : ''))
+                    .attr({ 'aria-expanded': 'false', 'aria-controls': rowId })
+                    .on('click', function() {
+                        var expanded = $(this).attr('aria-expanded') === 'true';
+                        $(this).attr('aria-expanded', String(!expanded)).text((expanded ? 'Lihat kelas' : 'Sembunyikan kelas') + (hasAmbiguousStudents ? ' (beberapa kelas tercatat pada sebagian santri)' : ''));
+                        $('#' + rowId).prop('hidden', expanded);
+                    });
+                $action.append($button);
+                $body.append($tr);
+
+                var $detailRow = $('<tr>').attr('id', rowId).prop('hidden', true);
+                var $detailCell = $('<td colspan="4" class="bg-light">').appendTo($detailRow);
+                if (!classes.length) {
+                    $detailCell.text('Tidak diketahui — belum ada penempatan kelas tercatat pada TA dan TPQ ini.');
+                } else {
+                    if (hasAmbiguousStudents) $('<span class="badge badge-warning mr-2">').text('Beberapa kelas tercatat pada sebagian santri').appendTo($detailCell);
+                    var $list = $('<ul class="mb-0 pl-4">').appendTo($detailCell);
+                    classes.forEach(function(kelas) {
+                        kelas = kelas || {};
+                        var classCount = polaNumber(kelas.jumlah);
+                        $('<li>').text((kelas.nama == null ? 'Nama kelas tidak tersedia' : String(kelas.nama)) + ': ' + (classCount === null ? 'jumlah tidak tersedia' : polaJumlah(classCount))).appendTo($list);
+                    });
+                }
+                $body.append($detailRow);
+                visibleTotal += item.jumlah;
+                visibleCount++;
+            });
+            if (!visibleCount) $('<tr>').append($('<td colspan="4" class="text-center text-muted py-3">').text('Tidak ada TPQ dengan pendaftar pada periode ini. Pilih “Semua TPQ termasuk 0” untuk melihat seluruh TPQ.')).appendTo($body);
+            $('<tr>').append($('<th colspan="2" scope="row">').text('Total TPQ yang ditampilkan'))
+                .append($('<th class="text-center">').text(polaJumlah(visibleTotal)))
+                .append($('<th class="no-print">').text(visibleCount + ' TPQ')).appendTo($foot);
         }
 
         // Group only the server's days within the selected month; a Monday starts a new group.
@@ -3931,12 +4074,12 @@
         }
 
         function simpanPola() {
-            polaCommitted = { level: polaState.level, minggu: polaState.minggu };
+            polaCommitted = { level: polaState.level, minggu: polaState.minggu, bulan: polaBulan, tanggal: polaTanggal };
         }
 
         function renderPolaCharts() {
             destroyPolaCharts();
-            if (polaLoading || !$('#panelPendaftaranPola').hasClass('active') || !polaData.tersedia || polaData.error || !polaRows.some(function(row) { return polaNumber(row.jumlah) !== null; })) return;
+            if ($('#sectionPolaPendaftaran').prop('hidden') || polaLoading || !polaData.tersedia || polaData.error || !polaRows.some(function(row) { return polaNumber(row.jumlah) !== null; })) return;
             if (typeof Chart === 'undefined') {
                 $('#polaInfo').text('Grafik tidak tersedia; angka dan rincian tetap tersedia pada tabel.');
                 return;
@@ -3976,6 +4119,10 @@
             var days = week ? week.days : [];
             var level = polaState.level;
             $('#filterPolaLevel').val(String(level)).prop('disabled', polaLoading || !polaData.tersedia);
+            $('#kembaliPola').text(level === 0 ? 'Kembali ke Tren pendaftaran lintas tahun' : 'Kembali')
+                .prop('disabled', polaLoading)
+                .toggleClass('btn-outline-secondary', level > 0)
+                .toggleClass('btn-outline-primary', level === 0);
             $('#filterPolaTahun').val(polaTahun).prop('disabled', polaLoading || !$('#filterPolaTahun option').length);
             var $month = $('#filterPolaBulan').empty();
             (polaData.bulanan || []).forEach(function(item) { $('<option>').val(item.bulan).text(item.label).prop('disabled', polaNumber(item.jumlah) === null).appendTo($month); });
@@ -3989,7 +4136,7 @@
             $('#kontrolPolaBulan').prop('hidden', level < 1);
             $('#kontrolPolaMinggu').prop('hidden', level < 2);
             $('#kontrolPolaTanggal').prop('hidden', level < 3);
-            $('#kembaliPola').prop('disabled', polaLoading || level === 0);
+            $('#kembaliPola').prop('disabled', polaLoading);
 
             var path = ['TA ' + (polaData.tahun_ajaran || '—')];
             if (level >= 1) path.push(month ? month.label : 'Bulan belum tersedia');
@@ -3997,7 +4144,7 @@
             if (level >= 3) path.push(polaTanggal || 'Tanggal belum tersedia');
             $('#polaJalur').text(path.join(' › '));
             var titles = ['Pendaftaran per bulan (Juli–Juni)', 'Pendaftaran per minggu kalender (Senin–Minggu, dipotong batas bulan)', 'Pendaftaran per hari', 'Pendaftaran per jam (00–23)'];
-            $('#judulPola, #captionPola').text(titles[level]);
+            $('#judulPola').text(titles[level]);
             if (level === 0) polaRows = (polaData.bulanan || []).map(function(row) { return { key: row.bulan, label: row.label, jumlah: row.jumlah }; });
             else if (level === 1) polaRows = weeks;
             else if (level === 2) polaRows = days.map(function(row) { return { key: row.tanggal, label: row.hari + ', ' + row.tanggal, jumlah: row.jumlah }; });
@@ -4006,25 +4153,17 @@
             var total = known.length ? known.reduce(function(a, b) { return a + b; }, 0) : null;
             var today = polaData.per_tanggal || '';
             var running = today && ((level === 0 && today >= polaData.tanggal_mulai && today <= polaData.tanggal_akhir) || (level === 1 && today.slice(0, 7) === polaBulan) || (level === 2 && week && today >= week.key && today <= week.end) || (level === 3 && today === polaTanggal));
-            if (level === 3 && running) $('#judulPola, #captionPola').text(titles[level] + ' — jam berjalan belum selesai');
+            if (level === 3 && running) $('#judulPola').text(titles[level] + ' — jam berjalan belum selesai');
             $('#polaRingkasan').text('Total periode (jumlah data tersedia): ' + polaJumlah(total) + (running ? '. Periode berjalan belum selesai' + (level === 3 ? '; jam saat ini belum selesai' : '') + '.' : '.') + (known.length && known.length < polaRows.length ? ' Sebagian periode belum tersedia.' : ''));
             $('#polaInfo').removeClass('alert-danger alert-warning').addClass('alert-info').text(polaData.error ? 'Pola pendaftaran gagal dimuat.' : !polaData.tersedia ? 'Data pola pendaftaran belum tersedia.' : 'Data pendaftaran gabungan, termasuk estimasi historis.');
-            var $body = $('#tbodyPola').empty();
-            if (!polaRows.length) $('<tr>').append($('<td colspan="3">').text('Data belum tersedia.')).appendTo($body);
-            polaRows.forEach(function(row, index) {
-                var $tr = $('<tr>');
-                $('<th scope="row">').text(row.label).appendTo($tr);
-                $('<td>').text(polaJumlah(row.jumlah)).appendTo($tr);
-                var $action = $('<td class="no-print">').appendTo($tr);
-                if (level < 3) $('<button type="button" class="btn btn-sm btn-outline-primary">').text('Lihat rincian').attr('aria-label', 'Lihat rincian ' + row.label).prop('disabled', polaLoading || polaNumber(row.jumlah) === null).on('click', function() { bukaPola(index); }).appendTo($action);
-                else $action.text('—');
-                $body.append($tr);
-            });
+            renderDetailPola();
             renderPolaCharts();
         }
 
         function renderPola(data, yearOptions, namaTpq, wilayah) {
             polaData = data || {};
+            if (polaData.level !== undefined && polaData.level !== null && polaData.level !== '' && Number.isInteger(Number(polaData.level)) && Number(polaData.level) >= 0 && Number(polaData.level) <= 3) polaState.level = Number(polaData.level);
+            if (polaData.minggu_mulai !== undefined && polaData.minggu_mulai !== null && polaData.minggu_mulai !== '') polaState.minggu = String(polaData.minggu_mulai);
             polaTahun = polaData.tahun == null ? '' : String(polaData.tahun);
             polaBulan = polaData.bulan_dipilih || '';
             polaTanggal = polaData.tanggal_dipilih || '';
@@ -4045,34 +4184,22 @@
             var row = polaRows[index];
             if (polaLoading || !row || polaNumber(row.jumlah) === null || polaState.level >= 3) return;
             if (polaState.level === 0) {
-                if (row.key !== polaBulan) {
-                    polaBulan = row.key; polaTanggal = ''; polaState.minggu = ''; polaState.level = 1;
-                    fetchFilteredSantriStats();
-                } else { polaState.level = 1; tampilPola(); simpanPola(); }
+                polaBulan = row.key; polaTanggal = ''; polaState.minggu = ''; polaState.level = 1;
+                fetchFilteredSantriStats();
             } else if (polaState.level === 1) {
-                polaState.minggu = row.key; polaState.level = 2; tampilPola(); simpanPola();
+                polaState.minggu = row.key; polaState.level = 2; fetchFilteredSantriStats();
             } else {
                 pilihTanggalPola(row.key);
             }
         }
 
         function pilihTanggalPola(date) {
+            var changed = polaState.level !== 3 || date !== polaTanggal;
             polaState.level = 3;
-            if (date !== polaTanggal || !Array.isArray(polaData.per_jam)) {
-                polaTanggal = date;
-                fetchFilteredSantriStats();
-            } else { tampilPola(); simpanPola(); }
+            polaTanggal = date;
+            if (changed) fetchFilteredSantriStats();
+            else { tampilPola(); simpanPola(); }
         }
-
-        $('a[data-toggle="tab"][href="#panelPendaftaranPola"]').on('shown.bs.tab', function() {
-            renderPolaCharts();
-        }).on('hidden.bs.tab', function() {
-            destroyPolaCharts();
-        });
-        $('a[data-toggle="tab"][href="#panelPendaftaranTren"]').on('shown.bs.tab', function() {
-            if (chartPendaftaran) chartPendaftaran.resize();
-            if (tablePendaftaran) tablePendaftaran.columns.adjust();
-        });
 
         function renderPendaftaran(data, namaTpq, wilayah) {
             data = data || {};
@@ -4174,6 +4301,22 @@
                         { id: 'y-axis-growth', type: 'linear', position: 'right', scaleLabel: { display: true, labelString: 'Perubahan (%)' }, gridLines: { drawOnChartArea: false }, ticks: { beginAtZero: true, callback: function(value) { return value + '%'; }, maxTicksLimit: 8 } }
                     ]
                 }
+            };
+            options.onClick = function(event, activeElements) {
+            options.onClick = function(event, activeElements) {
+                if (!activeElements || !activeElements.length) return;
+                var point = activeElements[0];
+                var index = point.index != null ? point.index : point._index;
+                var datasetIndex = point.datasetIndex != null ? point.datasetIndex : point._datasetIndex;
+                var yearRow = chronological[index];
+                if (datasetIndex === 0 && yearRow && chartValues[index] !== null) {
+                    bukaPolaTahun(String(yearRow.id).substring(0, 4));
+                }
+            };
+                if (!activeElements || !activeElements.length) return;
+                var index = activeElements[0].index != null ? activeElements[0].index : activeElements[0]._index;
+                var yearRow = chronological[index];
+                if (yearRow && chartValues[index] !== null) bukaPolaTahun(String(yearRow.id).substring(0, 4));
             };
             if (modern) {
                 options.plugins = { legend: { display: true, position: 'bottom' }, tooltip: { callbacks: { label: function(ctx) { return tooltipValue(ctx.dataset.label, ctx.parsed.y); } } } };
@@ -4390,7 +4533,10 @@
             polaBulan = polaData.bulan_dipilih || '';
             polaTanggal = polaData.tanggal_dipilih || '';
             polaState = { level: polaCommitted.level, minggu: polaCommitted.minggu };
+            polaBulan = polaCommitted.bulan;
+            polaTanggal = polaCommitted.tanggal;
             polaLoading = false;
+            setTampilanPendaftaran(tampilanPendaftaranCommitted);
             tampilPola();
             $('#polaInfo').removeClass('alert-info').addClass('alert-danger').text('Gagal memuat pilihan; tampilan dan filter sebelumnya dipulihkan.');
         }
@@ -4405,7 +4551,7 @@
             $('#pendaftaranIsi').attr('aria-busy', 'true');
             $('#pendaftaranInfo').text('Memuat statistik untuk filter yang dipilih; angka sebelumnya masih ditampilkan.');
             polaLoading = true;
-            $('#panelPendaftaranPola select, #kembaliPola, #tbodyPola button').prop('disabled', true);
+            $('#filterPolaLevel, #filterPolaTahun, #filterPolaBulan, #filterPolaMinggu, #filterPolaTanggal, #kembaliPola, #tbodyPola button, #polaTpqPendaftar, #polaTpqSemua').prop('disabled', true);
             destroyPolaCharts();
             $('#polaDetail, #polaJalur, #polaRingkasan, #polaPeriode').prop('hidden', true);
             $('#polaInfo').removeClass('alert-danger').addClass('alert-info').text('Memuat pola pendaftaran…');
@@ -4422,7 +4568,9 @@
                     tahun_akhir_pendaftaran: $('#filterTahunPendaftaranAkhir').val() || '',
                     pola_tahun: polaTahun,
                     pola_bulan: polaBulan,
-                    pola_tanggal: polaTanggal
+                    pola_tanggal: polaTanggal,
+                    pola_level: polaState.level,
+                    pola_minggu: polaState.minggu
                 },
                 dataType: 'json',
                 success: function(response) {
@@ -4435,6 +4583,7 @@
                         updateSantriInfografisDOM(response.data);
                         lastSantriTotal = $('#txtTotalValidSantri').text().trim();
                         committedSantriFilters = snapshotSantriFilters();
+                        tampilanPendaftaranCommitted = pendaftaranTampilan;
                     } else {
                         $('#polaDetail, #polaJalur, #polaRingkasan, #polaPeriode').prop('hidden', false);
                         rollbackSantriFilters();
@@ -4490,7 +4639,7 @@
         $('#filterPolaMinggu').on('change', function() {
             polaState.minggu = $(this).val() || '';
             polaState.level = 2;
-            tampilPola(); simpanPola();
+            fetchFilteredSantriStats();
         });
         $('#filterPolaTanggal').on('change', function() {
             if ($(this).val()) pilihTanggalPola($(this).val());
@@ -4512,10 +4661,26 @@
                 var day = week.days.filter(function(row) { return row.tanggal === polaTanggal && polaNumber(row.jumlah) !== null; })[0] || week.days.filter(function(row) { return polaNumber(row.jumlah) !== null; })[0];
                 if (!day) { tampilPola(); $('#polaInfo').text('Tanggal belum tersedia.'); return; }
                 pilihTanggalPola(day.tanggal);
-            } else { polaState.level = target; tampilPola(); simpanPola(); }
+            } else if (target !== polaState.level) { polaState.level = target; fetchFilteredSantriStats(); }
         });
         $('#kembaliPola').on('click', function() {
-            if (!polaLoading && polaState.level > 0) { polaState.level--; tampilPola(); simpanPola(); }
+            if (polaLoading) return;
+            if (polaState.level > 0) {
+                polaState.level--;
+                fetchFilteredSantriStats();
+            } else {
+                setTampilanPendaftaran('tren');
+                tampilanPendaftaranCommitted = 'tren';
+            }
+        });
+
+        $('#polaTpqPendaftar').on('click', function() {
+            polaTampilkanSemuaTpq = false;
+            renderDetailPola();
+        });
+        $('#polaTpqSemua').on('click', function() {
+            polaTampilkanSemuaTpq = true;
+            renderDetailPola();
         });
 
         $('.btn-toggle-santri-status').on('click', function(e) {
@@ -4637,7 +4802,7 @@
     }
 
     // Helper untuk memuat html2canvas secara dinamis jika diperlukan
-    function ensureHtml2Canvas(callback) {
+    function ensureHtml2Canvas(callback, onError) {
         if (typeof html2canvas !== 'undefined') {
             callback();
         } else {
@@ -4645,175 +4810,21 @@
             script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
             script.onload = callback;
             script.onerror = function() {
-                if (typeof toastr !== 'undefined') {
-                    toastr.error('Gagal memuat library html2canvas.');
-                }
+                if (typeof onError === 'function') onError();
             };
             document.head.appendChild(script);
         }
     }
 
-    // Salin Gambar PNG ke Clipboard
-    function copyGuruInfographicPNG() {
-        var $btn = $('#btnCopyGuruInfographic');
-        var originalHtml = $btn.html();
-        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyalin...');
-
-        ensureHtml2Canvas(function() {
-            var targetEl = document.getElementById('infografis-card-print');
-            if (!targetEl) {
-                $btn.prop('disabled', false).html(originalHtml);
-                return;
-            }
-
-            var captureOptions = {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                scrollX: 0,
-                scrollY: 0,
-                onclone: function(clonedDoc) {
-                    var origCard = document.getElementById('infografis-card-print');
-                    var clonedCard = clonedDoc.getElementById('infografis-card-print');
-                    if (origCard && clonedCard) {
-                        var origCanvases = origCard.querySelectorAll('canvas');
-                        var clonedCanvases = clonedCard.querySelectorAll('canvas');
-                        for (var i = 0; i < origCanvases.length; i++) {
-                            if (clonedCanvases[i]) {
-                                var ctx = clonedCanvases[i].getContext('2d');
-                                if (ctx) {
-                                    ctx.drawImage(origCanvases[i], 0, 0);
-                                }
-                            }
-                        }
-                    }
-                }
-            };
-
-            html2canvas(targetEl, captureOptions).then(function(canvas) {
-                canvas.toBlob(function(blob) {
-                    if (!blob) {
-                        $btn.prop('disabled', false).html(originalHtml);
-                        if (typeof toastr !== 'undefined') toastr.error('Gagal membuat gambar PNG.');
-                        return;
-                    }
-
-                    if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
-                        var item = new ClipboardItem({ 'image/png': blob });
-                        navigator.clipboard.write([item]).then(function() {
-                            $btn.prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Tersalin!');
-                            setTimeout(function() { $btn.html(originalHtml); }, 2500);
-
-                            if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Gambar Berhasil Disalin!',
-                                    text: 'Infografis telah disalin ke clipboard sebagai PNG. Anda dapat langsung menempelkannya (Ctrl + V) ke WhatsApp, Word, dll.',
-                                    timer: 3500,
-                                    showConfirmButton: false
-                                });
-                            } else if (typeof toastr !== 'undefined') {
-                                toastr.success('Gambar PNG berhasil disalin ke clipboard! (Ctrl + V)');
-                            }
-                        }).catch(function(err) {
-                            console.warn('Clipboard write gagal, fallback download:', err);
-                            triggerDownloadCanvasPNG(canvas);
-                            $btn.prop('disabled', false).html(originalHtml);
-                            if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    icon: 'info',
-                                    title: 'Clipboard Dibatasi Browser',
-                                    text: 'Direct clipboard copy dibatasi oleh browser/koneksi non-HTTPS. File gambar PNG telah otomatis diunduh ke komputer Anda!',
-                                    timer: 4500,
-                                    showConfirmButton: true
-                                });
-                            } else if (typeof toastr !== 'undefined') {
-                                toastr.info('Clipboard dibatasi browser. Gambar PNG otomatis diunduh.');
-                            }
-                        });
-                    } else {
-                        triggerDownloadCanvasPNG(canvas);
-                        $btn.prop('disabled', false).html(originalHtml);
-                        if (typeof Swal !== 'undefined') {
-                            Swal.fire({
-                                icon: 'info',
-                                title: 'Gambar Telah Diunduh',
-                                text: 'Browser belum mendukung direct clipboard copy. File gambar PNG telah otomatis diunduh ke komputer Anda!',
-                                timer: 4500,
-                                showConfirmButton: true
-                            });
-                        } else if (typeof toastr !== 'undefined') {
-                            toastr.info('Direct clipboard tidak didukung. File PNG telah diunduh.');
-                        }
-                    }
-                }, 'image/png');
-            }).catch(function(err) {
-                console.error('Error html2canvas capture:', err);
-                $btn.prop('disabled', false).html(originalHtml);
-                if (typeof toastr !== 'undefined') toastr.error('Terjadi kesalahan saat capture infografis.');
-            });
-        });
-    }
-
-    // Unduh File Gambar PNG
     function downloadGuruInfographicPNG() {
-        var $btn = $('#btnDownloadGuruInfographic');
-        var originalHtml = $btn.html();
-        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
-
-        ensureHtml2Canvas(function() {
-            var targetEl = document.getElementById('infografis-card-print');
-            if (!targetEl) {
-                $btn.prop('disabled', false).html(originalHtml);
-                return;
-            }
-
-            var captureOptions = {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                scrollX: 0,
-                scrollY: 0,
-                onclone: function(clonedDoc) {
-                    var origCard = document.getElementById('infografis-card-print');
-                    var clonedCard = clonedDoc.getElementById('infografis-card-print');
-                    if (origCard && clonedCard) {
-                        var origCanvases = origCard.querySelectorAll('canvas');
-                        var clonedCanvases = clonedCard.querySelectorAll('canvas');
-                        for (var i = 0; i < origCanvases.length; i++) {
-                            if (clonedCanvases[i]) {
-                                var ctx = clonedCanvases[i].getContext('2d');
-                                if (ctx) {
-                                    ctx.drawImage(origCanvases[i], 0, 0);
-                                }
-                            }
-                        }
-                    }
-                }
-            };
-
-            html2canvas(targetEl, captureOptions).then(function(canvas) {
-                triggerDownloadCanvasPNG(canvas);
-                $btn.prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Terunduh!');
-                setTimeout(function() { $btn.html(originalHtml); }, 2500);
-            }).catch(function(err) {
-                console.error('Error html2canvas capture:', err);
-                $btn.prop('disabled', false).html(originalHtml);
-                if (typeof toastr !== 'undefined') toastr.error('Gagal mengunduh gambar infografis.');
-            });
-        });
+        downloadInfographicPNG('Guru', 'infografis-card-print');
     }
 
     // ==================== CETAK & EXPORT INFOGRAFIS SANTRI ====================
     function printSantriInfographic() {
         var $printContent = $('#infografis-santri-card-print').clone();
-        // Cetak hanya tab yang sedang dilihat, tanpa mengubah tab pada halaman.
-        var polaAktif = $('#panelPendaftaranPola').hasClass('active');
-        $printContent.find(polaAktif ? '#panelPendaftaranTren' : '#panelPendaftaranPola').remove();
-        $printContent.find('.nav-tabs').remove();
-        ['filterModeTahunPendaftaran', 'filterTahunPendaftaranMulai', 'filterTahunPendaftaranAkhir', 'filterPolaTahun', 'filterPolaBulan'].forEach(function(id) {
+        // Cetak tren tahunan dan pola drill-down dalam satu layout.
+        ['filterModeTahunPendaftaran', 'filterTahunPendaftaranMulai', 'filterTahunPendaftaranAkhir', 'filterPolaLevel', 'filterPolaTahun', 'filterPolaBulan', 'filterPolaMinggu', 'filterPolaTanggal'].forEach(function(id) {
             var $original = $('#' + id);
             var label = $original.find('option:selected').text() || '—';
             $printContent.find('#' + id).replaceWith($('<span class="font-weight-bold mr-2">').text(label));
@@ -4842,19 +4853,17 @@
                 console.error('Error converting pendaftaran canvas:', e);
             }
         }
-        if (polaAktif) {
-            var canvas = document.getElementById('chartPola');
-            if (canvas && !$('#wrapperPola').prop('hidden')) {
-                try {
-                    var img = document.createElement('img');
-                    img.src = canvas.toDataURL('image/png');
-                    img.alt = canvas.getAttribute('aria-label') || '';
-                    img.style.cssText = 'width:100%;height:auto;max-height:280px;object-fit:contain;display:block';
-                    $printContent.find('#chartPola').replaceWith(img);
-                } catch (e) {
-                    $printContent.find('#wrapperPola').remove();
-                    console.error('Error converting pola canvas:', e);
-                }
+        var canvasPola = document.getElementById('chartPola');
+        if (canvasPola && !$('#wrapperPola').prop('hidden')) {
+            try {
+                var imgPola = document.createElement('img');
+                imgPola.src = canvasPola.toDataURL('image/png');
+                imgPola.alt = canvasPola.getAttribute('aria-label') || '';
+                imgPola.style.cssText = 'width:100%;height:auto;max-height:280px;object-fit:contain;display:block';
+                $printContent.find('#chartPola').replaceWith(imgPola);
+            } catch (e) {
+                $printContent.find('#wrapperPola').remove();
+                console.error('Error converting pola canvas:', e);
             }
         }
 
@@ -4931,7 +4940,7 @@
             '@page { size: A4 portrait; margin: 8mm 10mm; }' +
             '* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }' +
             'body { background: #ffffff !important; margin: 0; padding: 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }' +
-            '#pendaftaranTableContainer, #panelPendaftaranPola .table-responsive { overflow: visible !important; } #panelPendaftaranPola [id^="wrapperPola"] { min-width: 0 !important; } #panelPendaftaranPola tr { break-inside: avoid; } #tblPendaftaranAwal { min-width: 0 !important; width: 100% !important; font-size: 8px; table-layout: fixed; } #tblPendaftaranAwal th, #tblPendaftaranAwal td { overflow-wrap: anywhere; padding: 2px; } #pendaftaranTableContainer tr { break-inside: avoid; } [hidden] { display: none !important; }' +
+            '#pendaftaranTableContainer, #pendaftaranIsi .table-responsive { overflow: visible !important; } #wrapperPola { min-width: 0 !important; } #pendaftaranIsi tr { break-inside: avoid; } #tblPendaftaranAwal { min-width: 0 !important; width: 100% !important; font-size: 8px; table-layout: fixed; } #tblPendaftaranAwal th, #tblPendaftaranAwal td { overflow-wrap: anywhere; padding: 2px; } [hidden] { display: none !important; }' +
             stylesCss +
             '</style>' +
             '</head>' +
@@ -4952,168 +4961,205 @@
         }, 500);
     }
 
-    // Salin Gambar PNG Santri ke Clipboard
-    function copySantriInfographicPNG() {
-        var $btn = $('#btnCopySantriInfographic');
-        var originalHtml = $btn.html();
-        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyalin...');
-
-        ensureHtml2Canvas(function() {
-            var targetEl = document.getElementById('infografis-santri-card-print');
-            if (!targetEl) {
-                $btn.prop('disabled', false).html(originalHtml);
-                return;
-            }
-
-            var captureOptions = {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                scrollX: 0,
-                scrollY: 0,
-                onclone: function(clonedDoc) {
-                    var origCard = document.getElementById('infografis-santri-card-print');
-                    var clonedCard = clonedDoc.getElementById('infografis-santri-card-print');
-                    if (origCard && clonedCard) {
-                        var origCanvases = origCard.querySelectorAll('canvas');
-                        var clonedCanvases = clonedCard.querySelectorAll('canvas');
-                        for (var i = 0; i < origCanvases.length; i++) {
-                            if (clonedCanvases[i]) {
-                                var ctx = clonedCanvases[i].getContext('2d');
-                                if (ctx) {
-                                    ctx.drawImage(origCanvases[i], 0, 0);
-                                }
-                            }
-                        }
-                    }
-                }
-            };
-
-            html2canvas(targetEl, captureOptions).then(function(canvas) {
-                canvas.toBlob(function(blob) {
-                    if (!blob) {
-                        $btn.prop('disabled', false).html(originalHtml);
-                        if (typeof toastr !== 'undefined') toastr.error('Gagal membuat gambar PNG.');
-                        return;
-                    }
-
-                    if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
-                        var item = new ClipboardItem({ 'image/png': blob });
-                        navigator.clipboard.write([item]).then(function() {
-                            $btn.prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Tersalin!');
-                            setTimeout(function() { $btn.html(originalHtml); }, 2500);
-
-                            if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Gambar Berhasil Disalin!',
-                                    text: 'Infografis santri telah disalin ke clipboard sebagai PNG. Anda dapat langsung menempelkannya (Ctrl + V) ke WhatsApp, Word, dll.',
-                                    timer: 3500,
-                                    showConfirmButton: false
-                                });
-                            } else if (typeof toastr !== 'undefined') {
-                                toastr.success('Gambar PNG berhasil disalin ke clipboard! (Ctrl + V)');
-                            }
-                        }).catch(function(err) {
-                            console.warn('Clipboard write gagal, fallback download:', err);
-                            triggerDownloadCanvasPNG(canvas, 'Infografis-Statistik-Santri-TPQ-' + new Date().toISOString().slice(0, 10) + '.png');
-                            $btn.prop('disabled', false).html(originalHtml);
-                            if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    icon: 'info',
-                                    title: 'Clipboard Dibatasi Browser',
-                                    text: 'Direct clipboard copy dibatasi oleh browser/koneksi non-HTTPS. File gambar PNG telah otomatis diunduh ke komputer Anda!',
-                                    timer: 4500,
-                                    showConfirmButton: true
-                                });
-                            } else if (typeof toastr !== 'undefined') {
-                                toastr.info('Clipboard dibatasi browser. Gambar PNG otomatis diunduh.');
-                            }
-                        });
-                    } else {
-                        triggerDownloadCanvasPNG(canvas, 'Infografis-Statistik-Santri-TPQ-' + new Date().toISOString().slice(0, 10) + '.png');
-                        $btn.prop('disabled', false).html(originalHtml);
-                        if (typeof Swal !== 'undefined') {
-                            Swal.fire({
-                                icon: 'info',
-                                title: 'Gambar Telah Diunduh',
-                                text: 'Browser belum mendukung direct clipboard copy. File gambar PNG telah otomatis diunduh ke komputer Anda!',
-                                timer: 4500,
-                                showConfirmButton: true
-                            });
-                        } else if (typeof toastr !== 'undefined') {
-                            toastr.info('Direct clipboard tidak didukung. File PNG telah diunduh.');
-                        }
-                    }
-                }, 'image/png');
-            }).catch(function(err) {
-                console.error('Error html2canvas capture:', err);
-                $btn.prop('disabled', false).html(originalHtml);
-                if (typeof toastr !== 'undefined') toastr.error('Terjadi kesalahan saat capture infografis santri.');
-            });
-        });
-    }
-
     // Unduh File Gambar PNG Santri
     function downloadSantriInfographicPNG() {
-        var $btn = $('#btnDownloadSantriInfographic');
-        var originalHtml = $btn.html();
-        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
-
-        ensureHtml2Canvas(function() {
-            var targetEl = document.getElementById('infografis-santri-card-print');
-            if (!targetEl) {
-                $btn.prop('disabled', false).html(originalHtml);
-                return;
-            }
-
-            var captureOptions = {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                scrollX: 0,
-                scrollY: 0,
-                onclone: function(clonedDoc) {
-                    var origCard = document.getElementById('infografis-santri-card-print');
-                    var clonedCard = clonedDoc.getElementById('infografis-santri-card-print');
-                    if (origCard && clonedCard) {
-                        var origCanvases = origCard.querySelectorAll('canvas');
-                        var clonedCanvases = clonedCard.querySelectorAll('canvas');
-                        for (var i = 0; i < origCanvases.length; i++) {
-                            if (clonedCanvases[i]) {
-                                var ctx = clonedCanvases[i].getContext('2d');
-                                if (ctx) {
-                                    ctx.drawImage(origCanvases[i], 0, 0);
-                                }
-                            }
-                        }
-                    }
-                }
-            };
-
-            html2canvas(targetEl, captureOptions).then(function(canvas) {
-                var fileName = 'Infografis-Statistik-Santri-TPQ-' + new Date().toISOString().slice(0, 10) + '.png';
-                triggerDownloadCanvasPNG(canvas, fileName);
-                $btn.prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Terunduh!');
-                setTimeout(function() { $btn.html(originalHtml); }, 2500);
-            }).catch(function(err) {
-                console.error('Error html2canvas capture:', err);
-                $btn.prop('disabled', false).html(originalHtml);
-                if (typeof toastr !== 'undefined') toastr.error('Gagal mengunduh gambar infografis santri.');
-            });
-        });
+        downloadInfographicPNG('Santri', 'infografis-santri-card-print');
     }
 
-    function triggerDownloadCanvasPNG(canvas, customFilename) {
-        var link = document.createElement('a');
+    function downloadInfographicPNG(kind, targetId) {
+        var $btn = $('#btnDownload' + kind + 'Infographic');
+        if ($btn.prop('disabled')) return;
+        var originalHtml = $btn.data('pngOriginalHtml') || $btn.html();
+        $btn.data('pngOriginalHtml', originalHtml);
+        clearTimeout($btn.data('pngResetTimer'));
+        var $progress = $('#download' + kind + 'PngProgress').stop(true, true);
+        var $stage = $('#download' + kind + 'PngStage');
+        var $percent = $('#download' + kind + 'PngPercent');
+        var $bar = $('#download' + kind + 'PngBar');
+        var startedAt = Date.now();
+        var progressTimer = null;
+        var progressFinished = false;
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
+        $progress.show();
+
+        function setProgress(percent, stage) {
+            percent = Math.max(0, Math.min(100, Math.round(percent)));
+            $stage.text(stage);
+            $percent.text(percent + '%');
+            $bar.css('width', percent + '%').attr('aria-valuenow', percent);
+        }
+
+        function finishDownload(success) {
+            if (progressFinished) return;
+            progressFinished = true;
+            if (progressTimer) clearInterval(progressTimer);
+            setProgress(success ? 100 : 0, success ? 'Selesai' : 'Gagal');
+            $btn.prop('disabled', false).html(success ? '<i class="fas fa-check mr-1"></i> Unduhan dimulai' : originalHtml);
+            if (!success) $progress.hide();
+            else $btn.data('pngResetTimer', setTimeout(function() {
+                $btn.html(originalHtml);
+                $progress.fadeOut(250);
+            }, 1200));
+        }
+
+        // html2canvas tidak menyediakan callback progres; angka capture adalah estimasi,
+        // lalu berpindah ke tahap encode dan unduh setelah render selesai.
+        setProgress(2, 'Menyiapkan gambar (perkiraan)');
+        progressTimer = setInterval(function() {
+            var elapsed = Date.now() - startedAt;
+            var estimate = Math.min(84, 2 + 82 * (1 - Math.exp(-elapsed / 9000)));
+            setProgress(estimate, 'Merender infografis (perkiraan)');
+        }, 250);
+
+        function failDownload(message) {
+            if (typeof toastr !== 'undefined') toastr.error(message || 'Gagal merender infografis PNG. Coba kembali atau gunakan Cetak PDF.');
+            finishDownload(false);
+        }
+
+        // Beri browser kesempatan melukis spinner sebelum html2canvas mengukur DOM.
+        setTimeout(function() {
+            requestAnimationFrame(function() {
+                requestAnimationFrame(function() {
+                    try {
+                        ensureHtml2Canvas(function() {
+                            Promise.resolve().then(function() {
+                                var targetEl = document.getElementById(targetId);
+                                if (!targetEl) throw new Error('Bagian infografis tidak ditemukan.');
+                                if (!targetEl.getClientRects().length || !targetEl.clientWidth || !targetEl.offsetHeight) throw new Error('Bagian infografis tidak terlihat.');
+                                if (typeof html2canvas !== 'function') throw new Error('Library html2canvas tidak tersedia.');
+                                return html2canvas(targetEl, getInfographicCaptureOptions(targetEl));
+                            }).then(function(canvas) {
+                                var fileName = 'Infografis-Statistik-' + kind + '-TPQ-' + new Date().toISOString().slice(0, 10) + '.png';
+                                if (progressTimer) clearInterval(progressTimer);
+                                setProgress(92, 'Menyimpan PNG');
+                                triggerDownloadCanvasPNG(canvas, fileName, finishDownload, setProgress);
+                            }).catch(function(err) {
+                                console.error('Error html2canvas capture:', err);
+                                failDownload('Gagal merender infografis PNG. Coba unduh lagi atau gunakan Cetak PDF.');
+                            });
+                        }, function() { failDownload('Gagal memuat html2canvas. Periksa koneksi, lalu coba lagi.'); });
+                    } catch (err) {
+                        console.error('Gagal menyiapkan unduhan PNG:', err);
+                        failDownload('Gagal menyiapkan unduhan PNG. Coba lagi.');
+                    }
+                });
+            });
+        }, 60);
+    }
+
+    function getInfographicCaptureOptions(targetEl) {
+        var bounds = targetEl.getBoundingClientRect();
+        var width = Math.max(Math.floor(bounds.width), targetEl.clientWidth || 0, 1);
+        var height = Math.max(targetEl.scrollHeight || 0, targetEl.offsetHeight || 0, 1);
+        var maxPixels = 5500000;
+        var maxDimension = 8000;
+        var scale = Math.min(1, Math.sqrt(maxPixels / (width * height)), maxDimension / width, maxDimension / height);
+
+        return {
+            scale: scale,
+            width: width,
+            height: height,
+            windowWidth: width,
+            windowHeight: height,
+            useCORS: true,
+            imageTimeout: 8000,
+            backgroundColor: '#ffffff',
+            logging: false,
+            scrollX: 0,
+            scrollY: 0,
+            onclone: function(clonedDoc) {
+                var clone = clonedDoc.getElementById(targetEl.id);
+                if (!clone) return;
+                clone.style.width = width + 'px';
+                clone.style.maxWidth = 'none';
+                clone.style.marginLeft = '0';
+                clone.style.marginRight = '0';
+                clone.style.boxSizing = 'border-box';
+                var sourceCanvases = targetEl.querySelectorAll('canvas');
+                clone.querySelectorAll('canvas').forEach(function(clonedCanvas, index) {
+                    var sourceCanvas = sourceCanvases[index];
+                    try {
+                        if (!sourceCanvas || sourceCanvas.width < 1 || sourceCanvas.height < 1 || !sourceCanvas.getClientRects().length || getComputedStyle(sourceCanvas).visibility === 'hidden') return;
+                        var copy = clonedCanvas.cloneNode(false);
+                        copy.width = sourceCanvas.width;
+                        copy.height = sourceCanvas.height;
+                        var copyContext = copy.getContext('2d');
+                        if (!copyContext) return;
+                        copyContext.drawImage(sourceCanvas, 0, 0);
+                        clonedCanvas.parentNode.replaceChild(copy, clonedCanvas);
+                    } catch (error) {
+                        // Canvas tersembunyi/kosong tidak boleh menggagalkan capture seluruh infografis.
+                        console.warn('Canvas dilewati saat capture PNG:', clonedCanvas.id, error);
+                    }
+                });
+                clone.querySelectorAll('.no-print').forEach(function(element) {
+                    if (element.tagName !== 'CANVAS' && !element.querySelector('canvas')) element.remove();
+                });
+            }
+        };
+    }
+
+    function triggerDownloadCanvasPNG(canvas, customFilename, onComplete, onProgress) {
         var dateStr = new Date().toISOString().slice(0, 10);
-        link.download = customFilename || ('Infografis-Statistik-Guru-TPQ-' + dateStr + '.png');
-        link.href = canvas.toDataURL('image/png', 1.0);
-        link.click();
-        if (typeof toastr !== 'undefined') {
-            toastr.info('File gambar PNG infografis berhasil diunduh.');
+        var filename = customFilename || ('Infografis-Statistik-Guru-TPQ-' + dateStr + '.png');
+        var finish = function(success) {
+            if (typeof onComplete === 'function') onComplete(success);
+        };
+        var download = function(blob) {
+            if (!blob || !blob.size) {
+                if (typeof toastr !== 'undefined') toastr.error('Browser gagal membuat file PNG. Coba gunakan Cetak PDF.');
+                finish(false);
+                return;
+            }
+            var url;
+            var link;
+            try {
+                url = URL.createObjectURL(blob);
+                link = document.createElement('a');
+                link.download = filename;
+                link.href = url;
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+            } catch (error) {
+                console.error('Gagal memulai unduhan PNG:', error);
+                if (url) URL.revokeObjectURL(url);
+                if (typeof toastr !== 'undefined') toastr.error('Gagal memulai unduhan PNG. Coba lagi.');
+                finish(false);
+                return;
+            } finally {
+                if (link && link.parentNode) link.parentNode.removeChild(link);
+            }
+            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+            if (typeof toastr !== 'undefined') toastr.info('Unduhan gambar PNG infografis dimulai.');
+            finish(true);
+        };
+
+        if (!canvas || !canvas.width || !canvas.height) {
+            download(null);
+            return;
+        }
+        if (canvas && typeof canvas.toBlob === 'function') {
+            try {
+                if (typeof onProgress === 'function') onProgress(96, 'Mengodekan file PNG');
+                canvas.toBlob(download, 'image/png');
+            } catch (error) {
+                console.error('Gagal mengubah canvas menjadi PNG:', error);
+                download(null);
+            }
+            return;
+        }
+        try {
+            if (typeof onProgress === 'function') onProgress(96, 'Mengodekan file PNG');
+            var dataUrl = canvas.toDataURL('image/png');
+            var fallbackBlob = fetch(dataUrl).then(function(response) { return response.blob(); });
+            fallbackBlob.then(download).catch(function(error) {
+                console.error('Fallback PNG gagal:', error);
+                download(null);
+            });
+        } catch (error) {
+            console.error('Gagal membuat data PNG:', error);
+            download(null);
         }
     }
 </script>

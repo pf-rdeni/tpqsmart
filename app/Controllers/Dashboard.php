@@ -3106,7 +3106,7 @@ class Dashboard extends BaseController
      * @param string|null $idTahunAjaran
      * @return array
      */
-    private function getStatistikPendaftaranAwal(array $targetTpqList, string $mode = 'range', ?string $start = null, ?string $end = null, ?string $polaTahun = null, ?string $polaBulan = null, ?string $polaTanggal = null): array
+    private function getStatistikPendaftaranAwal(array $targetTpqList, string $mode = 'range', ?string $start = null, ?string $end = null, ?string $polaTahun = null, ?string $polaBulan = null, ?string $polaTanggal = null, ?string $polaLevel = null, ?string $polaMinggu = null): array
     {
         $now = new \DateTimeImmutable('now', new \DateTimeZone(config('App')->appTimezone));
         $tahunSaatIni = (int) $now->format('Y') - ((int) $now->format('n') < 7 ? 1 : 0);
@@ -3224,12 +3224,12 @@ class Dashboard extends BaseController
             'items' => array_values($items),
             'total_per_tahun' => $totals,
             'grand_total' => count(array_filter($totals, static function ($value) { return $value !== null; })) ? array_sum($totals) : null,
-            'pola_pendaftaran' => $this->getPolaPendaftaran($targetTpqList, $tahunTersedia, $polaTahun, $polaBulan, $now, $polaTanggal),
+            'pola_pendaftaran' => $this->getPolaPendaftaran($targetTpqList, $tahunTersedia, $polaTahun, $polaBulan, $now, $polaTanggal, $polaLevel, $polaMinggu),
         ];
     }
 
     /** Pola dihitung dari tanggal yang valid dalam TA, termasuk sumber estimasi. */
-    private function getPolaPendaftaran(array $targetTpqList, array $opsiTahun, ?string $polaTahun, ?string $polaBulan, \DateTimeImmutable $now, ?string $polaTanggal = null): array
+    private function getPolaPendaftaran(array $targetTpqList, array $opsiTahun, ?string $polaTahun, ?string $polaBulan, \DateTimeImmutable $now, ?string $polaTanggal = null, ?string $polaLevel = null, ?string $polaMinggu = null): array
     {
         $tahunSaatIni = (int) $now->format('Y') - ((int) $now->format('n') < 7 ? 1 : 0);
         $tahun = $polaTahun !== null && preg_match('/^[0-9]{4}$/D', $polaTahun)
@@ -3281,14 +3281,15 @@ class Dashboard extends BaseController
                     }
                     if ($tanggalDipilih <= $hariIni->format('Y-m-d')) {
                         $awalTanggal = new \DateTimeImmutable($tanggalDipilih . ' 00:00:00', $now->getTimezone());
+                        $hourExpression = $this->db->DBDriver === 'SQLite3' ? "CAST(strftime('%H', WaktuDaftar) AS INTEGER)" : 'HOUR(WaktuDaftar)';
                         $queryJam = $this->db->table('tbl_santri_pendaftaran_awal')
-                            ->select('HOUR(WaktuDaftar) AS jam, COUNT(DISTINCT IdSantri) AS jumlah', false)
+                            ->select($hourExpression . ' AS jam, COUNT(DISTINCT IdSantri) AS jumlah', false)
                             ->whereIn('IdTpq', array_column($targetTpqList, 'IdTpq'))
                             ->where('IdTahunAjaran', $idTahun)
                             ->where('WaktuDaftar >=', $awalTanggal->format('Y-m-d H:i:s'))
                             ->where('WaktuDaftar <', $awalTanggal->modify('+1 day')->format('Y-m-d H:i:s'))
                             ->where('WaktuDaftar <=', $now->format('Y-m-d H:i:s'))
-                            ->groupBy('HOUR(WaktuDaftar)', false)
+                            ->groupBy($hourExpression, false)
                             ->get();
                         if ($queryJam === false) {
                             throw new \RuntimeException('Query pola pendaftaran per jam gagal.');
@@ -3354,6 +3355,55 @@ class Dashboard extends BaseController
         }
         $totalBulan = $bulanan[$bulan]['jumlah'];
 
+        // Sama dengan pengelompokan harian grafik: awal bulan, lalu setiap Senin.
+        $mingguList = [];
+        foreach ($harian as $hari) {
+            if (!$mingguList || $hari['nomor_hari'] === 1) {
+                $mingguList[] = ['minggu_mulai' => $hari['tanggal'], 'minggu_akhir' => $hari['tanggal']];
+            }
+            $mingguList[count($mingguList) - 1]['minggu_akhir'] = $hari['tanggal'];
+        }
+        $mingguDipilih = null;
+        foreach ($mingguList as $index => &$minggu) {
+            $minggu['label'] = 'Minggu ' . ($index + 1) . ' (' . $minggu['minggu_mulai'] . ' – ' . $minggu['minggu_akhir'] . ')';
+            if ($polaMinggu === $minggu['minggu_mulai']) {
+                $mingguDipilih = $minggu;
+            }
+        }
+        unset($minggu);
+        if ($mingguDipilih === null) {
+            foreach ($mingguList as $minggu) {
+                if ($tanggalDipilih >= $minggu['minggu_mulai'] && $tanggalDipilih <= $minggu['minggu_akhir']) {
+                    $mingguDipilih = $minggu;
+                    break;
+                }
+            }
+        }
+        $level = $polaLevel !== null && preg_match('/^[0-3]$/D', $polaLevel) ? (int) $polaLevel : 0;
+        $awalBulan = new \DateTimeImmutable($bulan . '-01 00:00:00', $now->getTimezone());
+        $awalDetail = [$awal, $awalBulan, new \DateTimeImmutable($mingguDipilih['minggu_mulai'], $now->getTimezone()), new \DateTimeImmutable($tanggalDipilih, $now->getTimezone())][$level];
+        $akhirDetail = [$akhirEksklusif, $awalBulan->modify('+1 month'), (new \DateTimeImmutable($mingguDipilih['minggu_akhir'], $now->getTimezone()))->modify('+1 day'), $awalDetail->modify('+1 day')][$level];
+        $periodeDetail = [
+            'label' => $awalDetail->format('Y-m-d') . ' – ' . $akhirDetail->modify('-1 day')->format('Y-m-d'),
+            'awal' => $awalDetail->format('Y-m-d'),
+            'akhir' => $akhirDetail->modify('-1 day')->format('Y-m-d'),
+            'akhir_eksklusif' => $akhirDetail->format('Y-m-d H:i:s'),
+        ];
+        $detailTpq = null;
+        $detailError = false;
+        try {
+            if (!$tersedia) {
+                throw new \RuntimeException('Sumber pola pendaftaran tidak tersedia.');
+            }
+            if ($awalDetail <= $now) {
+                $detailTpq = $this->getDetailPolaTpq($targetTpqList, $idTahun, $awalDetail, $akhirDetail, $now);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Detail pola pendaftaran gagal dimuat: {message}', ['message' => $e->getMessage()]);
+            $detailError = true;
+            $detailTpq = null;
+        }
+
         return [
             'tersedia' => $tersedia,
             'error' => $error,
@@ -3367,6 +3417,13 @@ class Dashboard extends BaseController
             'per_tanggal' => $hariIni->format('Y-m-d'),
             'bulan_dipilih' => $bulan,
             'tanggal_dipilih' => $tanggalDipilih,
+            'level' => $level,
+            'minggu_mulai' => $mingguDipilih['minggu_mulai'],
+            'minggu_akhir' => $mingguDipilih['minggu_akhir'],
+            'opsi_minggu' => $mingguList,
+            'periode_detail' => $periodeDetail,
+            'detail_tpq' => $detailTpq,
+            'detail_error' => $detailError,
             'per_jam' => $perJam,
             'opsi_bulan' => array_map(static function ($item) { return ['value' => $item['bulan'], 'label' => $item['label']]; }, array_values($bulanan)),
             'bulanan' => array_values($bulanan),
@@ -3377,7 +3434,87 @@ class Dashboard extends BaseController
         ];
     }
 
-    public function getRingkasanStatistikSantri($idTpq = 0, $kelurahan = '', $status = '1', $idTahunAjaran = null, string $modeTahunPendaftaran = 'range', ?string $tahunMulaiPendaftaran = null, ?string $tahunAkhirPendaftaran = null, ?string $polaTahun = null, ?string $polaBulan = null, ?string $polaTanggal = null)
+    /** Dua query agregat; identitas santri tidak keluar dari database. */
+    private function getDetailPolaTpq(array $targetTpqList, string $idTahun, \DateTimeImmutable $awal, \DateTimeImmutable $akhir, \DateTimeImmutable $now): array
+    {
+        $items = [];
+        foreach ($targetTpqList as $tpq) {
+            $items[(string) $tpq['IdTpq']] = [
+                'IdTpq' => (string) $tpq['IdTpq'],
+                'NamaTpq' => $tpq['NamaTpq'],
+                'KelurahanDesa' => $tpq['KelurahanDesa'],
+                'jumlah' => 0,
+                'kelas' => [],
+            ];
+        }
+        if (!$items) {
+            return [];
+        }
+
+        $snapshot = $this->db->table('tbl_santri_pendaftaran_awal')
+            ->distinct()->select('IdTpq, IdSantri')
+            ->whereIn('IdTpq', array_column($targetTpqList, 'IdTpq'))
+            ->where('IdTahunAjaran', $idTahun)
+            ->where('WaktuDaftar >=', $awal->format('Y-m-d H:i:s'))
+            ->where('WaktuDaftar <', $akhir->format('Y-m-d H:i:s'))
+            ->where('WaktuDaftar <=', $now->format('Y-m-d H:i:s'))
+            ->getCompiledSelect();
+        $totals = $this->db->query('SELECT p.IdTpq, COUNT(*) AS jumlah FROM (' . $snapshot . ') p GROUP BY p.IdTpq');
+        if ($totals === false) {
+            throw new \RuntimeException('Query total detail pola gagal.');
+        }
+        foreach ($totals->getResultArray() as $row) {
+            $id = (string) $row['IdTpq'];
+            if (!isset($items[$id])) {
+                throw new \RuntimeException('IdTpq snapshot tidak cocok dengan TPQ target.');
+            }
+            $items[$id]['jumlah'] = (int) $row['jumlah'];
+        }
+
+        // Perbandingan byte menghindari konflik collation dan kecocokan ID yang tidak eksak.
+        $binaryType = $this->db->DBDriver === 'SQLite3' ? 'BLOB' : 'BINARY';
+        $binary = static function (string $column) use ($binaryType): string {
+            return 'CAST(' . $column . ' AS ' . $binaryType . ')';
+        };
+        $ks = $this->db->protectIdentifiers($this->db->prefixTable('tbl_kelas_santri'));
+        $kelas = $this->db->protectIdentifiers($this->db->prefixTable('tbl_kelas'));
+        $kelasId = $binary('ks.IdKelas');
+        $validKelas = "CASE WHEN ks.IdKelas IS NULL OR TRIM(ks.IdKelas) = '' THEN NULL ELSE $kelasId END";
+        $sql = "SELECT d.IdTpq, d.nama, COUNT(*) AS jumlah FROM (
+            SELECT p.IdTpq, p.IdSantri,
+                CASE WHEN COUNT(DISTINCT $validKelas) > 1 THEN 'Ambigu'
+                     WHEN COUNT(DISTINCT $validKelas) = 0 OR MAX(k.nama) IS NULL THEN 'Tidak diketahui'
+                     ELSE MAX(k.nama) END AS nama
+            FROM ($snapshot) p
+            LEFT JOIN $ks ks ON " . $binary('ks.IdSantri') . ' = ' . $binary('p.IdSantri') . '
+                AND ' . $binary('ks.IdTpq') . ' = ' . $binary('p.IdTpq') . '
+                AND ' . $binary('ks.IdTahunAjaran') . ' = ' . $binary($this->db->escape($idTahun)) . "
+            LEFT JOIN (SELECT " . $binary('IdKelas') . " AS kelas_id, MAX(NULLIF(TRIM(NamaKelas), '')) AS nama
+                FROM $kelas GROUP BY " . $binary('IdKelas') . ") k ON k.kelas_id = $kelasId
+            GROUP BY p.IdTpq, p.IdSantri
+        ) d GROUP BY d.IdTpq, d.nama";
+        $classes = $this->db->query($sql);
+        if ($classes === false) {
+            throw new \RuntimeException('Query kelas detail pola gagal.');
+        }
+        foreach ($classes->getResultArray() as $row) {
+            $id = (string) $row['IdTpq'];
+            if (!isset($items[$id])) {
+                throw new \RuntimeException('IdTpq kelas tidak cocok dengan TPQ target.');
+            }
+            $items[$id]['kelas'][] = ['nama' => $row['nama'], 'jumlah' => (int) $row['jumlah']];
+        }
+        foreach ($items as &$item) {
+            if (array_sum(array_column($item['kelas'], 'jumlah')) !== $item['jumlah']) {
+                throw new \RuntimeException('Total kelas dan TPQ tidak konsisten.');
+            }
+            usort($item['kelas'], static function ($a, $b) { return strcasecmp($a['nama'], $b['nama']); });
+        }
+        unset($item);
+    return array_values($items);
+    }
+
+    public function getRingkasanStatistikSantri($idTpq = 0, $kelurahan = '', $status = '1', $idTahunAjaran = null, string $modeTahunPendaftaran = 'range', ?string $tahunMulaiPendaftaran = null, ?string $tahunAkhirPendaftaran = null, ?string $polaTahun = null, ?string $polaBulan = null, ?string $polaTanggal = null, ?string $polaLevel = null, ?string $polaMinggu = null)
     {
         if (empty($idTahunAjaran)) {
             $idTahunAjaran = session()->get('IdTahunAjaran') ?? $this->helpFunctionModel->getTahunAjaranSaatIni();
@@ -3775,7 +3912,7 @@ class Dashboard extends BaseController
                 'totalPerKelas' => $totalPerKelas,
                 'grandTotal' => $grandTotal,
             ],
-            'pendaftaran_awal' => $this->getStatistikPendaftaranAwal($targetTpqList, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran, $polaTahun, $polaBulan, $polaTanggal),
+            'pendaftaran_awal' => $this->getStatistikPendaftaranAwal($targetTpqList, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran, $polaTahun, $polaBulan, $polaTanggal, $polaLevel, $polaMinggu),
             'periode_text' => $periodeText,
         ];
     }
@@ -3801,8 +3938,10 @@ class Dashboard extends BaseController
         $polaTahun = $this->request->getGet('pola_tahun');
         $polaBulan = $this->request->getGet('pola_bulan');
         $polaTanggal = $this->request->getGet('pola_tanggal');
+        $polaLevel = $this->request->getGet('pola_level');
+        $polaMinggu = $this->request->getGet('pola_minggu');
 
-        $data = $this->getRingkasanStatistikSantri($idTpq, $kelurahan, $status, null, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran, is_string($polaTahun) ? $polaTahun : null, is_string($polaBulan) ? $polaBulan : null, is_string($polaTanggal) ? $polaTanggal : null);
+        $data = $this->getRingkasanStatistikSantri($idTpq, $kelurahan, $status, null, $modeTahunPendaftaran, $tahunMulaiPendaftaran, $tahunAkhirPendaftaran, is_string($polaTahun) ? $polaTahun : null, is_string($polaBulan) ? $polaBulan : null, is_string($polaTanggal) ? $polaTanggal : null, is_string($polaLevel) ? $polaLevel : null, is_string($polaMinggu) ? $polaMinggu : null);
 
         return $this->response->setJSON([
             'status' => 'success',
